@@ -14,6 +14,7 @@ from pathlib import Path
 import os
 from dotenv import load_dotenv
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 
 load_dotenv()
 
@@ -198,26 +199,45 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
-# DATABASE_URL is used first so external Neon/Aiven connection strings can be
+# DATABASE_URL is used first so external Neon/Aiven/Render connection strings can be
 # provided directly without editing code.
-if os.environ.get('DATABASE_URL'):
+database_url = os.environ.get('DATABASE_URL')
+if database_url:
     DATABASES = {
-        'default': dj_database_url.config(conn_max_age=600, conn_health_checks=True)
+        'default': dj_database_url.config(default=database_url, conn_max_age=600, conn_health_checks=True)
     }
 else:
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.postgresql',
-            'NAME': os.environ.get('POSTGRES_DB', 'defaultdb'),
-            'USER': os.environ.get('POSTGRES_USER', 'avnadmin'),
-            'PASSWORD': os.environ.get('POSTGRES_PASSWORD', ''),
-            'HOST': os.environ.get('POSTGRES_HOST', 'pg-324e3a75-proccessnova123.e.aivencloud.com'),
-            'PORT': os.environ.get('POSTGRES_PORT', '24642'),
-            'OPTIONS': {
-                'sslmode': 'require',
-            },
+    postgres_host = os.environ.get('POSTGRES_HOST') or os.environ.get('PGHOST')
+    postgres_db = os.environ.get('POSTGRES_DB') or os.environ.get('PGDATABASE') or 'defaultdb'
+    postgres_user = os.environ.get('POSTGRES_USER') or os.environ.get('PGUSER') or 'avnadmin'
+    postgres_password = os.environ.get('POSTGRES_PASSWORD') or os.environ.get('PGPASSWORD') or ''
+    postgres_port = os.environ.get('POSTGRES_PORT') or os.environ.get('PGPORT') or '5432'
+
+    if postgres_host:
+        DATABASES = {
+            'default': {
+                'ENGINE': 'django.db.backends.postgresql',
+                'NAME': postgres_db,
+                'USER': postgres_user,
+                'PASSWORD': postgres_password,
+                'HOST': postgres_host,
+                'PORT': postgres_port,
+                'OPTIONS': {
+                    'sslmode': os.environ.get('POSTGRES_SSLMODE', 'require'),
+                },
+            }
         }
-    }
+    elif DEBUG:
+        DATABASES = {
+            'default': {
+                'ENGINE': 'django.db.backends.sqlite3',
+                'NAME': str(BASE_DIR / 'db.sqlite3'),
+            }
+        }
+    else:
+        raise ImproperlyConfigured(
+            'No database configuration found. Set DATABASE_URL or the POSTGRES_* environment variables before starting Django.'
+        )
 
 
 # Password validation
