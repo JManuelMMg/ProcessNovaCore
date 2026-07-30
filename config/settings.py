@@ -199,7 +199,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
-# DATABASE_URL is used first so external Neon/Aiven/Render connection strings can be
+# DATABASE_URL is used first so external Neon/Render connection strings can be
 # provided directly without editing code.
 database_url = os.environ.get('DATABASE_URL')
 if database_url:

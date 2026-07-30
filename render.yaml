@@ -11,7 +11,7 @@ services:
         value: "False"
       - key: SECRET_KEY
         generateValue: true
-      # Set DATABASE_URL in Render dashboard to your PostgreSQL connection string.
+      # Set DATABASE_URL in Render dashboard to your Neon PostgreSQL connection string.
       - key: DATABASE_URL
         sync: false
       - key: OPENROUTER_API_KEY

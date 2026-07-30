@@ -17,22 +17,48 @@ Sistema integral de gestión empresarial para pequeñas y medianas empresas que 
 
 ## Instalación
 
-1. Clona el repositorio
-2. Crea un entorno virtual y actívalo:
+1. Clona el repositorio:
    ```bash
-   python -m venv venv
-   # Windows
-   .\venv\Scripts\activate
+   git clone https://github.com/JManuelMMg/ProcessNovaCore.git
+   cd ProcessNovaCore
+   ```
+2. Crea y activa un entorno virtual local con el nombre `.venv`:
+   ```bash
+   python -m venv .venv
+   # Windows (CMD)
+   .\.venv\Scripts\activate
+   # Windows PowerShell
+   .\.venv\Scripts\Activate.ps1
    # Linux/macOS
-   source venv/bin/activate
+   source .venv/bin/activate
    ```
-3. Instala las dependencias:
+3. Actualiza pip e instala las dependencias usando el intérprete de `.venv`:
    ```bash
-   pip install -r requirements.txt
+   .\.venv\Scripts\python.exe -m pip install --upgrade pip
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
    ```
-4. Copia las variables de entorno y configúralas:
-   ```bash
-   # Crea un archivo .env en la raíz
+4. Crea un archivo `.env` en la raíz y agrega las variables necesarias.
+   Ejemplo mínimo:
+   ```env
+   DEBUG=True
+   SECRET_KEY=tu_clave_secreta_aqui
+   DATABASE_URL=postgres://usuario:password@localhost:5432/nombre_bd
+   ALLOWED_HOSTS=localhost,127.0.0.1
+   EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+   EMAIL_HOST=smtp.gmail.com
+   EMAIL_PORT=587
+   EMAIL_USE_TLS=True
+   EMAIL_HOST_USER=tu_correo@example.com
+   EMAIL_HOST_PASSWORD=tu_contraseña_de_correo
+   DEFAULT_FROM_EMAIL="ProcessNova <noreply@tu-dominio.com>"
+   SITE_URL=http://localhost:8000
+   ```
+   Opcionales para funciones adicionales:
+   ```env
+   REDIS_URL=redis://default:password@localhost:6379
+   OPENROUTER_API_KEY=tu_api_key
+   OPENROUTER_MODEL=google/gemma-4-31b-it:free
+   CSRF_TRUSTED_ORIGINS=https://localhost
    ```
 5. Aplica las migraciones:
    ```bash
@@ -42,9 +68,13 @@ Sistema integral de gestión empresarial para pequeñas y medianas empresas que 
    ```bash
    python manage.py createsuperuser
    ```
-7. Ejecuta el servidor:
+7. Ejecuta el servidor local:
    ```bash
    python manage.py runserver
+   ```
+   o para exponerlo en todas las interfaces:
+   ```bash
+   python manage.py runserver 0.0.0.0:8000
    ```
 
 ## Estructura del Proyecto
