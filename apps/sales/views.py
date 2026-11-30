@@ -69,27 +69,6 @@ def _sales_qs(request):
     return qs
 
 
-def _get_or_create_sale(request):
-    sale_id = request.session.get('current_sale')
-    if sale_id:
-        sale = Sale.objects.filter(
-            id=sale_id,
-            organization=request.organization,
-            status='draft',
-        ).first()
-        if sale:
-            return sale
-    # Bug 7 fix: branch can be None if admin hasn't selected branch
-    sale = Sale.objects.create(
-        organization=request.organization,
-        branch=request.branch,  # can be None for admin without active branch
-        created_by=request.user,
-        status='draft',
-    )
-    request.session['current_sale'] = sale.id
-    return sale
-
-
 def _get_stock(product, branch):
     if not branch:
         return Stock.objects.filter(product=product).first()
@@ -375,21 +354,23 @@ def api_update_item_quantity(request):
     with transaction.atomic():
         sale = _draft_sale(request, lock=True)
         item = _cart_item(sale, item_id)
-        if delta != 0:  # Sin cambio, una línea por monto sigue siéndolo.
-            if by_delta and item.quantity + delta <= 0:
-                item.delete()
+        if by_delta and item.quantity + delta <= 0:
+            item.delete()
+            _update_total(sale)
+        elif delta != 0:
+            if by_delta:
+                line = change_quantity(item, item.quantity + delta)
             else:
-                if by_delta:
-                    line = change_quantity(item, item.quantity + delta)
-                else:
-                    line = change_quantity(item, data['quantity'], data.get('capture_unit'))
+                line = change_quantity(item, data['quantity'], data.get('capture_unit'))
+            # Sin cambio de cantidad no se toca: una línea por monto sigue siéndolo.
+            if line.quantity != item.quantity:
                 # Reducir siempre se permite, aunque el stock haya bajado.
                 if line.base_quantity > item.base_quantity:
                     _check_cart_stock(request, sale, line, replaced=item)
                 item.quantity = line.quantity
                 item.requested_amount = None
                 item.save()
-            _update_total(sale)
+                _update_total(sale)
     return JsonResponse({'success': True, 'cart': _serialize_cart(sale)})
 
 

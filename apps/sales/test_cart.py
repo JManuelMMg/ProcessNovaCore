@@ -148,6 +148,24 @@ class SaleByAmountTests(CartTestCase):
         line = self.update(item_id, delta=0).json()['cart']['items'][0]
         self.assertEqual((line['requested_amount'], line['total']), (25.0, 25.0))
 
+    def assertSameQuantityKeepsAmountLine(self, **resent):
+        item_id = self.add_ok(self.ham, amount=25)['item']['id']
+        fields = ('quantity', 'requested_amount', 'unit_price', 'subtotal', 'tax_amount', 'total')
+        before = SaleItem.objects.values(*fields).get()
+        response = self.update(item_id, **resent)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertTrue(response.json()['success'])
+        cart = response.json()['cart']
+        self.assertEqual(cart['total'], 25.0)
+        self.assertEqual(cart['items'][0]['requested_amount'], 25.0)
+        self.assertEqual(SaleItem.objects.values(*fields).get(), before)
+
+    def test_resending_same_quantity_keeps_amount_line(self):
+        self.assertSameQuantityKeepsAmountLine(quantity='0.139')
+
+    def test_resending_same_quantity_in_grams_keeps_amount_line(self):
+        self.assertSameQuantityKeepsAmountLine(quantity='139', capture_unit='g')
+
     def test_sale_type_change_keeps_requested_amount(self):
         self.add_ok(self.ham, amount=25)
         self.ham.price = D('200')
