@@ -1,4 +1,5 @@
 from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.password_validation import validate_password
 from django import forms
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
@@ -122,6 +123,16 @@ class UserInviteForm(forms.ModelForm):
         if role != 'admin_central' and not cleaned.get('branch'):
             raise forms.ValidationError('Debes asignar una sucursal para este rol.')
         return cleaned
+
+    def _post_clean(self):
+        # Aquí self.instance ya tiene usuario y correo, para comparar parecido.
+        super()._post_clean()
+        password = self.cleaned_data.get('password1')
+        if password:
+            try:
+                validate_password(password, self.instance)
+            except forms.ValidationError as error:
+                self.add_error('password1', error)
 
     def save(self, commit=True):
         user = super().save(commit=False)

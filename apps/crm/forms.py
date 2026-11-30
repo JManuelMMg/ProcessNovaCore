@@ -48,7 +48,9 @@ class LeadForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if organization:
             from apps.users.models import User
-            self.fields['assigned_to'].queryset = User.objects.filter(memberships__organization=organization)
+            self.fields['assigned_to'].queryset = User.objects.filter(
+                membership__organization=organization, membership__is_active=True,
+            )
 
 
 class InteractionForm(forms.ModelForm):
@@ -112,7 +114,9 @@ class OpportunityForm(forms.ModelForm):
             from apps.users.models import User
             self.fields['customer'].queryset = Customer.objects.for_org(organization)
             self.fields['lead'].queryset = Lead.objects.for_org(organization)
-            self.fields['assigned_to'].queryset = User.objects.filter(memberships__organization=organization)
+            self.fields['assigned_to'].queryset = User.objects.filter(
+                membership__organization=organization, membership__is_active=True,
+            )
 
 
 class CampaignForm(forms.ModelForm):

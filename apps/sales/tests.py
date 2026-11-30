@@ -5,8 +5,11 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
 
+from apps.finance.models import Income
 from apps.inventory.models import Product, Stock
+from apps.sales.models import Sale
 from apps.users.models import Branch, Membership, Organization
+from apps.users.testing import TenantTestCase
 
 User = get_user_model()
 
@@ -93,8 +96,7 @@ class PosApiTests(TestCase):
         self.assertEqual(checkout_response.status_code, 200)
         self.assertTrue(checkout_response.json()['success'])
 
-        self.product.stock_set.get(branch=self.branch).refresh_from_db()
-        self.assertEqual(self.product.stock_set.get(branch=self.branch).quantity, 23)
+        self.assertEqual(self.product.stocks.get(branch=self.branch).quantity, 23)
 
     def test_products_cache_includes_tax_fields(self):
         response = self.client.get(reverse('sales:api_products_cache'))
@@ -114,3 +116,62 @@ class PosApiTests(TestCase):
         payload = response.json()
         self.assertTrue(payload['success'])
         self.assertEqual(payload['new_quantity'], 30)
+
+
+class OfflineSyncTests(TenantTestCase):
+    def sync(self, offline_id, *quantities):
+        sale = {
+            'offline_id': offline_id,
+            'amount_paid': 116,
+            'payment_method': 'card',
+            'items': [{'product_id': self.product.id, 'quantity': q} for q in quantities],
+        }
+        response = self.client.post(
+            reverse('sales:api_sync_offline'),
+            data=json.dumps({'sales': [sale]}),
+            content_type='application/json',
+        )
+        return response.json()['results'][0]
+
+    def test_income_matches_sale_total(self):
+        result = self.sync('off-1', 1)
+        sale = Sale.objects.get(pk=result['sale_id'])
+        self.assertEqual(sale.status, 'paid')
+        self.assertEqual([i.amount for i in sale.incomes.all()], [Decimal('116.00')])
+        self.assertEqual(sale.payments.get().method, 'card_debit')
+
+    def test_resending_same_sale_does_not_duplicate(self):
+        first = self.sync('off-1', 1)
+        second = self.sync('off-1', 1)
+        self.assertTrue(second['success'])
+        self.assertEqual(second['sale_id'], first['sale_id'])
+        self.assertEqual(Sale.objects.count(), 1)
+        self.assertEqual(self.stock_quantity(), 9)
+
+    def test_failed_sale_leaves_nothing_behind(self):
+        result = self.sync('off-1', 1, 999)
+        self.assertFalse(result['success'])
+        self.assertEqual(Sale.objects.count(), 0)
+        self.assertEqual(Income.objects.count(), 0)
+        self.assertEqual(self.stock_quantity(), 10)
+
+    def test_non_positive_quantity_is_rejected(self):
+        result = self.sync('off-1', -5)
+        self.assertFalse(result['success'])
+        self.assertEqual(self.stock_quantity(), 10)
+
+
+class SaleCancelTests(TenantTestCase):
+    def test_cancel_reverses_income(self):
+        sale = self.paid_sale()
+        self.client.post(reverse('sales:sale_cancel', args=[sale.pk]))
+        sale.refresh_from_db()
+        self.assertEqual(sale.status, 'cancelled')
+        self.assertEqual(sum(i.amount for i in Income.objects.all()), 0)
+
+    def test_cancelling_twice_reverses_only_once(self):
+        sale = self.paid_sale()
+        url = reverse('sales:sale_cancel', args=[sale.pk])
+        self.client.post(url)
+        self.client.post(url)
+        self.assertEqual(Income.objects.count(), 2)

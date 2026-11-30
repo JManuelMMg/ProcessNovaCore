@@ -1,3 +1,4 @@
+from decimal import Decimal
 from django.db import models
 from core.models import TenantAwareModel
 from apps.crm.models import Customer
@@ -205,7 +206,7 @@ class InvoiceItem(TenantAwareModel):
 
     def save(self, *args, **kwargs):
         self.subtotal = (self.quantity * self.unit_price) - self.discount
-        self.tax_amount = self.subtotal * (self.tax_rate / 100)
+        self.tax_amount = self.subtotal * (Decimal(str(self.tax_rate)) / Decimal('100'))
         super().save(*args, **kwargs)
 
 

@@ -3,7 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db.models import Sum
 from django.http import HttpResponse, JsonResponse
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 from django.utils import timezone
 from datetime import timedelta
 
@@ -85,6 +85,7 @@ def invoice_detail(request, pk):
 @login_required
 @tenant_required
 @permission_required('finance')
+@require_POST
 def invoice_stamp(request, pk):
     invoice = get_object_or_404(_invoices_qs(request), pk=pk)
     if invoice.cfdi_status == 'stamped':

@@ -4,6 +4,8 @@ from django.contrib.auth import login
 from django.contrib import messages
 from django.db import transaction
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
 import logging
 
 logger = logging.getLogger(__name__)
@@ -154,7 +156,12 @@ def branch_switch(request):
         request.session['active_branch_id'] = branch.id
         request.session.pop('current_sale', None)
         messages.success(request, f'Sucursal activa: {branch.name}')
-    return redirect(request.META.get('HTTP_REFERER', 'dashboard'))
+    referer = request.META.get('HTTP_REFERER', '')
+    if url_has_allowed_host_and_scheme(
+        referer, allowed_hosts={request.get_host()}, require_https=request.is_secure(),
+    ):
+        return redirect(referer)
+    return redirect('dashboard')
 
 
 @login_required
@@ -195,6 +202,7 @@ def user_edit(request, user_id):
 @login_required
 @tenant_required
 @permission_required('users_manage')
+@require_POST
 def user_deactivate(request, user_id):
     """Activar / desactivar un miembro del equipo."""
     membership = get_object_or_404(
@@ -213,6 +221,7 @@ def user_deactivate(request, user_id):
 @login_required
 @tenant_required
 @permission_required('users_manage')
+@require_POST
 def invitation_revoke(request, invitation_id):
     """Revocar una invitación pendiente."""
     invitation = get_object_or_404(

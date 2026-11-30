@@ -5,9 +5,6 @@ from xml.etree.ElementTree import Element, SubElement, tostring
 from django.utils import timezone
 
 
-IVA_RATE = Decimal('16')
-
-
 def _fmt(value):
     return f"{Decimal(value):.2f}"
 
@@ -47,7 +44,12 @@ def generate_cfdi_xml(invoice, organization):
     })
 
     conceptos = SubElement(root, 'cfdi:Conceptos')
+    # Base e importe por tasa; los conceptos sin impuesto no generan traslado.
+    traslados_por_tasa = {}
     for item in invoice.items.all():
+        if item.tax_rate > 0:
+            base, importe = traslados_por_tasa.get(item.tax_rate, (0, 0))
+            traslados_por_tasa[item.tax_rate] = (base + item.subtotal, importe + item.tax_amount)
         SubElement(conceptos, 'cfdi:Concepto', {
             'ClaveProdServ': item.clave_prod_serv,
             'Cantidad': _fmt(item.quantity),
@@ -55,20 +57,22 @@ def generate_cfdi_xml(invoice, organization):
             'Descripcion': item.description[:1000],
             'ValorUnitario': _fmt(item.unit_price),
             'Importe': _fmt(item.subtotal),
-            'ObjetoImp': '02',
+            'ObjetoImp': '02' if item.tax_rate > 0 else '01',
         })
 
-    impuestos = SubElement(root, 'cfdi:Impuestos', {
-        'TotalImpuestosTrasladados': _fmt(invoice.tax),
-    })
-    traslados = SubElement(impuestos, 'cfdi:Traslados')
-    SubElement(traslados, 'cfdi:Traslado', {
-        'Base': _fmt(invoice.subtotal),
-        'Impuesto': '002',
-        'TipoFactor': 'Tasa',
-        'TasaOCuota': '0.160000',
-        'Importe': _fmt(invoice.tax),
-    })
+    if traslados_por_tasa:
+        impuestos = SubElement(root, 'cfdi:Impuestos', {
+            'TotalImpuestosTrasladados': _fmt(invoice.tax),
+        })
+        traslados = SubElement(impuestos, 'cfdi:Traslados')
+        for tasa, (base, importe) in sorted(traslados_por_tasa.items()):
+            SubElement(traslados, 'cfdi:Traslado', {
+                'Base': _fmt(base),
+                'Impuesto': '002',
+                'TipoFactor': 'Tasa',
+                'TasaOCuota': f'{tasa / 100:.6f}',
+                'Importe': _fmt(importe),
+            })
 
     xml_str = '<?xml version="1.0" encoding="UTF-8"?>\n' + tostring(root, encoding='unicode')
     return xml_str
@@ -125,9 +129,6 @@ def create_invoice_from_sale(sale, customer, organization):
         number=number,
         folio=folio,
         date=timezone.now().date(),
-        subtotal=sale.subtotal,
-        tax=sale.subtotal * (IVA_RATE / 100),
-        total=sale.subtotal * (1 + IVA_RATE / 100),
         forma_pago=forma_pago_map.get(payment.method if payment else 'cash', '01'),
         metodo_pago='PUE',
         uso_cfdi='G03',
@@ -141,7 +142,8 @@ def create_invoice_from_sale(sale, customer, organization):
             description=item.product.name,
             quantity=item.quantity,
             unit_price=item.unit_price,
-            tax_rate=IVA_RATE,
+            discount=item.discount_amount,
+            tax_rate=item.tax_rate,
         )
 
     invoice.calculate_totals()

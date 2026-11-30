@@ -34,8 +34,9 @@ services:
         value: "ProcessNova <noreply@processnova.mx>"
       - key: SITE_URL
         value: https://processnovacore.onrender.com
+      # Configura REDIS_URL en el panel de Render; nunca en este archivo.
       - key: REDIS_URL
-        value: redis://default:AaboAAIgcDFjYjExMWNhYmY1MzA0ODJhYTQxMGY2NTRmNGUxMWZhYQ@full-glowworm-42728.upstash.io:6379
+        sync: false
       - key: ALLOWED_HOSTS
         value: processnovacore.onrender.com
 

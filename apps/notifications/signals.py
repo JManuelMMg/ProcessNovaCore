@@ -63,14 +63,14 @@ def create_lead_notification(sender, instance, created, **kwargs):
 
 @receiver(post_save, sender=Opportunity)
 def create_opportunity_notification(sender, instance, created, **kwargs):
-    if instance.status == 'won' or instance.status == 'closed_won':
+    if instance.stage == 'closed_won':
         Notification.objects.create(
             organization=instance.organization,
             type='opportunity',
             channel='in_app',
             priority='high',
-            title=f'Oportunidad ganada: {instance.title}',
-            message=f'La oportunidad {instance.title} ha sido cerrada como ganada!',
+            title=f'Oportunidad ganada: {instance.name}',
+            message=f'La oportunidad {instance.name} ha sido cerrada como ganada!',
             link='/crm/opportunities/',
             related_type='opportunity',
             related_id=instance.pk,

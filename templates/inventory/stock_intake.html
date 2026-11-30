@@ -133,7 +133,7 @@ const products = [
 ];
 
 // Verificar si hay un producto preseleccionado
-const preselectedProductId = "{{ request.GET.product }}";
+const preselectedProductId = "{{ request.GET.product|escapejs }}";
 if (preselectedProductId) {
     const select = document.getElementById('product-select');
     select.value = preselectedProductId;
@@ -388,12 +388,18 @@ function renderRecent() {
         container.innerHTML = '<p class="text-gray-500 text-sm">No hay productos recientes</p>';
         return;
     }
-    container.innerHTML = recentItems.map(function(item) {
-        return '<div class="p-3 bg-gray-50 rounded-lg flex justify-between items-center">' +
-            '<span class="text-sm font-medium text-gray-800">' + item.name + '</span>' +
-            '<span class="text-xs text-gray-500">' + item.quantity + ' unid.</span>' +
-        '</div>';
-    }).join('');
+    container.replaceChildren(...recentItems.map(function(item) {
+        const row = document.createElement('div');
+        row.className = 'p-3 bg-gray-50 rounded-lg flex justify-between items-center';
+        const name = document.createElement('span');
+        name.className = 'text-sm font-medium text-gray-800';
+        name.textContent = item.name;
+        const quantity = document.createElement('span');
+        quantity.className = 'text-xs text-gray-500';
+        quantity.textContent = item.quantity + ' unid.';
+        row.append(name, quantity);
+        return row;
+    }));
 }
 
 function resetInputs() {

@@ -1,5 +1,6 @@
 import random
 import string
+from decimal import Decimal
 from django.db import models
 from core.models import TenantAwareModel
 from auditlog.registry import auditlog
@@ -290,7 +291,7 @@ class PurchaseOrderItem(TenantAwareModel):
 
     def save(self, *args, **kwargs):
         self.subtotal = self.quantity * self.unit_price
-        self.tax_amount = self.subtotal * (self.tax_rate / 100)
+        self.tax_amount = self.subtotal * (Decimal(str(self.tax_rate)) / Decimal('100'))
         self.total = self.subtotal + self.tax_amount
         super().save(*args, **kwargs)
 

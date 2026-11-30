@@ -15,6 +15,8 @@ from core.permissions import permission_required, tenant_required
 from .models import Sale, SaleItem, SalesPayment
 from apps.inventory.models import Product, Stock, StockMovement
 from apps.crm.models import Customer
+from apps.finance.models import Income
+from apps.users.models import Organization
 
 WHOLESALE_DISCOUNT_RATE = Decimal('0.10')
 VALID_SALE_TYPES = {'pos', 'wholesale'}
@@ -448,62 +450,97 @@ def api_products_cache(request):
     })
 
 
+def _sync_offline_sale(request, sale_data):
+    """Registra una venta hecha sin conexión. Debe llamarse dentro de una transacción."""
+    offline_id = sale_data.get('offline_id')
+    marker = f'offline:{offline_id}' if offline_id else ''
+    # Bloquea la organización para que dos reintentos simultáneos no dupliquen la venta.
+    Organization.objects.select_for_update().get(pk=request.organization.pk)
+    if marker:
+        existing = Sale.objects.for_org(request.organization).filter(notes=marker).first()
+        if existing:
+            return existing
+
+    if not request.branch:
+        raise ValueError('No hay una sucursal activa seleccionada')
+    items = sale_data.get('items') or []
+    if not items:
+        raise ValueError('No hay productos en la venta')
+
+    # Se crea en borrador: al pasar a "pagada" ya debe tener su total.
+    sale = Sale.objects.create(
+        organization=request.organization,
+        branch=request.branch,
+        created_by=request.user,
+        status='draft',
+        type=_normalize_sale_type(sale_data.get('sale_type', 'pos')),
+        notes=marker,
+    )
+    for item_data in items:
+        product = _products_qs(request).filter(id=item_data['product_id']).first()
+        if not product:
+            raise ValueError('Producto no encontrado')
+        qty = int(item_data['quantity'])
+        if qty <= 0:
+            raise ValueError(f'Cantidad inválida para {product.name}')
+        stock = _get_stock(product, request.branch)
+        if not stock or stock.quantity < qty:
+            raise ValueError(f'Stock insuficiente para {product.name}')
+        SaleItem.objects.create(
+            sale=sale,
+            product=product,
+            quantity=qty,
+            unit_price=_unit_price_for(product, sale.type),
+            tax_rate=_tax_rate_for(product),
+            organization=request.organization,
+        )
+        qty_before = stock.quantity
+        stock.quantity -= qty
+        stock.save()
+        StockMovement.objects.create(
+            product=product,
+            stock=stock,
+            type='out',
+            quantity=qty,
+            quantity_before=qty_before,
+            quantity_after=stock.quantity,
+            reference=f'Venta offline #{sale.id}',
+            organization=request.organization,
+            created_by=request.user,
+        )
+    sale.calculate_total()
+
+    amount_paid = _parse_money(sale_data.get('amount_paid', 0))
+    if amount_paid <= 0:
+        amount_paid = sale.total
+    method = sale_data.get('payment_method', 'cash')
+    SalesPayment.objects.create(
+        sale=sale,
+        amount=amount_paid,
+        method=PAYMENT_METHOD_ALIASES.get(method, method),
+        organization=request.organization,
+    )
+    sale.paid_amount = amount_paid
+    sale.change_amount = max(Decimal('0'), _parse_money(sale_data.get('change', 0)))
+    sale.status = 'paid'
+    sale.save()
+    return sale
+
+
 @login_required
 @tenant_required
 @permission_required('pos')
 @require_POST
-@transaction.atomic
 def api_sync_offline(request):
     data = json.loads(request.body)
-    sales_data = data.get('sales', [])
     results = []
 
-    for sale_data in sales_data:
+    for sale_data in data.get('sales', []):
         offline_id = sale_data.get('offline_id')
         try:
-            sale = Sale.objects.create(
-                organization=request.organization,
-                branch=request.branch,
-                created_by=request.user,
-                status='paid',
-                paid_amount=sale_data.get('amount_paid', 0),
-                change_amount=sale_data.get('change', 0),
-            )
-            for item_data in sale_data.get('items', []):
-                product = get_object_or_404(_products_qs(request), id=item_data['product_id'])
-                qty = int(item_data['quantity'])
-                stock = _get_stock(product, request.branch)
-                if not stock or stock.quantity < qty:
-                    raise ValueError(f'Stock insuficiente para {product.name}')
-                SaleItem.objects.create(
-                    sale=sale,
-                    product=product,
-                    quantity=qty,
-                    unit_price=_unit_price_for(product, sale_data.get('sale_type', 'pos')),
-                    tax_rate=_tax_rate_for(product),
-                    organization=request.organization,
-                )
-                qty_before = stock.quantity
-                stock.quantity -= qty
-                stock.save()
-                StockMovement.objects.create(
-                    product=product,
-                    stock=stock,
-                    type='out',
-                    quantity=qty,
-                    quantity_before=qty_before,
-                    quantity_after=stock.quantity,
-                    reference=f'Venta offline #{sale.id}',
-                    organization=request.organization,
-                    created_by=request.user,
-                )
-            sale.calculate_total()
-            SalesPayment.objects.create(
-                sale=sale,
-                amount=sale_data.get('amount_paid', float(sale.total)),
-                method=sale_data.get('payment_method', 'cash'),
-                organization=request.organization,
-            )
+            # Una transacción por venta: si falla, no queda nada a medias.
+            with transaction.atomic():
+                sale = _sync_offline_sale(request, sale_data)
             results.append({'offline_id': offline_id, 'sale_id': sale.id, 'success': True})
         except Exception as e:
             results.append({'offline_id': offline_id, 'success': False, 'error': str(e)})
@@ -591,12 +628,13 @@ def sale_detail(request, pk):
 @login_required
 @tenant_required
 @permission_required('users_manage')
+@transaction.atomic
 def sale_cancel(request, pk):
     """Cancel a paid sale (admin only)."""
     if request.method != 'POST':
         return redirect('sales:sale_detail', pk=pk)
     sale = get_object_or_404(
-        Sale.objects.for_org(request.organization).filter(status='paid'),
+        Sale.objects.for_org(request.organization).select_for_update().filter(status='paid'),
         pk=pk,
     )
     # Revert stock
@@ -619,6 +657,21 @@ def sale_cancel(request, pk):
             )
     sale.status = 'cancelled'
     sale.save()
+    # Contraasiento: el ingreso original se conserva para auditoría.
+    recorded = sale.incomes.aggregate(Sum('amount'))['amount__sum']
+    if recorded:
+        Income.objects.create(
+            organization=request.organization,
+            sale=sale,
+            customer=sale.customer,
+            type='refund',
+            amount=-recorded,
+            description=f'Cancelación de venta {sale.number}',
+            date=timezone.localdate(),
+            reference=sale.number,
+        )
+    if sale.customer:
+        sale.customer.calculate_lifetime_value()
     messages.success(request, f'Venta {sale.number} cancelada y stock revertido.')
     return redirect('sales:sale_list')
 

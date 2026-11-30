@@ -338,7 +338,24 @@ function getCookie(name) {
     return cookieValue;
 }
 
-function showResults(data, type) {
+// Los resultados traen texto escrito por usuarios (nombres, notas): escapar antes de usar innerHTML.
+function escapeDeep(value) {
+    if (typeof value === 'string') {
+        return value.replace(/[&<>"']/g, (char) => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
+        }[char]));
+    }
+    if (Array.isArray(value)) return value.map(escapeDeep);
+    if (value && typeof value === 'object') {
+        return Object.fromEntries(
+            Object.entries(value).map(([key, item]) => [escapeDeep(key), escapeDeep(item)])
+        );
+    }
+    return value;
+}
+
+function showResults(rawData, type) {
+    const data = escapeDeep(rawData);
     const panel = document.getElementById('results-panel');
     const content = document.getElementById('results-content');
     panel.classList.remove('hidden');

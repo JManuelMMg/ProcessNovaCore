@@ -7,7 +7,7 @@ from django.views.decorators.http import require_GET
 from django.db.models import Sum, Count
 from core.permissions import permission_required, tenant_required
 from .models import Shipment, Route, Carrier, Order, OrderItem, Vehicle
-from apps.inventory.models import Product, Stock
+from apps.inventory.models import Product, Stock, StockMovement
 from apps.crm.models import Customer
 from apps.sales.models import Sale, SaleItem
 from django.utils import timezone
@@ -213,59 +213,100 @@ def order_create(request):
     })
 
 
+FULFILLABLE_STATUSES = ('pending', 'confirmed', 'processing')
+
+
+class FulfillError(Exception):
+    pass
+
+
+def _fulfill_order(request, pk):
+    """Convierte un pedido en venta y descuenta stock. Debe ir dentro de una transacción."""
+    order = Order.objects.for_org(request.organization).select_for_update().get(pk=pk)
+    if order.status not in FULFILLABLE_STATUSES:
+        raise FulfillError('Este pedido ya fue surtido o está cancelado.')
+    if not request.branch:
+        raise FulfillError('No hay una sucursal activa seleccionada.')
+    items = list(order.items.select_related('product'))
+    if not items:
+        raise FulfillError('El pedido no tiene productos.')
+
+    # Validar todo antes de escribir; un producto puede venir en varias líneas.
+    needed = {}
+    for item in items:
+        if item.product.type == 'product':
+            needed[item.product] = needed.get(item.product, 0) + item.quantity
+    stocks = {}
+    for product, quantity in needed.items():
+        stock = Stock.objects.for_org(request.organization).select_for_update().filter(
+            product=product, branch=request.branch,
+        ).first()
+        available = stock.quantity if stock else 0
+        if available < quantity:
+            raise FulfillError(f'Stock insuficiente para {product.name}. Disponible: {available}')
+        stocks[product] = stock
+
+    sale = Sale.objects.create(
+        organization=request.organization,
+        branch=request.branch,
+        customer=order.customer,
+        order=order,
+        created_by=request.user,
+        status='draft',
+        type='wholesale',
+        shipping_cost=order.shipping_cost,
+        discount=order.discount,
+    )
+    for item in items:
+        stock = stocks.get(item.product)
+        if stock:
+            qty_before = stock.quantity
+            stock.quantity -= item.quantity
+            stock.save()
+            StockMovement.objects.create(
+                organization=request.organization,
+                product=item.product,
+                stock=stock,
+                type='out',
+                quantity=item.quantity,
+                quantity_before=qty_before,
+                quantity_after=stock.quantity,
+                reference=f"Venta por pedido {order.number}",
+                created_by=request.user,
+            )
+        SaleItem.objects.create(
+            organization=request.organization,
+            sale=sale,
+            product=item.product,
+            quantity=item.quantity,
+            unit_price=item.price,
+            discount_amount=item.discount,
+            tax_rate=item.tax_rate,
+        )
+
+    # El ingreso se genera al pasar a "pagada", ya con el total calculado.
+    sale.calculate_total()
+    sale.status = 'paid'
+    sale.save()
+    order.status = 'shipped'
+    order.save()
+    return sale
+
+
 @login_required
 @tenant_required
 @permission_required('logistics')
 def order_fulfill(request, pk):
     order = get_object_or_404(Order.objects.for_org(request.organization), pk=pk)
     if request.method == 'POST':
-        with transaction.atomic():
-            # Crear venta desde el pedido
-            sale = Sale.objects.create(
-                organization=request.organization,
-                branch=request.branch,
-                customer=order.customer,
-                order=order,
-                created_by=request.user,
-                status='paid',
-                type='wholesale'
-            )
-            
-            # Copiar items del pedido a la venta y actualizar stock
-            for item in order.items.all():
-                stock = Stock.objects.filter(product=item.product, branch=request.branch).first()
-                if stock:
-                    stock.quantity -= item.quantity
-                    stock.save()
-                    
-                    from apps.inventory.models import StockMovement
-                    StockMovement.objects.create(
-                        organization=request.organization,
-                        product=item.product,
-                        stock=stock,
-                        type='out',
-                        quantity=item.quantity,
-                        quantity_before=stock.quantity + item.quantity,
-                        quantity_after=stock.quantity,
-                        reference=f"Venta por pedido {order.number}",
-                        created_by=request.user
-                    )
-                
-                SaleItem.objects.create(
-                    organization=request.organization,
-                    sale=sale,
-                    product=item.product,
-                    quantity=item.quantity,
-                    unit_price=item.price,
-                    tax_rate=item.tax_rate
-                )
-            
-            sale.calculate_total()
-            order.status = 'shipped'
-            order.save()
-            
-            messages.success(request, f'Pedido surtido exitosamente! Venta creada: {sale.number}')
-            return redirect('sales:sale_detail', pk=sale.pk)
+        try:
+            with transaction.atomic():
+                sale = _fulfill_order(request, order.pk)
+        except FulfillError as error:
+            messages.error(request, str(error))
+            return redirect('logistics:order_detail', pk=order.pk)
+        messages.success(request, f'Pedido surtido exitosamente! Venta creada: {sale.number}')
+        return redirect('sales:sale_detail', pk=sale.pk)
     return render(request, 'logistics/order_confirm_fulfill.html', {'order': order})
 
 

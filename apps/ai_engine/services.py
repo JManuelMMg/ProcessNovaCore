@@ -839,6 +839,21 @@ def generar_reporte_ventas(organization, periodo="monthly", fecha_inicio=None, f
     }
 
 
+CHAT_HISTORY_ROLES = ('user', 'assistant')
+
+
+def _clean_history(history):
+    """Descarta roles que el cliente no puede dictar (system, tool) y entradas vacías."""
+    return [
+        {"role": item["role"], "content": item["content"]}
+        for item in history or []
+        if isinstance(item, dict)
+        and item.get("role") in CHAT_HISTORY_ROLES
+        and isinstance(item.get("content"), str)
+        and item["content"]
+    ]
+
+
 def chat_with_ai(user_message, conversation_history=None, user=None, organization=None):
     """
     Función de chat general con soporte para function calling y persistencia en BD.
@@ -853,16 +868,13 @@ def chat_with_ai(user_message, conversation_history=None, user=None, organizatio
     else:
         conversation = None
     
-    if not conversation_history:
-        conversation_history = []
-        # Cargar historial de BD si existe
-        if conversation:
-            for msg in conversation.messages.all():
-                conversation_history.append({
-                    "role": msg.role,
-                    "content": msg.content
-                })
-    
+    conversation_history = _clean_history(conversation_history)
+    # Sin historial del cliente, cargar el de la BD
+    if not conversation_history and conversation:
+        conversation_history = _clean_history(
+            list(conversation.messages.values("role", "content"))
+        )
+
     # Guardar mensaje de usuario
     if conversation:
         Message.objects.create(
@@ -885,9 +897,12 @@ def chat_with_ai(user_message, conversation_history=None, user=None, organizatio
         tool_call = response_message.tool_calls[0]
         function_name = tool_call.function.name
         function_args = json.loads(tool_call.function.arguments)
-        
+        allowed = bool(user) and check_tool_permission(function_name, user)
+
         # Ejecutar la herramienta correspondiente
-        if function_name == "analizar_inventario_y_sugerir_compras":
+        if not allowed:
+            tool_response = {"error": "El usuario no tiene permiso para usar esta herramienta."}
+        elif function_name == "analizar_inventario_y_sugerir_compras":
             tool_response = analizar_inventario_y_sugerir_compras(organization, **function_args)
         elif function_name == "analizar_cliente_crm":
             tool_response = analizar_cliente_crm(organization, **function_args)
@@ -908,8 +923,8 @@ def chat_with_ai(user_message, conversation_history=None, user=None, organizatio
         elif function_name == "generar_reporte_ventas":
             tool_response = generar_reporte_ventas(organization, **function_args)
         
-        function_called = function_name
-        
+        function_called = function_name if allowed else None
+
         if tool_response:
             conversation_history.append({
                 "tool_call_id": tool_call.id,
@@ -919,7 +934,7 @@ def chat_with_ai(user_message, conversation_history=None, user=None, organizatio
             })
             
             # Guardar mensaje de tool
-            if conversation:
+            if conversation and allowed:
                 Message.objects.create(
                     conversation=conversation,
                     organization=organization,
@@ -945,7 +960,7 @@ def chat_with_ai(user_message, conversation_history=None, user=None, organizatio
             return {
                 "response": final_response.content,
                 "function_called": function_called,
-                "tool_result": tool_response,
+                "tool_result": tool_response if allowed else None,
                 "conversation_id": conversation.id if conversation else None
             }
     

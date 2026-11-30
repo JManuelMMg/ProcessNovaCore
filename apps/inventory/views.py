@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST, require_GET
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from datetime import timedelta
 from django.db.models import Sum, Q
 import json
@@ -80,7 +81,9 @@ def category_create(request):
             category.save()
             messages.success(request, f'Categoría "{category.name}" creada.')
             next_url = request.GET.get('next') or request.POST.get('next')
-            if next_url:
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure(),
+            ):
                 return redirect(next_url)
             return redirect('inventory:category_list')
     else:

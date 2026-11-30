@@ -37,15 +37,18 @@ MODULE_PERMISSIONS = {
 def get_user_role(user):
     if user.is_superuser:
         return ROLE_ADMIN
-    try:
-        return user.membership.role
-    except Exception:
-        return ROLE_EMPLOYEE
+    membership = getattr(user, 'membership', None)
+    if membership and membership.is_active:
+        return membership.role
+    return ROLE_EMPLOYEE
 
 
 def has_permission(user, module):
     if user.is_superuser:
         return True
+    membership = getattr(user, 'membership', None)
+    if membership and not membership.is_active:
+        return False
     role = get_user_role(user)
     return role in MODULE_PERMISSIONS.get(module, [])
 
