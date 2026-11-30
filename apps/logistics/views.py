@@ -1,3 +1,4 @@
+from decimal import Decimal
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -8,6 +9,7 @@ from django.db.models import Sum, Count
 from core.permissions import permission_required, tenant_required
 from .models import Shipment, Route, Carrier, Order, OrderItem, Vehicle
 from apps.inventory.models import Product, Stock, StockMovement
+from apps.inventory.units import format_quantity
 from apps.crm.models import Customer
 from apps.sales.models import Sale, SaleItem
 from django.utils import timezone
@@ -243,7 +245,10 @@ def _fulfill_order(request, pk):
         ).first()
         available = stock.quantity if stock else 0
         if available < quantity:
-            raise FulfillError(f'Stock insuficiente para {product.name}. Disponible: {available}')
+            raise FulfillError(
+                f'Stock insuficiente para {product.name}. '
+                f'Disponible: {format_quantity(Decimal(available))}'
+            )
         stocks[product] = stock
 
     sale = Sale.objects.create(

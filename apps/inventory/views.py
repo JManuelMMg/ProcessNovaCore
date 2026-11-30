@@ -327,7 +327,7 @@ def api_add_stock(request):
     return JsonResponse({
         'success': True,
         'product_name': product.name,
-        'new_quantity': stock.quantity,
+        'new_quantity': float(stock.quantity),
     })
 
 
@@ -358,8 +358,8 @@ def api_low_stock(request):
                 'product_id': stock.product.id,
                 'product_name': stock.product.name,
                 'product_sku': stock.product.sku,
-                'stock_quantity': stock.quantity,
-                'min_quantity': stock.min_quantity,
+                'stock_quantity': float(stock.quantity),
+                'min_quantity': float(stock.min_quantity),
                 'branch_name': stock.branch.name if stock.branch else 'General',
                 'needs_restock': True
             })

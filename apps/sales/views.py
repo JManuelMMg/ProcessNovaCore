@@ -14,6 +14,7 @@ import json
 from core.permissions import permission_required, tenant_required
 from .models import Sale, SaleItem, SalesPayment
 from apps.inventory.models import Product, Stock, StockMovement
+from apps.inventory.units import format_quantity
 from apps.crm.models import Customer
 from apps.finance.models import Income
 from apps.users.models import Organization
@@ -95,12 +96,19 @@ def _tax_rate_for(product):
     return product.tax_rate if product.is_taxable else Decimal('0')
 
 
+def _insufficient_stock(available):
+    return JsonResponse({
+        'error': f'Stock insuficiente. Disponible: {format_quantity(Decimal(available))}',
+        'available': float(available),
+    }, status=400)
+
+
 def _serialize_cart(sale):
     items = [{
         'id': i.id,
         'product_name': i.product.name,
         'product_id': i.product.id,
-        'quantity': i.quantity,
+        'quantity': float(i.quantity),
         'unit_price': float(i.unit_price),
         'subtotal': float(i.subtotal),
         'tax_amount': float(i.tax_amount),
@@ -155,10 +163,7 @@ def api_add_to_cart(request):
     stock = _get_stock(product, request.branch)
     available = stock.quantity if stock else 0
     if available < quantity:
-        return JsonResponse({
-            'error': f'Stock insuficiente. Disponible: {available}',
-            'available': available,
-        }, status=400)
+        return _insufficient_stock(available)
 
     sale = _get_or_create_sale(request)
     existing = sale.items.filter(product=product).first()
@@ -166,10 +171,7 @@ def api_add_to_cart(request):
     if existing:
         new_qty = existing.quantity + quantity
         if available < new_qty:
-            return JsonResponse({
-                'error': f'Stock insuficiente. Disponible: {available}',
-                'available': available,
-            }, status=400)
+            return _insufficient_stock(available)
         existing.quantity = new_qty
         existing.unit_price = unit_price
         existing.tax_rate = _tax_rate_for(product)
@@ -190,7 +192,7 @@ def api_add_to_cart(request):
         'item': {
             'id': item.id,
             'product_name': product.name,
-            'quantity': item.quantity,
+            'quantity': float(item.quantity),
             'unit_price': float(item.unit_price),
             'subtotal': float(item.subtotal),
         },
@@ -227,10 +229,7 @@ def api_update_item_quantity(request):
         return JsonResponse({'success': True, 'cart': _serialize_cart(sale)})
 
     if available < new_qty:
-        return JsonResponse({
-            'error': f'Stock insuficiente. Disponible: {available}',
-            'available': available,
-        }, status=400)
+        return _insufficient_stock(available)
 
     item.quantity = new_qty
     item.save()
@@ -320,7 +319,8 @@ def api_checkout(request):
         if not stock or stock.quantity < item.quantity:
             available = stock.quantity if stock else 0
             return JsonResponse({
-                'error': f'Stock insuficiente para {item.product.name}. Disponible: {available}',
+                'error': f'Stock insuficiente para {item.product.name}. '
+                         f'Disponible: {format_quantity(Decimal(available))}',
             }, status=400)
 
     for item in sale.items.select_related('product').all():
@@ -387,7 +387,7 @@ def api_scan_product(request):
                 'price': float(product.price),
                 'sku': product.sku,
                 'barcode': product.barcode,
-                'stock': stock.quantity if stock else 0,
+                'stock': float(stock.quantity) if stock else 0,
                 'retail_price': float(product.price),
                 'wholesale_price': float(_unit_price_for(product, 'wholesale')),
             }
@@ -438,7 +438,7 @@ def api_products_cache(request):
             'barcode': p.barcode or '',
             'price': float(p.price),
             'category_id': p.category_id,
-            'stock': stock_map.get(p.id, 0),
+            'stock': float(stock_map.get(p.id, 0)),
             'tax_rate': float(p.tax_rate),
             'is_taxable': p.is_taxable,
         })
@@ -794,6 +794,8 @@ def api_sales_stats(request):
         'count_week': count_week,
         'count_month': count_month,
         'avg_order_value': float(avg_order_value),
-        'top_products': list(top_products),
+        'top_products': [
+            {**row, 'total_quantity': float(row['total_quantity'])} for row in top_products
+        ],
         'daily_sales': daily_sales
     })

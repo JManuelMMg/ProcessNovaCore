@@ -1,9 +1,12 @@
+from decimal import Decimal
+
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
 
 from apps.sales.models import Sale
 from apps.inventory.models import Stock
+from apps.inventory.units import format_quantity
 from apps.crm.models import Lead, Opportunity
 from apps.hr.models import LeaveRequest
 from apps.logistics.models import Shipment
@@ -36,7 +39,11 @@ def create_stock_alert_notification(sender, instance, **kwargs):
             channel='in_app',
             priority='high',
             title=f'Alerta de stock bajo: {instance.product.name}',
-            message=f'El producto {instance.product.name} tiene {instance.quantity} unidades, mínimo recomendado {instance.min_quantity}',
+            message=(
+                f'El producto {instance.product.name} tiene '
+                f'{format_quantity(Decimal(instance.quantity))} unidades, mínimo recomendado '
+                f'{format_quantity(Decimal(instance.min_quantity))}'
+            ),
             link='/inventory/stocks/',
             related_type='stock',
             related_id=instance.pk,
