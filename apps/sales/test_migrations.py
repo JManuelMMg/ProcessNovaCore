@@ -1,0 +1,65 @@
+from decimal import Decimal
+
+from django.db import connection, migrations
+from django.db.migrations.executor import MigrationExecutor
+from django.db.migrations.loader import MigrationLoader
+from django.test import SimpleTestCase, TransactionTestCase
+
+# Última migración de cada app antes de la etapa de unidades.
+BEFORE_UNITS = [
+    ('inventory', '0008_remove_product_product_org_name_idx_and_more'),
+    ('sales', '0007_remove_sale_sale_org_status_date_idx_and_more'),
+    ('logistics', '0006_auto_20260620_2344'),
+]
+
+
+class MigrationStructureTests(SimpleTestCase):
+    def test_data_and_schema_changes_are_not_mixed(self):
+        """PostgreSQL aborta si una transacción cambia datos y luego altera la tabla o crea índices."""
+        first = {app: int(name[:4]) + 1 for app, name in BEFORE_UNITS}
+        checked = 0
+        for (app, name), migration in MigrationLoader(None).disk_migrations.items():
+            if app not in first or int(name[:4]) < first[app]:
+                continue
+            checked += 1
+            is_data = [isinstance(op, migrations.RunPython) for op in migration.operations]
+            with self.subTest(migration=f'{app}.{name}'):
+                self.assertTrue(all(is_data) or not any(is_data))
+        self.assertGreaterEqual(checked, len(BEFORE_UNITS))
+
+
+class BaseQuantityMigrationTests(TransactionTestCase):
+    def migrate(self, targets=None):
+        """Migra a `targets` (por defecto, al final) y devuelve los modelos de ese punto."""
+        executor = MigrationExecutor(connection)
+        executor.migrate(targets or executor.loader.graph.leaf_nodes())
+        # `loader.project_state(nodos)` depende del orden de los nodos y falla a veces, porque
+        # users.0006_add_indexes no declara que necesita Branch. Esto usa el orden de `migrate`.
+        executor = MigrationExecutor(connection)
+        return executor._create_project_state(with_applied_migrations=True).apps
+
+    def test_existing_sale_lines_get_base_quantity(self):
+        self.addCleanup(self.migrate)
+        old = self.migrate(BEFORE_UNITS).get_model
+        org = old('users', 'Organization').objects.create(name='Org', rfc='XAXX010101000')
+        product = old('inventory', 'Product').objects.create(
+            organization=org, name='Producto', sku='S1', price=Decimal('100'),
+        )
+        sale = old('sales', 'Sale').objects.create(organization=org, number='V1')
+        quantities = {}
+        for quantity, returned in ((3, 1), (25, 0)):
+            line = old('sales', 'SaleItem').objects.create(
+                organization=org, sale=sale, product=product, quantity=quantity,
+                returned_quantity=returned, unit_price=Decimal('100'),
+            )
+            quantities[line.pk] = (quantity, returned)
+
+        SaleItem = self.migrate().get_model('sales', 'SaleItem')
+
+        self.assertEqual(SaleItem.objects.count(), len(quantities))
+        for line in SaleItem.objects.all():
+            quantity, returned = quantities[line.pk]
+            self.assertEqual(line.base_quantity, quantity)
+            self.assertEqual(line.quantity, quantity)
+            self.assertEqual(line.returned_quantity, returned)
+            self.assertEqual(line.unit_factor, 1)

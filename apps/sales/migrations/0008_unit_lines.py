@@ -3,13 +3,6 @@
 import django.db.models.deletion
 from decimal import Decimal
 from django.db import migrations, models
-from django.db.models import F
-
-
-def copy_quantity_to_base(apps, schema_editor):
-    """Las líneas existentes se vendieron en unidad base (factor 1)."""
-    SaleItem = apps.get_model('sales', 'SaleItem')
-    SaleItem.objects.using(schema_editor.connection.alias).update(base_quantity=F('quantity'))
 
 
 class Migration(migrations.Migration):
@@ -55,6 +48,4 @@ class Migration(migrations.Migration):
             name='returned_quantity',
             field=models.DecimalField(decimal_places=3, default=Decimal('0'), max_digits=12),
         ),
-        # Al final: PostgreSQL no admite alterar una tabla con cambios de datos pendientes.
-        migrations.RunPython(copy_quantity_to_base, migrations.RunPython.noop),
     ]
