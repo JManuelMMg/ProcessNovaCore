@@ -32,6 +32,9 @@
         <div class="space-y-2">
             <div class="flex justify-between"><span>Subtotal</span><span>${{ invoice.subtotal }}</span></div>
             <div class="flex justify-between"><span>IVA</span><span>${{ invoice.tax }}</span></div>
+            {% if invoice.discount %}
+            <div class="flex justify-between"><span>Descuento</span><span>-${{ invoice.discount }}</span></div>
+            {% endif %}
             <div class="flex justify-between text-lg font-bold border-t pt-2"><span>Total</span><span class="text-green-600">${{ invoice.total }}</span></div>
         </div>
         <div class="mt-6 flex flex-wrap gap-2">
