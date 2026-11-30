@@ -293,7 +293,8 @@ class SaleItem(TenantAwareModel):
 
     def save(self, *args, **kwargs):
         if self.product:
-            if not self.unit_price:
+            # Un precio en cero es válido (artículo sin costo): solo se toma si falta.
+            if self.unit_price is None:
                 self.unit_price = self.product.price
             if not self.cost_price:
                 self.cost_price = self.product.cost

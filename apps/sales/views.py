@@ -5,27 +5,57 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_POST, require_GET
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.db import transaction
-from django.db.models import Q, Sum, Count, Avg
+from django.db.models import Prefetch, Sum, Count, Avg
 from django.utils import timezone
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from datetime import timedelta, date
+from functools import wraps
 import json
 
 from core.permissions import permission_required, tenant_required
+from .cart import build_line, change_quantity, check_available, resolve_code, unit_price_for
 from .models import Sale, SaleItem, SalesPayment
-from apps.inventory.models import Product, Stock, StockMovement
-from apps.inventory.units import format_quantity
+from .pricing import CENT, MAX_MONEY
+from apps.inventory.models import Product, ProductPresentation, Stock
+from apps.inventory.services import StockError, lock_stock, move_stock
+from apps.inventory.units import MAX_QUANTITY, THOUSANDTH, QuantityError, format_quantity
 from apps.crm.models import Customer
 from apps.finance.models import Income
 from apps.users.models import Organization
 
-WHOLESALE_DISCOUNT_RATE = Decimal('0.10')
 VALID_SALE_TYPES = {'pos', 'wholesale'}
 PAYMENT_METHOD_ALIASES = {
     'card': 'card_debit',
     'debit': 'card_debit',
     'credit': 'card_credit',
 }
+MAX_ID = 2 ** 63 - 1
+
+
+class CartError(Exception):
+    """Petición que no se puede atender; el mensaje se muestra al usuario."""
+
+    def __init__(self, message, status=400, **extra):
+        super().__init__(message)
+        self.status = status
+        self.extra = extra
+
+
+def _json_errors(view_func):
+    """Responde los errores como JSON. Lo escrito en la transacción ya se habrá deshecho."""
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        try:
+            return view_func(request, *args, **kwargs)
+        except CartError as error:
+            return JsonResponse({'error': str(error), **error.extra}, status=error.status)
+        except StockError as error:
+            return JsonResponse(
+                {'error': str(error), 'available': float(error.available)}, status=400,
+            )
+        except QuantityError as error:
+            return JsonResponse({'error': str(error)}, status=400)
+    return wrapper
 
 
 def _products_qs(request):
@@ -66,52 +96,164 @@ def _get_stock(product, branch):
     return Stock.objects.filter(product=product, branch=branch).first()
 
 
-def _parse_positive_int(value, default=1):
+def _read_json(request):
     try:
+        data = json.loads(request.body)
+    except (ValueError, RecursionError):
+        data = None
+    if not isinstance(data, dict):
+        raise CartError('La petición no es válida.')
+    return data
+
+
+def _read_id(value, name):
+    if isinstance(value, str) and value.isascii() and value.isdigit() and len(value) < 20:
         value = int(value)
-    except (TypeError, ValueError):
-        return default
-    return max(1, value)
+    if isinstance(value, int) and not isinstance(value, bool) and 0 < value <= MAX_ID:
+        return value
+    raise CartError(f'{name}: identificador no válido.')
+
+
+def _read_number(value, message):
+    """Número finito escrito como número o texto."""
+    if isinstance(value, (int, float, str)) and not isinstance(value, bool):
+        try:
+            number = Decimal(str(value).strip().replace(',', '.'))
+        except (InvalidOperation, ValueError):
+            pass
+        else:
+            if number.is_finite():
+                return number
+    raise CartError(message)
+
+
+def _read_delta(value):
+    message = 'El cambio de cantidad no es válido.'
+    delta = _read_number(value, message)
+    if delta.copy_abs() > MAX_QUANTITY:  # abs() desborda con exponentes enormes.
+        raise CartError(message)
+    return delta.quantize(THOUSANDTH, rounding=ROUND_HALF_UP)
+
+
+def _read_amount_paid(value):
+    """Cero (o sin indicar) significa que se paga el total exacto."""
+    if value is None or value == '':
+        return Decimal('0')
+    message = 'El monto pagado no es válido.'
+    amount = _read_number(value, message)
+    if not 0 <= amount <= MAX_MONEY:
+        raise CartError(message)
+    return amount.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def _read_payment_method(value):
+    if value is None or value == '':
+        return 'cash'
+    if isinstance(value, str):
+        method = PAYMENT_METHOD_ALIASES.get(value, value)
+        if method in dict(SalesPayment.PAYMENT_METHODS):
+            return method
+    raise CartError('Método de pago no válido.')
+
+
+def _read_sale_type(value):
+    if value is None or value == '':
+        return 'pos'
+    if isinstance(value, str) and value in VALID_SALE_TYPES:
+        return value
+    raise CartError('Tipo de venta no válido.')
 
 
 def _parse_money(value, default='0'):
     try:
-        return Decimal(str(value))
-    except (InvalidOperation, TypeError, ValueError):
+        number = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError, RecursionError):
         return Decimal(default)
+    if not number.is_finite() or number.copy_abs() > MAX_MONEY:
+        return Decimal(default)
+    return number
 
 
 def _normalize_sale_type(value):
-    return value if value in VALID_SALE_TYPES else 'pos'
+    return value if isinstance(value, str) and value in VALID_SALE_TYPES else 'pos'
 
 
-def _unit_price_for(product, sale_type):
-    price = product.price
-    if sale_type == 'wholesale':
-        price = price * (Decimal('1') - WHOLESALE_DISCOUNT_RATE)
-    return price.quantize(Decimal('0.01'))
+def _draft_sale(request, lock=False):
+    """La venta en captura de esta sesión y organización: la única que el POS modifica."""
+    sale_id = request.session.get('current_sale')
+    if not sale_id:
+        return None
+    sales = Sale.objects.for_org(request.organization).filter(id=sale_id, status='draft')
+    if lock:
+        # Un cobro y un cambio simultáneos sobre la misma venta se hacen uno tras otro.
+        sales = sales.select_for_update()
+    return sales.first()
 
 
-def _insufficient_stock(available):
-    return JsonResponse({
-        'error': f'Stock insuficiente. Disponible: {format_quantity(Decimal(available))}',
-        'available': float(available),
-    }, status=400)
+def _cart_item(sale, item_id):
+    item = sale.items.select_related('product', 'presentation').filter(
+        id=item_id,
+    ).first() if sale else None
+    if not item:
+        raise CartError('La línea no está en la venta actual.', status=404)
+    return item
+
+
+def _base_needs(lines):
+    """Total en unidad base por producto, sumando todas sus líneas."""
+    needs = {}
+    for line in lines:
+        needs[line.product] = needs.get(line.product, 0) + line.base_quantity
+    return needs
+
+
+def _check_cart_stock(request, sale, line, replaced):
+    """Comprueba que alcance para `line` junto con las demás líneas de su producto."""
+    others = Decimal('0')
+    if sale:
+        items = sale.items.filter(product=line.product)
+        if replaced:
+            items = items.exclude(pk=replaced.pk)
+        others = sum((item.base_quantity for item in items), others)
+    try:
+        lock_stock(request.organization, request.branch,
+                   {line.product: others + line.base_quantity})
+    except StockError as error:
+        raise CartError(
+            f'Stock insuficiente. Disponible: {format_quantity(error.available)}',
+            available=float(error.available),
+        ) from None
+
+
+def _update_total(sale):
+    if (sale.items.aggregate(Sum('total'))['total__sum'] or 0) > MAX_MONEY:
+        raise CartError('El total de la venta es demasiado grande.')
+    sale.calculate_total()
+
+
+def _serialize_item(item):
+    return {
+        'id': item.id,
+        'product_id': item.product_id,
+        'presentation_id': item.presentation_id,
+        'product_name': item.product.name,
+        'quantity': float(item.quantity),
+        'unit_label': item.unit_label,
+        'allows_decimals': item.presentation_id is None and item.product.unit.decimals,
+        'unit_price': float(item.unit_price),
+        'subtotal': float(item.subtotal),
+        'tax_amount': float(item.tax_amount),
+        'total': float(item.total),
+        'requested_amount': (
+            None if item.requested_amount is None else float(item.requested_amount)
+        ),
+    }
 
 
 def _serialize_cart(sale):
-    items = [{
-        'id': i.id,
-        'product_name': i.product.name,
-        'product_id': i.product.id,
-        'quantity': float(i.quantity),
-        'unit_price': float(i.unit_price),
-        'subtotal': float(i.subtotal),
-        'tax_amount': float(i.tax_amount),
-        'total': float(i.total),
-    } for i in sale.items.select_related('product').all()]
+    items = sale.items.select_related('product').order_by('id')
     return {
-        'items': items,
+        'items': [_serialize_item(item) for item in items],
         'subtotal': float(sale.subtotal),
         'tax': float(sale.tax),
         'total': float(sale.total),
@@ -144,95 +286,110 @@ def pos_view(request):
 @tenant_required
 @permission_required('pos')
 @require_POST
+@_json_errors
 def api_add_to_cart(request):
-    data = json.loads(request.body)
-    product_id = data.get('product_id')
-    quantity = _parse_positive_int(data.get('quantity', 1))
-    sale_type = _normalize_sale_type(data.get('sale_type', 'pos'))
-    product = get_object_or_404(_products_qs(request), id=product_id)
-
-    if not request.branch:
-        return JsonResponse({
-            'error': 'No hay una sucursal activa seleccionada. Por favor, selecciona una sucursal antes de agregar productos.',
-        }, status=400)
-
-    stock = _get_stock(product, request.branch)
-    available = stock.quantity if stock else 0
-    if available < quantity:
-        return _insufficient_stock(available)
-
-    sale = _get_or_create_sale(request)
-    existing = sale.items.filter(product=product).first()
-    unit_price = _unit_price_for(product, sale_type)
-    if existing:
-        new_qty = existing.quantity + quantity
-        if available < new_qty:
-            return _insufficient_stock(available)
-        existing.quantity = new_qty
-        existing.unit_price = unit_price
-        existing.tax_rate = product.effective_tax_rate
-        # El precio se acaba de tomar del producto, que ya incluye el impuesto.
-        existing.price_includes_tax = True
-        existing.save()
-        item = existing
+    data = _read_json(request)
+    product_id = _read_id(data.get('product_id'), 'Producto')
+    presentation_id = data.get('presentation_id')
+    if presentation_id is None or presentation_id == '':
+        presentation_id = None
     else:
-        item = SaleItem.objects.create(
-            sale=sale,
-            product=product,
-            quantity=quantity,
-            unit_price=unit_price,
-            tax_rate=product.effective_tax_rate,
-            organization=request.organization,
+        presentation_id = _read_id(presentation_id, 'Presentación')
+    sale_type = _read_sale_type(data.get('sale_type'))
+    product = _products_qs(request).filter(id=product_id).first()
+    if not product:
+        raise CartError('Producto no encontrado.', status=404)
+    if not request.branch:
+        raise CartError(
+            'No hay una sucursal activa seleccionada. '
+            'Por favor, selecciona una sucursal antes de agregar productos.'
         )
-    sale.type = sale_type
-    sale.calculate_total()
-    return JsonResponse({
-        'item': {
-            'id': item.id,
-            'product_name': product.name,
-            'quantity': float(item.quantity),
-            'unit_price': float(item.unit_price),
-            'subtotal': float(item.subtotal),
-        },
-        'cart': _serialize_cart(sale),
-    })
+    presentation = None
+    if presentation_id:
+        presentation = ProductPresentation.objects.for_org(request.organization).filter(
+            id=presentation_id, product=product, is_active=True,
+        ).first()
+        if not presentation:
+            raise CartError(f'La presentación de {product.name} no está disponible.')
+    line = build_line(
+        product, presentation=presentation, quantity=data.get('quantity'),
+        capture_unit=data.get('capture_unit'), amount=data.get('amount'), sale_type=sale_type,
+    )
+
+    with transaction.atomic():
+        sale = _draft_sale(request, lock=True)
+        existing = None
+        # Cada venta por monto es una línea aparte.
+        if sale and line.requested_amount is None:
+            existing = sale.items.filter(
+                product=product, presentation=presentation, requested_amount__isnull=True,
+            ).order_by('id').first()
+        if existing:
+            line = build_line(
+                product, presentation=presentation,
+                quantity=existing.quantity + line.quantity, sale_type=sale_type,
+            )
+        _check_cart_stock(request, sale, line, replaced=existing)
+        if not sale:
+            sale = Sale.objects.create(
+                organization=request.organization,
+                branch=request.branch,
+                created_by=request.user,
+                status='draft',
+            )
+        item = existing or SaleItem(organization=request.organization, sale=sale)
+        item.product = product
+        item.presentation = presentation
+        item.quantity = line.quantity
+        item.unit_label = line.unit_label
+        item.unit_factor = line.unit_factor
+        item.unit_price = line.unit_price
+        item.tax_rate = line.tax_rate
+        item.requested_amount = line.requested_amount
+        # El precio se acaba de tomar del catálogo, que ya incluye el impuesto.
+        item.price_includes_tax = True
+        item.save()
+        sale.type = sale_type
+        _update_total(sale)
+    # La venta solo se recuerda cuando ya quedó guardada.
+    request.session['current_sale'] = sale.id
+    return JsonResponse({'item': _serialize_item(item), 'cart': _serialize_cart(sale)})
 
 
 @login_required
 @tenant_required
 @permission_required('pos')
 @require_POST
+@_json_errors
 def api_update_item_quantity(request):
-    data = json.loads(request.body)
-    item_id = data.get('item_id')
-    delta = int(data.get('delta', 0))
-    item = get_object_or_404(
-        SaleItem.objects.filter(organization=request.organization),
-        id=item_id,
-    )
-
+    """Cambia una línea con `delta` o fija su `quantity` (con `capture_unit` opcional)."""
+    data = _read_json(request)
+    item_id = _read_id(data.get('item_id'), 'Línea')
+    by_delta = 'delta' in data
+    if by_delta == ('quantity' in data) or (by_delta and 'capture_unit' in data):
+        raise CartError('Indica la nueva cantidad o el cambio, solo uno.')
+    delta = _read_delta(data['delta']) if by_delta else None
     if not request.branch:
-        return JsonResponse({
-            'error': 'No hay una sucursal activa seleccionada.',
-        }, status=400)
+        raise CartError('No hay una sucursal activa seleccionada.')
 
-    stock = _get_stock(item.product, request.branch)
-    available = stock.quantity if stock else 0
-    new_qty = item.quantity + delta
-
-    if new_qty <= 0:
-        sale = item.sale
-        item.delete()
-        sale.calculate_total()
-        return JsonResponse({'success': True, 'cart': _serialize_cart(sale)})
-
-    if available < new_qty:
-        return _insufficient_stock(available)
-
-    item.quantity = new_qty
-    item.save()
-    sale = item.sale
-    sale.calculate_total()
+    with transaction.atomic():
+        sale = _draft_sale(request, lock=True)
+        item = _cart_item(sale, item_id)
+        if delta != 0:  # Sin cambio, una línea por monto sigue siéndolo.
+            if by_delta and item.quantity + delta <= 0:
+                item.delete()
+            else:
+                if by_delta:
+                    line = change_quantity(item, item.quantity + delta)
+                else:
+                    line = change_quantity(item, data['quantity'], data.get('capture_unit'))
+                # Reducir siempre se permite, aunque el stock haya bajado.
+                if line.base_quantity > item.base_quantity:
+                    _check_cart_stock(request, sale, line, replaced=item)
+                item.quantity = line.quantity
+                item.requested_amount = None
+                item.save()
+            _update_total(sale)
     return JsonResponse({'success': True, 'cart': _serialize_cart(sale)})
 
 
@@ -240,15 +397,13 @@ def api_update_item_quantity(request):
 @tenant_required
 @permission_required('pos')
 @require_POST
+@_json_errors
 def api_remove_from_cart(request):
-    item_id = json.loads(request.body)['item_id']
-    item = get_object_or_404(
-        SaleItem.objects.filter(organization=request.organization),
-        id=item_id,
-    )
-    sale = item.sale
-    item.delete()
-    sale.calculate_total()
+    item_id = _read_id(_read_json(request).get('item_id'), 'Línea')
+    with transaction.atomic():
+        sale = _draft_sale(request, lock=True)
+        _cart_item(sale, item_id).delete()
+        _update_total(sale)
     return JsonResponse({'success': True, 'cart': _serialize_cart(sale)})
 
 
@@ -257,12 +412,7 @@ def api_remove_from_cart(request):
 @permission_required('pos')
 @require_GET
 def api_get_cart(request):
-    sale_id = request.session.get('current_sale')
-    if not sale_id:
-        return JsonResponse({'items': [], 'total': 0.0})
-    sale = Sale.objects.filter(
-        id=sale_id, organization=request.organization, status='draft'
-    ).first()
+    sale = _draft_sale(request)
     if not sale:
         return JsonResponse({'items': [], 'total': 0.0})
     return JsonResponse(_serialize_cart(sale))
@@ -273,12 +423,11 @@ def api_get_cart(request):
 @permission_required('pos')
 @require_POST
 def api_clear_cart(request):
-    sale_id = request.session.get('current_sale')
-    if sale_id:
-        Sale.objects.filter(
-            id=sale_id, organization=request.organization, status='draft'
-        ).delete()
-        request.session.pop('current_sale', None)
+    with transaction.atomic():
+        sale = _draft_sale(request, lock=True)
+        if sale:
+            sale.delete()
+    request.session.pop('current_sale', None)
     return JsonResponse({'success': True})
 
 
@@ -286,73 +435,63 @@ def api_clear_cart(request):
 @tenant_required
 @permission_required('pos')
 @require_POST
-@transaction.atomic
+@_json_errors
 def api_checkout(request):
-    data = json.loads(request.body)
-    payment_method = PAYMENT_METHOD_ALIASES.get(data.get('payment_method'), data.get('payment_method', 'cash'))
-    amount_paid = _parse_money(data.get('amount_paid', 0))
-    sale_type = _normalize_sale_type(data.get('sale_type', 'pos'))
+    data = _read_json(request)
+    payment_method = _read_payment_method(data.get('payment_method'))
+    amount_paid = _read_amount_paid(data.get('amount_paid'))
+    sale_type = _read_sale_type(data.get('sale_type'))
+    customer = None
     customer_id = data.get('customer_id')
-    sale_id = request.session.get('current_sale')
-    if not sale_id:
-        return JsonResponse({'error': 'No hay venta activa'}, status=400)
-    if not request.branch:
-        return JsonResponse({'error': 'No hay una sucursal activa seleccionada. Por favor, selecciona una sucursal primero.'}, status=400)
-    sale = get_object_or_404(
-        Sale.objects.filter(organization=request.organization, status='draft'),
-        id=sale_id,
-    )
-    if not sale.items.count():
-        return JsonResponse({'error': 'No hay productos en la venta'}, status=400)
-    sale.calculate_total()
-    if amount_paid <= 0:
-        amount_paid = sale.total
-    if amount_paid < sale.total:
-        return JsonResponse({
-            'error': f'Pago insuficiente. Faltan ${float(sale.total - amount_paid):.2f}',
-        }, status=400)
+    if customer_id is not None and customer_id != '':
+        customer = Customer.objects.for_org(request.organization).filter(
+            id=_read_id(customer_id, 'Cliente'),
+        ).first()
+        if not customer:
+            raise CartError('Cliente no encontrado.')
 
-    for item in sale.items.select_related('product').all():
-        stock = _get_stock(item.product, request.branch)
-        if not stock or stock.quantity < item.quantity:
-            available = stock.quantity if stock else 0
-            return JsonResponse({
-                'error': f'Stock insuficiente para {item.product.name}. '
-                         f'Disponible: {format_quantity(Decimal(available))}',
-            }, status=400)
+    with transaction.atomic():
+        sale = _draft_sale(request, lock=True)
+        if not sale:
+            raise CartError('No hay venta activa')
+        if not request.branch:
+            raise CartError(
+                'No hay una sucursal activa seleccionada. '
+                'Por favor, selecciona una sucursal primero.'
+            )
+        items = list(sale.items.select_related('product', 'presentation').order_by('id'))
+        if not items:
+            raise CartError('No hay productos en la venta')
+        for item in items:
+            check_available(item.product, item.presentation)
+        stocks = lock_stock(request.organization, request.branch, _base_needs(items))
+        _update_total(sale)
+        if amount_paid <= 0:
+            amount_paid = sale.total
+        if amount_paid < sale.total:
+            raise CartError(f'Pago insuficiente. Faltan ${sale.total - amount_paid:.2f}')
 
-    for item in sale.items.select_related('product').all():
-        stock = _get_stock(item.product, request.branch)
-        qty_before = stock.quantity
-        stock.quantity -= item.quantity
-        stock.save()
-        StockMovement.objects.create(
-            product=item.product,
-            stock=stock,
-            type='out',
-            quantity=item.quantity,
-            quantity_before=qty_before,
-            quantity_after=stock.quantity,
-            reference=f'Venta #{sale.id}',
+        for item in items:
+            move_stock(
+                stocks[item.product], 'out', item.base_quantity,
+                user=request.user, reference=f'Venta #{sale.id}',
+            )
+
+        change = max(Decimal('0'), amount_paid - sale.total)
+        SalesPayment.objects.create(
+            sale=sale,
+            amount=amount_paid,
+            method=payment_method,
             organization=request.organization,
-            created_by=request.user,
         )
-
-    change = max(Decimal('0'), amount_paid - sale.total)
-    SalesPayment.objects.create(
-        sale=sale,
-        amount=amount_paid,
-        method=payment_method,
-        organization=request.organization,
-    )
-    sale.status = 'paid'
-    sale.paid_amount = amount_paid
-    sale.change_amount = change
-    sale.type = sale_type
-    if customer_id:
-        sale.customer = Customer.objects.for_org(request.organization).filter(id=customer_id).first()
-    sale.branch = request.branch
-    sale.save()
+        sale.status = 'paid'
+        sale.paid_amount = amount_paid
+        sale.change_amount = change
+        sale.type = sale_type
+        if customer:
+            sale.customer = customer
+        sale.branch = request.branch
+        sale.save()
     request.session.pop('current_sale', None)
     return JsonResponse({
         'success': True,
@@ -369,38 +508,41 @@ def api_checkout(request):
 @tenant_required
 @permission_required('pos')
 @require_POST
+@_json_errors
 def api_scan_product(request):
-    barcode = json.loads(request.body).get('barcode', '').strip()
-    if not barcode:
-        return JsonResponse({'error': 'Código vacío'}, status=400)
-    product = _products_qs(request).filter(
-        Q(barcode__iexact=barcode) | Q(sku__iexact=barcode)
-    ).first()
-    if product:
-        stock = _get_stock(product, request.branch)
-        return JsonResponse({
-            'product': {
-                'id': product.id,
-                'name': product.name,
-                'price': float(product.price),
-                'sku': product.sku,
-                'barcode': product.barcode,
-                'stock': float(stock.quantity) if stock else 0,
-                'retail_price': float(product.price),
-                'wholesale_price': float(_unit_price_for(product, 'wholesale')),
-            }
-        })
-    return JsonResponse({'error': 'Producto no encontrado', 'barcode': barcode}, status=404)
+    barcode = _read_json(request).get('barcode')
+    if not isinstance(barcode, str) or not barcode.strip():
+        raise CartError('Código vacío')
+    barcode = barcode.strip()
+    match = resolve_code(request.organization, barcode)
+    if not match:
+        return JsonResponse({'error': 'Producto no encontrado', 'barcode': barcode}, status=404)
+    product, presentation = match
+    stock = _get_stock(product, request.branch)
+    return JsonResponse({
+        'product': {
+            'id': product.id,
+            'presentation_id': presentation.id if presentation else None,
+            'name': product.name,
+            'price': float(product.price),
+            'sku': product.sku,
+            'barcode': product.barcode,
+            'stock': float(stock.quantity) if stock else 0,
+            'retail_price': float(product.price),
+            'wholesale_price': float(unit_price_for(product, None, 'wholesale')),
+        }
+    })
 
 
 @login_required
 @tenant_required
 @permission_required('pos')
 @require_POST
+@_json_errors
 def api_switch_branch(request):
     if request.user_role != 'admin_central':
         return JsonResponse({'error': 'Sin permiso'}, status=403)
-    branch_id = json.loads(request.body).get('branch_id')
+    branch_id = _read_id(_read_json(request).get('branch_id'), 'Sucursal')
     from apps.users.models import Branch
     branch = Branch.objects.filter(
         id=branch_id, organization=request.organization, is_active=True
@@ -417,7 +559,13 @@ def api_switch_branch(request):
 @permission_required('pos')
 @require_GET
 def api_products_cache(request):
-    product_list = list(_products_qs(request).select_related('category'))
+    presentations = ProductPresentation.objects.for_org(request.organization).filter(
+        is_active=True,
+    )
+    product_list = list(
+        _products_qs(request).select_related('category')
+        .prefetch_related(Prefetch('presentations', queryset=presentations))
+    )
     stock_map = {}
     if request.branch:
         stock_rows = Stock.objects.filter(
@@ -439,6 +587,17 @@ def api_products_cache(request):
             'stock': float(stock_map.get(p.id, 0)),
             'tax_rate': float(p.tax_rate),
             'is_taxable': p.is_taxable,
+            'base_unit': p.base_unit,
+            'allows_decimals': p.unit.decimals,
+            'wholesale_price': float(unit_price_for(p, None, 'wholesale')),
+            'presentations': [{
+                'id': presentation.id,
+                'name': presentation.name,
+                'factor': float(presentation.factor),
+                'barcode': presentation.barcode,
+                'price': float(unit_price_for(p, presentation, 'pos')),
+                'wholesale_price': float(unit_price_for(p, presentation, 'wholesale')),
+            } for presentation in p.presentations.all()],
         })
     return JsonResponse({
         'products': products,
@@ -464,6 +623,24 @@ def _sync_offline_sale(request, sale_data):
     items = sale_data.get('items') or []
     if not items:
         raise ValueError('No hay productos en la venta')
+    if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+        raise ValueError('Los productos de la venta no son válidos')
+
+    sale_type = _normalize_sale_type(sale_data.get('sale_type'))
+    lines = []
+    for item_data in items:
+        product_id = _read_id(item_data.get('product_id'), 'Producto')
+        product = _products_qs(request).filter(id=product_id).first()
+        if not product:
+            raise ValueError('Producto no encontrado')
+        quantity = item_data.get('quantity')
+        try:
+            if quantity is None:
+                raise QuantityError('Falta la cantidad.')
+            lines.append(build_line(product, quantity=quantity, sale_type=sale_type))
+        except QuantityError as error:
+            raise ValueError(f'Cantidad inválida para {product.name}: {error}') from None
+    stocks = lock_stock(request.organization, request.branch, _base_needs(lines))
 
     # Se crea en borrador: al pasar a "pagada" ya debe tener su total.
     sale = Sale.objects.create(
@@ -471,51 +648,33 @@ def _sync_offline_sale(request, sale_data):
         branch=request.branch,
         created_by=request.user,
         status='draft',
-        type=_normalize_sale_type(sale_data.get('sale_type', 'pos')),
+        type=sale_type,
         notes=marker,
     )
-    for item_data in items:
-        product = _products_qs(request).filter(id=item_data['product_id']).first()
-        if not product:
-            raise ValueError('Producto no encontrado')
-        qty = int(item_data['quantity'])
-        if qty <= 0:
-            raise ValueError(f'Cantidad inválida para {product.name}')
-        stock = _get_stock(product, request.branch)
-        if not stock or stock.quantity < qty:
-            raise ValueError(f'Stock insuficiente para {product.name}')
-        SaleItem.objects.create(
+    for line in lines:
+        item = SaleItem.objects.create(
             sale=sale,
-            product=product,
-            quantity=qty,
-            unit_price=_unit_price_for(product, sale.type),
-            tax_rate=product.effective_tax_rate,
+            product=line.product,
+            quantity=line.quantity,
+            unit_label=line.unit_label,
+            unit_factor=line.unit_factor,
+            unit_price=line.unit_price,
+            tax_rate=line.tax_rate,
             organization=request.organization,
         )
-        qty_before = stock.quantity
-        stock.quantity -= qty
-        stock.save()
-        StockMovement.objects.create(
-            product=product,
-            stock=stock,
-            type='out',
-            quantity=qty,
-            quantity_before=qty_before,
-            quantity_after=stock.quantity,
-            reference=f'Venta offline #{sale.id}',
-            organization=request.organization,
-            created_by=request.user,
+        move_stock(
+            stocks[line.product], 'out', item.base_quantity,
+            user=request.user, reference=f'Venta offline #{sale.id}',
         )
-    sale.calculate_total()
+    _update_total(sale)
 
     amount_paid = _parse_money(sale_data.get('amount_paid', 0))
     if amount_paid <= 0:
         amount_paid = sale.total
-    method = sale_data.get('payment_method', 'cash')
     SalesPayment.objects.create(
         sale=sale,
         amount=amount_paid,
-        method=PAYMENT_METHOD_ALIASES.get(method, method),
+        method=_read_payment_method(sale_data.get('payment_method')),
         organization=request.organization,
     )
     sale.paid_amount = amount_paid
@@ -529,11 +688,14 @@ def _sync_offline_sale(request, sale_data):
 @tenant_required
 @permission_required('pos')
 @require_POST
+@_json_errors
 def api_sync_offline(request):
-    data = json.loads(request.body)
+    sales = _read_json(request).get('sales', [])
+    if not isinstance(sales, list) or not all(isinstance(sale, dict) for sale in sales):
+        raise CartError('Las ventas enviadas no son válidas.')
     results = []
 
-    for sale_data in data.get('sales', []):
+    for sale_data in sales:
         offline_id = sale_data.get('offline_id')
         try:
             # Una transacción por venta: si falla, no queda nada a medias.
@@ -636,22 +798,20 @@ def sale_cancel(request, pk):
         pk=pk,
     )
     # Revert stock
-    for item in sale.items.select_related('product').all():
-        stock = _get_stock(item.product, sale.branch)
+    for item in sale.items.select_related('product').order_by('product_id', 'id'):
+        # Al surtir un pedido solo los productos físicos descuentan stock.
+        if sale.order_id and item.product.type != 'product':
+            continue
+        stocks = Stock.objects.for_org(request.organization).select_for_update().filter(
+            product=item.product,
+        )
+        if sale.branch:
+            stocks = stocks.filter(branch=sale.branch)
+        stock = stocks.order_by('pk').first()
         if stock:
-            qty_before = stock.quantity
-            stock.quantity += item.quantity
-            stock.save()
-            StockMovement.objects.create(
-                product=item.product,
-                stock=stock,
-                type='return',
-                quantity=item.quantity,
-                quantity_before=qty_before,
-                quantity_after=stock.quantity,
-                reference=f'Cancelación venta #{sale.number}',
-                organization=request.organization,
-                created_by=request.user,
+            move_stock(
+                stock, 'return', item.base_quantity,
+                user=request.user, reference=f'Cancelación venta #{sale.number}',
             )
     sale.status = 'cancelled'
     sale.save()
