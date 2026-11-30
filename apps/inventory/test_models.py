@@ -220,3 +220,30 @@ class AiQuantityTests(TenantTestCase):
         self.assertNumbers(recent, cantidad=2.5)
         top = ai.generar_reporte_ventas(self.org)['productos_top'][0]
         self.assertNumbers(top, total_cantidad=2.5)
+
+
+class AiPriceTests(TenantTestCase):
+    def recommend(self, **fields):
+        for name, value in fields.items():
+            setattr(self.product, name, value)
+        self.product.save()
+        return ai.recomendar_precios(self.org)['recomendaciones'][0]
+
+    def test_prices_are_compared_without_tax_and_suggested_with_tax(self):
+        row = self.recommend(price=D('116'), cost=D('50'))
+        # Sin ventas la demanda es baja: 50 x 1.5 x 0.9 = 67.50 sin IVA.
+        self.assertEqual(row['precio_actual'], 116.0)
+        self.assertEqual(row['precio_actual_sin_iva'], 100.0)
+        self.assertEqual(row['margen_actual'], 50.0)
+        self.assertEqual(row['precio_sugerido'], 78.3)
+        self.assertEqual(row['precio_minimo'], 69.6)
+        self.assertEqual(row['margen_sugerido'], 25.93)
+
+    def test_price_that_only_covers_cost_with_tax_is_flagged(self):
+        row = self.recommend(price=D('110'), cost=D('100'))
+        self.assertLess(row['margen_actual'], 0)
+        self.assertIn('debajo del costo', row['justificacion'])
+
+    def test_exempt_product_gets_no_tax(self):
+        row = self.recommend(price=D('100'), cost=D('50'), is_taxable=False)
+        self.assertEqual((row['precio_actual_sin_iva'], row['precio_sugerido']), (100.0, 67.5))

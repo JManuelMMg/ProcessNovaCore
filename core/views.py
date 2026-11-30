@@ -111,7 +111,7 @@ def dashboard(request):
                     SaleItem.objects
                     .filter(sale__in=sales_month_qs)
                     .values('product__name')
-                    .annotate(total_qty=Sum('quantity'), total_revenue=Sum('subtotal'))
+                    .annotate(total_qty=Sum('quantity'), total_revenue=Sum('total'))
                     .order_by('-total_qty')[:5]
                 )
             except Exception as e:

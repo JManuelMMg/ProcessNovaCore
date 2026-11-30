@@ -76,3 +76,22 @@ def quantity_for_amount(amount, unit_price) -> Decimal:
     if quantity <= 0:
         raise QuantityError('El monto no alcanza para la cantidad mínima.')
     return quantity
+
+
+def item_amounts(unit_price, quantity, tax_rate, discount, price_includes_tax,
+                 requested_amount=None) -> LineAmounts:
+    """Importes de una línea guardada (venta o pedido).
+
+    Las anteriores a los precios con impuesto incluido lo suman encima del precio.
+    """
+    unit_price, quantity, tax_rate, discount = (
+        Decimal(str(value)) for value in (unit_price, quantity, tax_rate, discount)
+    )
+    if price_includes_tax:
+        if requested_amount is not None:
+            requested_amount = Decimal(str(requested_amount))
+        return line_amounts(unit_price, quantity, tax_rate, discount, requested_amount)
+    base = unit_price * quantity - discount
+    subtotal = base.quantize(CENT, rounding=ROUND_HALF_UP)
+    tax = (base * tax_rate / 100).quantize(CENT, rounding=ROUND_HALF_UP)
+    return LineAmounts(subtotal, tax, subtotal + tax)

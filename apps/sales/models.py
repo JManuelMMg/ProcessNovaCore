@@ -1,13 +1,15 @@
 from decimal import ROUND_HALF_UP, Decimal
 
+from django.core.exceptions import ValidationError
 from django.db import models
 from core.models import TenantAwareModel
 from auditlog.registry import auditlog
 from apps.inventory.models import Product
-from apps.inventory.units import THOUSANDTH
+from apps.inventory.units import THOUSANDTH, QuantityError
 from apps.crm.models import Customer
 from apps.users.models import User
 from django.db.models import Sum
+from .pricing import item_amounts
 
 
 class LoyaltyProgram(TenantAwareModel):
@@ -265,12 +267,29 @@ class SaleItem(TenantAwareModel):
     tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=16)
     tax_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    # False solo en líneas anteriores a los precios con impuesto incluido.
+    price_includes_tax = models.BooleanField(default=True)
     is_returned = models.BooleanField(default=False)
     returned_quantity = models.DecimalField(max_digits=12, decimal_places=3, default=Decimal('0'))
     notes = models.TextField(blank=True)
 
     def __str__(self):
         return f"{self.quantity}x {self.product.name}"
+
+    def _amounts(self):
+        return item_amounts(
+            self.unit_price, self.quantity, self.tax_rate, self.discount_amount,
+            self.price_includes_tax, self.requested_amount,
+        )
+
+    def clean(self):
+        super().clean()
+        if None in (self.unit_price, self.quantity, self.tax_rate, self.discount_amount):
+            return  # La validación de cada campo ya lo reporta.
+        try:
+            self._amounts()
+        except QuantityError as error:
+            raise ValidationError(str(error)) from None
 
     def save(self, *args, **kwargs):
         if self.product:
@@ -283,9 +302,7 @@ class SaleItem(TenantAwareModel):
         self.base_quantity = (
             Decimal(str(self.quantity)) * Decimal(str(self.unit_factor))
         ).quantize(THOUSANDTH, rounding=ROUND_HALF_UP)
-        self.subtotal = (self.unit_price * self.quantity) - self.discount_amount
-        self.tax_amount = self.subtotal * (Decimal(str(self.tax_rate)) / Decimal('100'))
-        self.total = self.subtotal + self.tax_amount
+        self.subtotal, self.tax_amount, self.total = self._amounts()
         super().save(*args, **kwargs)
 
 

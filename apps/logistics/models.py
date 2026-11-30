@@ -1,8 +1,10 @@
-from decimal import Decimal
+from django.core.exceptions import ValidationError
 from django.db import models
 from core.models import TenantAwareModel
 from apps.crm.models import Customer
 from apps.inventory.models import Product, Warehouse
+from apps.inventory.units import QuantityError
+from apps.sales.pricing import item_amounts
 from auditlog.registry import auditlog
 
 
@@ -254,15 +256,29 @@ class OrderItem(TenantAwareModel):
     tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=16)
     tax_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    # False solo en líneas anteriores a los precios con impuesto incluido.
+    price_includes_tax = models.BooleanField(default=True)
     notes = models.TextField(blank=True)
 
     def __str__(self):
         return f"{self.quantity} x {self.product.name} - Pedido {self.order.number}"
 
+    def _amounts(self):
+        return item_amounts(
+            self.price, self.quantity, self.tax_rate, self.discount, self.price_includes_tax,
+        )
+
+    def clean(self):
+        super().clean()
+        if None in (self.price, self.quantity, self.tax_rate, self.discount):
+            return  # La validación de cada campo ya lo reporta.
+        try:
+            self._amounts()
+        except QuantityError as error:
+            raise ValidationError(str(error)) from None
+
     def save(self, *args, **kwargs):
-        self.subtotal = (self.quantity * self.price) - self.discount
-        self.tax_amount = self.subtotal * (Decimal(str(self.tax_rate)) / Decimal('100'))
-        self.total = self.subtotal + self.tax_amount
+        self.subtotal, self.tax_amount, self.total = self._amounts()
         super().save(*args, **kwargs)
 
 

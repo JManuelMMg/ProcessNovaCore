@@ -17,7 +17,7 @@
                 <th class="text-left py-2">Producto</th>
                 <th class="text-center py-2">Cant.</th>
                 <th class="text-right py-2">Precio</th>
-                <th class="text-right py-2">Subtotal</th>
+                <th class="text-right py-2">Importe</th>
             </tr>
         </thead>
         <tbody>
@@ -26,7 +26,7 @@
                 <td class="py-2">{{ item.product.name }}</td>
                 <td class="text-center py-2">{{ item.quantity }}</td>
                 <td class="text-right py-2">${{ item.unit_price }}</td>
-                <td class="text-right py-2">${{ item.subtotal }}</td>
+                <td class="text-right py-2">${{ item.total }}</td>
             </tr>
             {% endfor %}
         </tbody>

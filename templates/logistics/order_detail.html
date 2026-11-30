@@ -27,7 +27,7 @@
                         <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Producto</th>
                         <th class="px-4 py-3 text-right text-sm font-semibold text-gray-600">Cantidad</th>
                         <th class="px-4 py-3 text-right text-sm font-semibold text-gray-600">Precio</th>
-                        <th class="px-4 py-3 text-right text-sm font-semibold text-gray-600">Subtotal</th>
+                        <th class="px-4 py-3 text-right text-sm font-semibold text-gray-600">Importe</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -36,7 +36,7 @@
                         <td class="px-4 py-3">{{ item.product.name }}</td>
                         <td class="px-4 py-3 text-right">{{ item.quantity }}</td>
                         <td class="px-4 py-3 text-right">${{ item.price|floatformat:2 }}</td>
-                        <td class="px-4 py-3 text-right font-semibold">${{ item.subtotal|floatformat:2 }}</td>
+                        <td class="px-4 py-3 text-right font-semibold">${{ item.total|floatformat:2 }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>

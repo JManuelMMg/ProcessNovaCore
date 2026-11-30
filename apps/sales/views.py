@@ -92,10 +92,6 @@ def _unit_price_for(product, sale_type):
     return price.quantize(Decimal('0.01'))
 
 
-def _tax_rate_for(product):
-    return product.tax_rate if product.is_taxable else Decimal('0')
-
-
 def _insufficient_stock(available):
     return JsonResponse({
         'error': f'Stock insuficiente. Disponible: {format_quantity(Decimal(available))}',
@@ -174,7 +170,9 @@ def api_add_to_cart(request):
             return _insufficient_stock(available)
         existing.quantity = new_qty
         existing.unit_price = unit_price
-        existing.tax_rate = _tax_rate_for(product)
+        existing.tax_rate = product.effective_tax_rate
+        # El precio se acaba de tomar del producto, que ya incluye el impuesto.
+        existing.price_includes_tax = True
         existing.save()
         item = existing
     else:
@@ -183,7 +181,7 @@ def api_add_to_cart(request):
             product=product,
             quantity=quantity,
             unit_price=unit_price,
-            tax_rate=_tax_rate_for(product),
+            tax_rate=product.effective_tax_rate,
             organization=request.organization,
         )
     sale.type = sale_type
@@ -491,7 +489,7 @@ def _sync_offline_sale(request, sale_data):
             product=product,
             quantity=qty,
             unit_price=_unit_price_for(product, sale.type),
-            tax_rate=_tax_rate_for(product),
+            tax_rate=product.effective_tax_rate,
             organization=request.organization,
         )
         qty_before = stock.quantity

@@ -532,35 +532,53 @@ def recomendar_precios(organization, categoria_id=None):
         productos.append({
             "id": product.id,
             "nombre": product.name,
-            "precio_actual": float(product.price),
-            "precio_costo": float(product.cost) if product.cost else 0,
+            "precio_actual": product.price,
+            "tasa": product.effective_tax_rate,
+            "precio_costo": product.cost or Decimal('0'),
             "ventas_ultimos_30d": ventas,
             "demanda": demanda,
         })
-    
+
     recomendaciones = []
-    
+    margen_ideal = Decimal('0.5')
+    ajuste_por_demanda = {'alta': Decimal('1.1'), 'media': Decimal('1'), 'baja': Decimal('0.9')}
+    justificaciones = {
+        'alta': "Demanda alta, puede incrementar precio",
+        'media': "Demanda media, mantener margen ideal",
+        'baja': "Demanda baja, considera reducir precio",
+    }
+
+    def dinero(valor):
+        return float(valor.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
+
+    def margen(precio_sin_iva, costo):
+        if precio_sin_iva <= 0:
+            return 0.0
+        return dinero((precio_sin_iva - costo) / precio_sin_iva * 100)
+
     for producto in productos:
-        margen_ideal = 0.5
-        precio_minimo = producto["precio_costo"] * 1.2
-        precio_sugerido = producto["precio_costo"] * (1 + margen_ideal)
-        
-        if producto["demanda"] == "alta":
-            precio_sugerido *= 1.1
-        elif producto["demanda"] == "baja":
-            precio_sugerido *= 0.9
-        
+        # Los precios incluyen impuesto: contra el costo se compara el importe sin él.
+        con_iva = 1 + producto["tasa"] / 100
+        costo = producto["precio_costo"]
+        actual_sin_iva = producto["precio_actual"] / con_iva
+        sugerido_sin_iva = costo * (1 + margen_ideal) * ajuste_por_demanda[producto["demanda"]]
+        justificacion = justificaciones[producto["demanda"]]
+        if actual_sin_iva < costo:
+            justificacion = f"El precio actual sin IVA está por debajo del costo. {justificacion}"
+
         recomendaciones.append({
             "producto_id": producto["id"],
             "producto_nombre": producto["nombre"],
-            "precio_actual": float(producto["precio_actual"]),
-            "precio_costo": float(producto["precio_costo"]),
-            "precio_sugerido": float(round(precio_sugerido, 2)),
-            "precio_minimo": float(round(precio_minimo, 2)),
-            "margen_sugerido": float(round((precio_sugerido - producto["precio_costo"]) / precio_sugerido * 100, 2)) if precio_sugerido > 0 else 0,
-            "justificacion": "Demanda alta, puede incrementar precio" if producto["demanda"] == "alta" else "Demanda baja, considera reducir precio" if producto["demanda"] == "baja" else "Demanda media, mantener margen ideal"
+            "precio_actual": dinero(producto["precio_actual"]),
+            "precio_actual_sin_iva": dinero(actual_sin_iva),
+            "margen_actual": margen(actual_sin_iva, costo),
+            "precio_costo": dinero(costo),
+            "precio_sugerido": dinero(sugerido_sin_iva * con_iva),
+            "precio_minimo": dinero(costo * Decimal('1.2') * con_iva),
+            "margen_sugerido": margen(sugerido_sin_iva, costo),
+            "justificacion": justificacion,
         })
-    
+
     return {
         "total_productos": len(productos),
         "recomendaciones": recomendaciones

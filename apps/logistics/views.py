@@ -170,41 +170,46 @@ def order_detail(request, pk):
 @permission_required('logistics')
 def order_create(request):
     if request.method == 'POST':
-        with transaction.atomic():
-            # Crear pedido
-            customer_id = request.POST.get('customer')
-            customer = get_object_or_404(Customer.objects.for_org(request.organization), pk=customer_id)
+        try:
+            with transaction.atomic():
+                # Crear pedido
+                customer_id = request.POST.get('customer')
+                customer = get_object_or_404(Customer.objects.for_org(request.organization), pk=customer_id)
             
-            order = Order.objects.create(
-                organization=request.organization,
-                customer=customer,
-                status='pending',
-                date=timezone.now().date(),
-                created_by=request.user
-            )
+                order = Order.objects.create(
+                    organization=request.organization,
+                    customer=customer,
+                    status='pending',
+                    date=timezone.now().date(),
+                    created_by=request.user
+                )
             
-            # Generar número de pedido
-            order.number = f"ORD-{timezone.now().year}-{str(order.pk).zfill(6)}"
-            order.save()
+                # Generar número de pedido
+                order.number = f"ORD-{timezone.now().year}-{str(order.pk).zfill(6)}"
+                order.save()
             
-            # Añadir items
-            product_ids = request.POST.getlist('products')
-            quantities = request.POST.getlist('quantities')
+                # Añadir items
+                product_ids = request.POST.getlist('products')
+                quantities = request.POST.getlist('quantities')
             
-            for product_id, qty in zip(product_ids, quantities):
-                if product_id and qty:
-                    product = get_object_or_404(Product.objects.for_org(request.organization), pk=product_id)
-                    OrderItem.objects.create(
-                        organization=request.organization,
-                        order=order,
-                        product=product,
-                        quantity=int(qty),
-                        price=product.price
-                    )
+                for product_id, qty in zip(product_ids, quantities):
+                    if product_id and qty:
+                        product = get_object_or_404(Product.objects.for_org(request.organization), pk=product_id)
+                        OrderItem.objects.create(
+                            organization=request.organization,
+                            order=order,
+                            product=product,
+                            quantity=int(qty),
+                            price=product.price,
+                            tax_rate=product.effective_tax_rate,
+                        )
             
-            order.calculate_totals()
-            messages.success(request, 'Pedido creado exitosamente.')
-            return redirect('logistics:order_detail', pk=order.pk)
+                order.calculate_totals()
+                messages.success(request, 'Pedido creado exitosamente.')
+                return redirect('logistics:order_detail', pk=order.pk)
+        except ValueError:
+            # Cantidad no numérica o negativa: no queda un pedido a medias.
+            messages.error(request, 'Revisa las cantidades del pedido.')
     
     customers = Customer.objects.for_org(request.organization)
     products = Product.objects.for_org(request.organization).filter(is_active=True)
@@ -287,6 +292,7 @@ def _fulfill_order(request, pk):
             unit_price=item.price,
             discount_amount=item.discount,
             tax_rate=item.tax_rate,
+            price_includes_tax=item.price_includes_tax,
         )
 
     # El ingreso se genera al pasar a "pagada", ya con el total calculado.

@@ -96,6 +96,11 @@ class Product(TenantAwareModel):
     def unit(self) -> Unit:
         return UNITS[self.base_unit]
 
+    @property
+    def effective_tax_rate(self):
+        """Tasa que se cobra: cero si el producto está exento."""
+        return self.tax_rate if self.is_taxable else Decimal('0')
+
     def generate_unique_sku(self):
         """Genera un SKU único para la organización"""
         while True:
