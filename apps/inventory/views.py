@@ -6,12 +6,15 @@ from django.views.decorators.http import require_POST, require_GET
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from datetime import timedelta
+from django.db import IntegrityError, transaction
 from django.db.models import Sum, Q
+from decimal import Decimal
 import json
 
 from core.permissions import permission_required, tenant_required
 from .models import Product, Stock, StockMovement, Category
-from .forms import ProductForm, CategoryForm
+from .forms import ProductForm, CategoryForm, PresentationFormSet
+from .services import move_stock
 
 
 def _products_qs(request):
@@ -112,48 +115,67 @@ def api_create_category(request):
     })
 
 
+def _add_initial_stock(request, product, quantity):
+    stock, _ = Stock.objects.get_or_create(
+        product=product,
+        branch=request.branch,
+        organization=request.organization,
+        defaults={'quantity': Decimal('0')},
+    )
+    move_stock(stock, 'in', quantity, user=request.user, reference='Alta de producto')
+
+
+def _save_product(request, form, presentations):
+    """Guarda producto, presentaciones y stock inicial: todo o nada."""
+    creating = form.instance.pk is None
+    with transaction.atomic():
+        product = form.save(commit=False)
+        product.category = _resolve_category(form, request.organization)
+        product.save()
+        presentations.save()
+        initial_stock = form.cleaned_data.get('initial_stock')
+        if creating and initial_stock and request.branch:
+            _add_initial_stock(request, product, initial_stock)
+    return product
+
+
+def _product_page(request, product=None):
+    """Alta (sin `product`) o edición de un producto con sus presentaciones."""
+    editing = product is not None
+    instance = product if editing else Product(organization=request.organization)
+    data = request.POST if request.method == 'POST' else None
+    form = ProductForm(data, instance=instance, organization=request.organization)
+    presentations = PresentationFormSet(data, instance=instance)
+    if data is not None:
+        # El formulario va primero: el formset usa la unidad y el código que deja en instance.
+        form_ok = form.is_valid()
+        if presentations.is_valid() and form_ok:
+            try:
+                saved = _save_product(request, form, presentations)
+            except IntegrityError:
+                # Otra petición guardó el mismo SKU o código entre la revisión y el guardado.
+                form.add_error(
+                    None, 'No se pudo guardar: el SKU o el código de barras ya está en uso.',
+                )
+            else:
+                done = 'actualizado' if editing else 'creado correctamente'
+                messages.success(request, f'Producto "{saved.name}" {done}.')
+                return redirect('inventory:product_detail', pk=saved.pk)
+    context = {
+        'form': form,
+        'presentations': presentations,
+        'categories': Category.objects.for_org(request.organization),
+    }
+    if editing:
+        context.update(product=product, editing=True)
+    return render(request, 'inventory/product_form.html', context)
+
+
 @login_required
 @tenant_required
 @permission_required('inventory_create')
 def product_create(request):
-    if request.method == 'POST':
-        form = ProductForm(request.POST, organization=request.organization)
-        if form.is_valid():
-            product = form.save(commit=False)
-            product.organization = request.organization
-            product.category = _resolve_category(form, request.organization)
-            product.save()
-            initial_stock = form.cleaned_data.get('initial_stock', 0)
-            if initial_stock > 0 and request.branch:
-                stock, _ = Stock.objects.get_or_create(
-                    product=product,
-                    branch=request.branch,
-                    organization=request.organization,
-                    defaults={'quantity': 0},
-                )
-                stock.quantity += initial_stock
-                stock.save()
-                qty_before = stock.quantity - initial_stock  # ya se sumó arriba
-                StockMovement.objects.create(
-                    product=product,
-                    stock=stock,
-                    type='in',
-                    quantity=initial_stock,
-                    quantity_before=qty_before,
-                    quantity_after=stock.quantity,
-                    reference='Alta de producto',
-                    organization=request.organization,
-                    created_by=request.user,
-                )
-            messages.success(request, f'Producto "{product.name}" creado correctamente.')
-            return redirect('inventory:product_detail', pk=product.pk)
-    else:
-        form = ProductForm(organization=request.organization)
-    categories = Category.objects.for_org(request.organization)
-    return render(request, 'inventory/product_form.html', {
-        'form': form,
-        'categories': categories,
-    })
+    return _product_page(request)
 
 
 @login_required
@@ -161,24 +183,7 @@ def product_create(request):
 @permission_required('inventory_edit')
 def product_edit(request, pk):
     """Editar un producto existente."""
-    product = get_object_or_404(_products_qs(request), pk=pk)
-    if request.method == 'POST':
-        form = ProductForm(request.POST, instance=product, organization=request.organization)
-        if form.is_valid():
-            p = form.save(commit=False)
-            p.category = _resolve_category(form, request.organization)
-            p.save()
-            messages.success(request, f'Producto "{p.name}" actualizado.')
-            return redirect('inventory:product_detail', pk=p.pk)
-    else:
-        form = ProductForm(instance=product, organization=request.organization)
-    categories = Category.objects.for_org(request.organization)
-    return render(request, 'inventory/product_form.html', {
-        'form': form,
-        'product': product,
-        'categories': categories,
-        'editing': True,
-    })
+    return _product_page(request, get_object_or_404(_products_qs(request), pk=pk))
 
 
 @login_required

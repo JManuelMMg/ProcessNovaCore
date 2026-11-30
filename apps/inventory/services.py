@@ -1,7 +1,7 @@
 """Operaciones de stock. Las cantidades van siempre en la unidad base del producto."""
 from decimal import Decimal
 
-from .models import Product, Stock, StockMovement
+from .models import Product, ProductPresentation, Stock, StockMovement
 from .units import format_quantity
 
 
@@ -14,6 +14,26 @@ class StockError(ValueError):
         super().__init__(
             f'Stock insuficiente para {product.name}. Disponible: {format_quantity(available)}'
         )
+
+
+def barcode_in_use(organization, code, *, exclude_product=None, exclude_presentation=None) -> bool:
+    """Indica si un producto o presentación de la organización ya usa ese código.
+
+    Compara como la caja al escanear: sin espacios alrededor ni distinguir mayúsculas.
+    `exclude_product` ignora el producto y sus presentaciones: quien lo guarda completo
+    debe comprobar que no se repitan entre sí. `exclude_presentation` ignora solo esa.
+    """
+    code = (code or '').strip()
+    if not code:
+        return False
+    products = Product.objects.for_org(organization).filter(barcode__iexact=code)
+    presentations = ProductPresentation.objects.for_org(organization).filter(barcode__iexact=code)
+    if exclude_product is not None and exclude_product.pk:
+        products = products.exclude(pk=exclude_product.pk)
+        presentations = presentations.exclude(product=exclude_product)
+    if exclude_presentation is not None and exclude_presentation.pk:
+        presentations = presentations.exclude(pk=exclude_presentation.pk)
+    return products.exists() or presentations.exists()
 
 
 def lock_stock(organization, branch, needs: dict[Product, Decimal]) -> dict[Product, Stock]:
