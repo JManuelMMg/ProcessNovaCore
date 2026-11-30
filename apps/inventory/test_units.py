@@ -22,6 +22,21 @@ class UnitTests(SimpleTestCase):
             with self.assertRaises(QuantityError, msg=repr(raw)):
                 parse_quantity(raw, 'kg')
 
+    def test_unconvertible_raw_raises_quantity_error(self):
+        nested = []
+        for _ in range(100_000):
+            nested = [nested]
+        for raw in (10**5000, [10**5000], nested, '1e999999999999999999999', '1e-999999999999999999999', [], {}):
+            with self.assertRaises(QuantityError):
+                parse_quantity(raw, 'kg')
+
+    def test_non_text_or_huge_units_raise_quantity_error(self):
+        for bad in ([], {}, 5, 10**5000, 'x' * 10_000):
+            for args in ((bad,), ('kg', bad)):
+                with self.assertRaises(QuantityError) as caught:
+                    parse_quantity('1', *args)
+                self.assertLess(len(str(caught.exception)), 100)
+
     def test_pieces_must_be_whole(self):
         with self.assertRaises(QuantityError):
             parse_quantity('0.5', 'pza')

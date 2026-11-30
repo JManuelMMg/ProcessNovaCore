@@ -2,7 +2,8 @@
 import os
 
 os.environ.update(DEBUG='True', DATABASE_URL='', POSTGRES_HOST='', PGHOST='', REDIS_URL='',
-                  OPENROUTER_API_KEY='', EMAIL_HOST_USER='', EMAIL_HOST_PASSWORD='', RENDER='')
+                  OPENROUTER_API_KEY='', EMAIL_HOST_USER='', EMAIL_HOST_PASSWORD='', RENDER='',
+                  EMAIL_HOST='', IMAP_HOST='', IMAP_USER='', IMAP_PASSWORD='')
 
 from .settings import *  # noqa: F401,F403,E402
 

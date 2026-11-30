@@ -42,19 +42,21 @@ class QuantityError(ValueError):
 
 def parse_quantity(raw, unit_code: str, capture: str | None = None) -> Decimal:
     """Devuelve la cantidad en la unidad base, redondeada a 3 decimales."""
-    unit = UNITS.get(unit_code)
+    # Las unidades llegan de peticiones externas: pueden no ser texto.
+    unit = UNITS.get(unit_code) if isinstance(unit_code, str) else None
     if unit is None:
-        raise QuantityError(f'Unidad desconocida: {unit_code}.')
+        raise QuantityError('Unidad desconocida.')
 
     divisor = Decimal('1')
     if capture is not None:
-        base_code, divisor = _CAPTURE_UNITS.get(capture, (None, divisor))
+        base_code, divisor = (_CAPTURE_UNITS.get(capture, (None, divisor))
+                              if isinstance(capture, str) else (None, divisor))
         if base_code != unit_code:
-            raise QuantityError(f'No se puede capturar en {capture} un producto en {unit.label}.')
+            raise QuantityError(f'Unidad de captura no válida para un producto en {unit.label}.')
 
     try:
         value = Decimal(str(raw).strip().replace(',', '.'))
-    except InvalidOperation:
+    except (InvalidOperation, ValueError, RecursionError):
         raise QuantityError('Escribe una cantidad válida.') from None
     if not value.is_finite():
         raise QuantityError('Escribe una cantidad válida.')
