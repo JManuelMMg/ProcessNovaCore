@@ -620,10 +620,12 @@ def api_products_cache(request):
 def _find_offline_sale(organization, marker):
     """Venta ya registrada con ese identificador, tenga o no más notas."""
     candidates = Sale.objects.for_org(organization).filter(
-        Q(notes=marker) | Q(notes__startswith=marker + '\n'),
+        # Las notas guardadas desde el admin separan las líneas con \r\n.
+        Q(notes=marker) | Q(notes__startswith=marker + '\n')
+        | Q(notes__startswith=marker + '\r'),
     ).order_by('pk')
     # SQLite no distingue mayúsculas al comparar prefijos: se confirma la primera línea.
-    return next((sale for sale in candidates if sale.notes.split('\n', 1)[0] == marker), None)
+    return next((sale for sale in candidates if sale.notes.splitlines()[0] == marker), None)
 
 
 def _read_offline_line(request, item_data, sale_type):

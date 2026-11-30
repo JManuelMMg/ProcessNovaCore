@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError
+from django.forms import modelform_factory
 from django.test import Client, TestCase
 from django.urls import reverse
 
@@ -273,6 +274,32 @@ class OfflineSyncLineTests(CartTestCase):
         self.assertEqual(self.sync_ok(queued).pk, sale.pk)
         self.assertEqual(Sale.objects.count(), 1)
         self.assertEqual(self.stock_of(self.soda), Decimal('98'))
+
+    def edit_notes_in_admin(self, sale, notes):
+        """Guarda las notas como el formulario del admin: el navegador manda \\r\\n."""
+        form = modelform_factory(Sale, fields=['notes'])({'notes': notes}, instance=sale)
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        sale.refresh_from_db()
+        self.assertIn('\r\n', sale.notes)
+
+    def assertResendIsDeduplicated(self, queued, sale):
+        self.assertEqual(self.sync_ok(queued).pk, sale.pk)
+        self.assertEqual(Sale.objects.count(), 1)
+        self.assertEqual(Income.objects.count(), 1)
+        self.assertEqual(self.stock_of(self.soda), Decimal('99'))
+
+    def test_resend_after_difference_note_is_saved_in_admin(self):
+        queued = self.one_soda(charged_total=1)
+        sale = self.sync_ok(queued)
+        self.edit_notes_in_admin(sale, sale.notes.replace('\n', '\r\n'))
+        self.assertResendIsDeduplicated(queued, sale)
+
+    def test_resend_after_a_line_is_added_to_a_plain_marker(self):
+        queued = self.one_soda()
+        sale = self.sync_ok(queued)
+        self.edit_notes_in_admin(sale, sale.notes + '\r\nRevisada')
+        self.assertResendIsDeduplicated(queued, sale)
 
     def test_equal_charged_total_adds_no_note(self):
         # La caja suma con números de JavaScript.
