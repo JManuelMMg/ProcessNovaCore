@@ -1,15 +1,18 @@
 import json
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.db import DatabaseError
 from django.test import Client, TestCase
 from django.urls import reverse
 
 from apps.finance.models import Income
-from apps.inventory.models import Product, Stock
-from apps.sales.models import Sale, SaleItem
+from apps.inventory.models import Product, ProductPresentation, Stock, StockMovement
+from apps.sales.models import Sale, SaleItem, SalesPayment
+from apps.sales.test_cart import CartTestCase
 from apps.users.models import Branch, Membership, Organization
 from apps.users.testing import TenantTestCase
 
@@ -161,6 +164,256 @@ class OfflineSyncTests(TenantTestCase):
         result = self.sync('off-1', -5)
         self.assertFalse(result['success'])
         self.assertEqual(self.stock_quantity(), 10)
+
+
+class OfflineSyncLineTests(CartTestCase):
+    def sale(self, items, offline_id='off-1', **fields):
+        return {'offline_id': offline_id, 'items': items, **fields}
+
+    def line(self, product, **fields):
+        return {'product_id': product.id, **fields}
+
+    def one_soda(self, offline_id='off-1', **fields):
+        return self.sale([self.line(self.soda, quantity=1)], offline_id, **fields)
+
+    def sync_all(self, *sales):
+        response = self.post('api_sync_offline', {'sales': list(sales)})
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()['results']
+
+    def sync_ok(self, sale):
+        result = self.sync_all(sale)[0]
+        self.assertTrue(result['success'], result)
+        return Sale.objects.get(pk=result['sale_id'])
+
+    def assertNothingWritten(self):
+        for model in (Sale, SaleItem, SalesPayment, StockMovement, Income):
+            self.assertEqual(model.objects.count(), 0, model.__name__)
+        self.assertEqual(self.stock_of(self.soda), Decimal('100'))
+        self.assertEqual(self.stock_of(self.ham), Decimal('5'))
+
+    def assertSaleFails(self, sale, message=''):
+        result = self.sync_all(sale)[0]
+        self.assertFalse(result['success'], result)
+        self.assertIn(message, result['error'])
+        self.assertNothingWritten()
+        return result
+
+    def test_offline_equals_online(self):
+        self.add_ok(self.ham, amount=25)
+        self.add_ok(self.ham, quantity='0.250')
+        self.add_ok(self.soda, quantity=3)
+        self.add_ok(self.soda, presentation_id=self.box.id, quantity=1)
+        self.assertEqual(self.checkout().status_code, 200)
+        online = Sale.objects.get()
+
+        offline = self.sync_ok(self.sale([
+            # La cola manda también la cantidad que calculó la caja.
+            self.line(self.ham, quantity=0.139, amount=25),
+            self.line(self.ham, quantity=0.25),
+            self.line(self.soda, quantity=3),
+            self.line(self.soda, presentation_id=self.box.id, quantity=1),
+        ]))
+
+        self.assertEqual((offline.total, offline.tax), (online.total, online.tax))
+        fields = (
+            'product_id', 'presentation_id', 'quantity', 'unit_label', 'unit_factor',
+            'base_quantity', 'requested_amount', 'unit_price', 'tax_amount', 'total',
+        )
+        self.assertEqual(
+            list(offline.items.order_by('id').values_list(*fields)),
+            list(online.items.order_by('id').values_list(*fields)),
+        )
+        self.assertEqual(self.stock_of(self.soda), Decimal('100') - 2 * (3 + 24))
+        self.assertEqual(self.stock_of(self.ham), Decimal('5') - 2 * Decimal('0.389'))
+        self.assertEqual(offline.notes, 'offline:off-1')
+
+    def test_wholesale_matches_unit_price(self):
+        sale = self.sync_ok(self.sale(
+            [self.line(self.soda, presentation_id=self.box.id, quantity=1)],
+            sale_type='wholesale',
+        ))
+        self.assertEqual((sale.type, sale.total), ('wholesale', Decimal('216.00')))
+
+    def test_legacy_payload(self):
+        sale = self.sync_ok(self.sale([self.line(self.soda, quantity=2)]))
+        item = sale.items.get()
+        self.assertEqual(
+            (item.presentation, item.unit_label, item.base_quantity, sale.total),
+            (None, 'pza', Decimal('2'), Decimal('20.00')),
+        )
+        self.assertEqual(sale.notes, 'offline:off-1')
+
+    def test_amount_line_keeps_amount_after_price_change(self):
+        Product.objects.filter(pk=self.ham.pk).update(price=Decimal('200'))
+        sale = self.sync_ok(self.sale(
+            [self.line(self.ham, quantity=0.139, amount=25)], charged_total=25,
+        ))
+        item = sale.items.get()
+        self.assertEqual(
+            (item.total, item.requested_amount, item.unit_price, item.quantity),
+            (Decimal('25.00'), Decimal('25.00'), Decimal('200.00'), Decimal('0.125')),
+        )
+        self.assertEqual(self.stock_of(self.ham), Decimal('4.875'))
+        self.assertEqual(sale.notes, 'offline:off-1')
+
+    def test_total_difference_is_noted_and_resend_still_deduplicated(self):
+        queued = self.sale(
+            [self.line(self.soda, quantity=2)], charged_total=18, amount_paid=20, change=2,
+        )
+        sale = self.sync_ok(queued)
+        self.assertTrue(sale.notes.startswith('offline:off-1\n'), sale.notes)
+        self.assertIn('Diferencia', sale.notes)
+        self.assertIn('$18.00', sale.notes)
+        self.assertIn('$20.00', sale.notes)
+        self.assertEqual(
+            (sale.total, sale.paid_amount, sale.change_amount),
+            (Decimal('20.00'), Decimal('20.00'), Decimal('2.00')),
+        )
+        self.assertEqual(self.sync_ok(queued).pk, sale.pk)
+        self.assertEqual(Sale.objects.count(), 1)
+        self.assertEqual(self.stock_of(self.soda), Decimal('98'))
+
+    def test_equal_charged_total_adds_no_note(self):
+        # La caja suma con números de JavaScript.
+        sale = self.sync_ok(self.sale(
+            [self.line(self.soda, quantity=2)], charged_total=19.999999999999996,
+        ))
+        self.assertEqual(sale.notes, 'offline:off-1')
+
+    def test_without_amount_paid_the_charged_total_was_paid(self):
+        sale = self.sync_ok(self.sale([self.line(self.soda, quantity=2)], charged_total=18))
+        self.assertEqual(sale.paid_amount, Decimal('18.00'))
+        self.assertEqual(sale.payments.get().amount, Decimal('18.00'))
+
+    def test_money_is_rounded_to_cents(self):
+        sale = self.sync_ok(self.one_soda(amount_paid='20.005', change='10.005'))
+        self.assertEqual(
+            (sale.paid_amount, sale.change_amount), (Decimal('20.01'), Decimal('10.01')),
+        )
+
+    def test_similar_offline_ids_are_different_sales(self):
+        ids = ['off-10', 'off-1', 'OFF-1', 'off-_', 'off-%', 'off-1 Diferencia']
+        sales = [self.one_soda(offline_id, charged_total=1) for offline_id in ids]
+        first = [result['sale_id'] for result in self.sync_all(*sales)]
+        self.assertEqual(len(set(first)), len(ids))
+        self.assertEqual([result['sale_id'] for result in self.sync_all(*sales)], first)
+        self.assertEqual(Sale.objects.count(), len(ids))
+
+    def test_invalid_offline_id_is_rejected(self):
+        self.sync_ok(self.one_soda(charged_total=1))
+        invalid = [
+            None, '', 5, True, ['a'], {'a': 1}, float('nan'), 'x' * 101,
+            'off-1\nDiferencia', 'off-1\n', 'a\rb', 'a\x00b', 'a b', '\ud800',
+        ]
+        for offline_id in invalid:
+            with self.subTest(offline_id=offline_id):
+                response = self.post('api_sync_offline', {'sales': [self.one_soda(offline_id)]})
+                self.assertEqual(response.status_code, 200)
+                # La respuesta debe ser JSON que el navegador pueda leer (sin NaN).
+                self.assertNotIn(b'NaN', response.content)
+                result = response.json()['results'][0]
+                self.assertFalse(result['success'], result)
+                self.assertIn('sin conexión', result['error'])
+        missing = {'items': [self.line(self.soda, quantity=1)]}
+        self.assertFalse(self.sync_all(missing)[0]['success'])
+        self.assertEqual(Sale.objects.count(), 1)
+
+    def test_longest_offline_id_is_accepted(self):
+        self.sync_ok(self.one_soda('x' * 100))
+
+    def test_inactive_presentation_or_product_writes_nothing(self):
+        good = self.line(self.ham, quantity=1)
+        ProductPresentation.objects.filter(pk=self.box.pk).update(is_active=False)
+        self.assertSaleFails(self.sale([
+            good, self.line(self.soda, presentation_id=self.box.id, quantity=1),
+        ]), 'presentación de Refresco')
+        Product.objects.filter(pk=self.soda.pk).update(is_active=False)
+        self.assertSaleFails(
+            self.sale([good, self.line(self.soda, quantity=1)]), 'Producto no encontrado',
+        )
+
+    def test_foreign_presentation_or_product_writes_nothing(self):
+        other_org = Organization.objects.create(
+            name='Otra', rfc='XEXX010101000', razon_social='Otra SA',
+            regimen_fiscal='601', codigo_postal='01000',
+        )
+        foreign = Product.objects.create(organization=other_org, name='Ajeno', price=Decimal('1'))
+        foreign_box = self.make_presentation(foreign, name='Caja', factor=Decimal('2'))
+        for line in (
+            self.line(foreign, quantity=1),
+            self.line(self.soda, presentation_id=foreign_box.id, quantity=1),
+            self.line(self.ham, presentation_id=self.box.id, quantity=1),
+        ):
+            with self.subTest(line=line):
+                self.assertSaleFails(self.sale([line]))
+
+    def test_malformed_lines_write_nothing(self):
+        huge = ('1e1000000', '1e999999999999999999999', 10 ** 30, float('inf'), float('nan'))
+        bad = [
+            {}, {'quantity': 1}, {'product_id': None, 'quantity': 1},
+            {'product_id': [1], 'quantity': 1}, {'product_id': 10 ** 30, 'quantity': 1},
+            self.line(self.soda), self.line(self.soda, quantity=None),
+            self.line(self.soda, quantity=[1]), self.line(self.soda, quantity={}),
+            self.line(self.soda, quantity=True), self.line(self.soda, quantity='1.5'),
+            self.line(self.soda, quantity=0),
+            self.line(self.soda, presentation_id='abc', quantity=1),
+            self.line(self.soda, presentation_id=0, quantity=1),
+            self.line(self.soda, presentation_id=[1], quantity=1),
+            self.line(self.soda, presentation_id=999999, quantity=1),
+            self.line(self.soda, presentation_id=self.box.id, quantity='1.5'),
+            self.line(self.soda, quantity=1, amount=10),
+            self.line(self.ham, amount=0), self.line(self.ham, amount=-5),
+            self.line(self.ham, amount=''), self.line(self.ham, amount=[]),
+            self.line(self.ham, amount=True), self.line(self.ham, amount='0.05'),
+            *(self.line(self.soda, quantity=value) for value in huge),
+            *(self.line(self.ham, amount=value) for value in huge),
+        ]
+        good = self.line(self.ham, quantity=1)
+        for line in bad:
+            with self.subTest(line=line):
+                self.assertSaleFails(self.sale([good, line]))
+
+    def test_malformed_sale_fields_write_nothing(self):
+        for items in (None, [], {}, 5, 'abc', [5], [None], [[1]]):
+            with self.subTest(items=items):
+                self.assertSaleFails(self.sale(items))
+        for fields in (
+            {'charged_total': 'abc'}, {'charged_total': -1}, {'charged_total': []},
+            {'charged_total': True}, {'charged_total': float('nan')},
+            {'charged_total': '1e1000000'}, {'sale_type': {}}, {'sale_type': 'regalo'},
+            {'payment_method': []}, {'payment_method': 'oro'},
+        ):
+            with self.subTest(fields=fields):
+                self.assertSaleFails(self.one_soda(**fields))
+
+    def test_bad_sales_list_is_a_400(self):
+        for payload in ({}, {'sales': None}, {'sales': {}}, {'sales': 'x'}, {'sales': [None]}):
+            with self.subTest(payload=payload):
+                response = self.post('api_sync_offline', payload)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn('error', response.json())
+
+    def test_one_failed_sale_does_not_stop_the_others(self):
+        results = self.sync_all(
+            self.sale([self.line(self.soda, quantity=1000)], 'a'), self.one_soda('b'),
+        )
+        self.assertEqual([result['success'] for result in results], [False, True])
+        self.assertEqual(self.stock_of(self.soda), Decimal('99'))
+
+    def test_unexpected_error_is_not_shown_and_writes_nothing(self):
+        failure = patch('apps.sales.views.move_stock', side_effect=DatabaseError('secret detail'))
+        with failure, self.assertLogs('apps.sales.views', 'ERROR'):
+            result = self.assertSaleFails(self.one_soda(), 'No se pudo registrar la venta')
+        self.assertNotIn('secret', result['error'])
+
+    def test_organization_lock_allows_concurrent_checkouts(self):
+        with patch.object(
+            Organization.objects, 'select_for_update',
+            wraps=Organization.objects.select_for_update,
+        ) as lock:
+            self.sync_ok(self.one_soda())
+        lock.assert_called_once_with(no_key=True)
 
 
 class TaxInclusiveLineTests(TenantTestCase):

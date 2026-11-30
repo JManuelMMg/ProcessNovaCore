@@ -5,12 +5,13 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_POST, require_GET
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.db import transaction
-from django.db.models import Prefetch, Sum, Count, Avg
+from django.db.models import Prefetch, Q, Sum, Count, Avg
 from django.utils import timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from datetime import timedelta, date
 from functools import wraps
 import json
+import logging
 
 from core.permissions import permission_required, tenant_required
 from .cart import build_line, change_quantity, check_available, resolve_code, unit_price_for
@@ -30,6 +31,9 @@ PAYMENT_METHOD_ALIASES = {
     'credit': 'card_credit',
 }
 MAX_ID = 2 ** 63 - 1
+MAX_OFFLINE_ID_LENGTH = 100
+
+logger = logging.getLogger(__name__)
 
 
 class CartError(Exception):
@@ -143,18 +147,35 @@ def _read_sale_type(value):
     raise CartError('Tipo de venta no válido.')
 
 
-def _parse_money(value, default='0'):
+def _parse_money(value):
+    """Importe de una venta ya cobrada: lo ilegible cuenta como cero en vez de rechazarla."""
     try:
         number = Decimal(str(value))
     except (InvalidOperation, TypeError, ValueError, RecursionError):
-        return Decimal(default)
+        return Decimal('0')
     if not number.is_finite() or number.copy_abs() > MAX_MONEY:
-        return Decimal(default)
-    return number
+        return Decimal('0')
+    return number.quantize(CENT, rounding=ROUND_HALF_UP)
 
 
-def _normalize_sale_type(value):
-    return value if isinstance(value, str) and value in VALID_SALE_TYPES else 'pos'
+def _read_offline_id(value):
+    """Identificador que puso la caja. Se guarda en la primera línea de las notas."""
+    # Sin saltos de línea ni caracteres de control, esa línea identifica una sola venta.
+    if (isinstance(value, str) and 0 < len(value) <= MAX_OFFLINE_ID_LENGTH
+            and value.isprintable()):
+        return value
+    raise CartError('El identificador de la venta sin conexión no es válido.')
+
+
+def _read_charged_total(value):
+    """Total que cobró la caja sin conexión; None si la venta no lo indica."""
+    if value is None or value == '':
+        return None
+    message = 'El total cobrado no es válido.'
+    total = _read_number(value, message)
+    if not 0 <= total <= MAX_MONEY:
+        raise CartError(message)
+    return total.quantize(CENT, rounding=ROUND_HALF_UP)
 
 
 def _draft_sale(request, lock=False):
@@ -202,6 +223,32 @@ def _check_cart_stock(request, sale, line, replaced):
             f'Stock insuficiente. Disponible: {format_quantity(error.available)}',
             available=float(error.available),
         ) from None
+
+
+def _find_presentation(organization, product, presentation_id):
+    """Presentación pedida (None si no se pide): activa y del mismo producto."""
+    if presentation_id is None or presentation_id == '':
+        return None
+    presentation = ProductPresentation.objects.for_org(organization).filter(
+        id=_read_id(presentation_id, 'Presentación'), product=product, is_active=True,
+    ).first()
+    if not presentation:
+        raise CartError(f'La presentación de {product.name} no está disponible.')
+    return presentation
+
+
+def _apply_line(item, line):
+    """Copia en una línea de venta lo calculado por build_line."""
+    item.product = line.product
+    item.presentation = line.presentation
+    item.quantity = line.quantity
+    item.unit_label = line.unit_label
+    item.unit_factor = line.unit_factor
+    item.unit_price = line.unit_price
+    item.tax_rate = line.tax_rate
+    item.requested_amount = line.requested_amount
+    # El precio se acaba de tomar del catálogo, que ya incluye el impuesto.
+    item.price_includes_tax = True
 
 
 def _update_total(sale):
@@ -269,11 +316,6 @@ def pos_view(request):
 def api_add_to_cart(request):
     data = _read_json(request)
     product_id = _read_id(data.get('product_id'), 'Producto')
-    presentation_id = data.get('presentation_id')
-    if presentation_id is None or presentation_id == '':
-        presentation_id = None
-    else:
-        presentation_id = _read_id(presentation_id, 'Presentación')
     sale_type = _read_sale_type(data.get('sale_type'))
     product = _products_qs(request).filter(id=product_id).first()
     if not product:
@@ -283,13 +325,9 @@ def api_add_to_cart(request):
             'No hay una sucursal activa seleccionada. '
             'Por favor, selecciona una sucursal antes de agregar productos.'
         )
-    presentation = None
-    if presentation_id:
-        presentation = ProductPresentation.objects.for_org(request.organization).filter(
-            id=presentation_id, product=product, is_active=True,
-        ).first()
-        if not presentation:
-            raise CartError(f'La presentación de {product.name} no está disponible.')
+    presentation = _find_presentation(
+        request.organization, product, data.get('presentation_id'),
+    )
     line = build_line(
         product, presentation=presentation, quantity=data.get('quantity'),
         capture_unit=data.get('capture_unit'), amount=data.get('amount'), sale_type=sale_type,
@@ -317,16 +355,7 @@ def api_add_to_cart(request):
                 status='draft',
             )
         item = existing or SaleItem(organization=request.organization, sale=sale)
-        item.product = product
-        item.presentation = presentation
-        item.quantity = line.quantity
-        item.unit_label = line.unit_label
-        item.unit_factor = line.unit_factor
-        item.unit_price = line.unit_price
-        item.tax_rate = line.tax_rate
-        item.requested_amount = line.requested_amount
-        # El precio se acaba de tomar del catálogo, que ya incluye el impuesto.
-        item.price_includes_tax = True
+        _apply_line(item, line)
         item.save()
         sale.type = sale_type
         _update_total(sale)
@@ -588,39 +617,63 @@ def api_products_cache(request):
     })
 
 
+def _find_offline_sale(organization, marker):
+    """Venta ya registrada con ese identificador, tenga o no más notas."""
+    candidates = Sale.objects.for_org(organization).filter(
+        Q(notes=marker) | Q(notes__startswith=marker + '\n'),
+    ).order_by('pk')
+    # SQLite no distingue mayúsculas al comparar prefijos: se confirma la primera línea.
+    return next((sale for sale in candidates if sale.notes.split('\n', 1)[0] == marker), None)
+
+
+def _read_offline_line(request, item_data, sale_type):
+    """Línea de la cola: {product_id, presentation_id?, quantity, amount?}."""
+    product_id = _read_id(item_data.get('product_id'), 'Producto')
+    product = _products_qs(request).filter(id=product_id).first()
+    if not product:
+        raise CartError('Producto no encontrado o ya no disponible.')
+    presentation = _find_presentation(
+        request.organization, product, item_data.get('presentation_id'),
+    )
+    quantity = item_data.get('quantity')
+    amount = item_data.get('amount')
+    try:
+        if amount is not None:
+            # Se respeta lo cobrado: la cantidad sale del precio actual.
+            quantity = None
+        elif quantity is None:
+            raise QuantityError('Falta la cantidad.')
+        return build_line(
+            product, presentation=presentation, quantity=quantity, amount=amount,
+            sale_type=sale_type,
+        )
+    except QuantityError as error:
+        raise CartError(f'{product.name}: {error}') from None
+
+
 def _sync_offline_sale(request, sale_data):
     """Registra una venta hecha sin conexión. Debe llamarse dentro de una transacción."""
-    offline_id = sale_data.get('offline_id')
-    marker = f'offline:{offline_id}' if offline_id else ''
+    marker = f'offline:{_read_offline_id(sale_data.get("offline_id"))}'
     # Bloquea la organización para que dos reintentos simultáneos no dupliquen la venta.
-    Organization.objects.select_for_update().get(pk=request.organization.pk)
-    if marker:
-        existing = Sale.objects.for_org(request.organization).filter(notes=marker).first()
-        if existing:
-            return existing
+    # no_key deja pasar a los cobros, que solo la referencian: con el otro bloqueo
+    # PostgreSQL podría trabar ambas transacciones entre sí.
+    Organization.objects.select_for_update(no_key=True).get(pk=request.organization.pk)
+    existing = _find_offline_sale(request.organization, marker)
+    if existing:
+        return existing
 
     if not request.branch:
-        raise ValueError('No hay una sucursal activa seleccionada')
-    items = sale_data.get('items') or []
+        raise CartError('No hay una sucursal activa seleccionada')
+    items = sale_data.get('items')
     if not items:
-        raise ValueError('No hay productos en la venta')
+        raise CartError('No hay productos en la venta')
     if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
-        raise ValueError('Los productos de la venta no son válidos')
+        raise CartError('Los productos de la venta no son válidos')
 
-    sale_type = _normalize_sale_type(sale_data.get('sale_type'))
-    lines = []
-    for item_data in items:
-        product_id = _read_id(item_data.get('product_id'), 'Producto')
-        product = _products_qs(request).filter(id=product_id).first()
-        if not product:
-            raise ValueError('Producto no encontrado')
-        quantity = item_data.get('quantity')
-        try:
-            if quantity is None:
-                raise QuantityError('Falta la cantidad.')
-            lines.append(build_line(product, quantity=quantity, sale_type=sale_type))
-        except QuantityError as error:
-            raise ValueError(f'Cantidad inválida para {product.name}: {error}') from None
+    sale_type = _read_sale_type(sale_data.get('sale_type'))
+    payment_method = _read_payment_method(sale_data.get('payment_method'))
+    charged_total = _read_charged_total(sale_data.get('charged_total'))
+    lines = [_read_offline_line(request, item_data, sale_type) for item_data in items]
     stocks = lock_stock(request.organization, request.branch, _base_needs(lines))
 
     # Se crea en borrador: al pasar a "pagada" ya debe tener su total.
@@ -633,33 +686,33 @@ def _sync_offline_sale(request, sale_data):
         notes=marker,
     )
     for line in lines:
-        item = SaleItem.objects.create(
-            sale=sale,
-            product=line.product,
-            quantity=line.quantity,
-            unit_label=line.unit_label,
-            unit_factor=line.unit_factor,
-            unit_price=line.unit_price,
-            tax_rate=line.tax_rate,
-            organization=request.organization,
-        )
+        item = SaleItem(organization=request.organization, sale=sale)
+        _apply_line(item, line)
+        item.save()
         move_stock(
             stocks[line.product], 'out', item.base_quantity,
             user=request.user, reference=f'Venta offline #{sale.id}',
         )
     _update_total(sale)
 
-    amount_paid = _parse_money(sale_data.get('amount_paid', 0))
+    total = sale.total.quantize(CENT, rounding=ROUND_HALF_UP)
+    if charged_total is not None and charged_total != total:
+        sale.notes += (
+            f'\nDiferencia: en caja se cobró ${charged_total:.2f} '
+            f'y la venta se registró por ${total:.2f}.'
+        )
+    amount_paid = _parse_money(sale_data.get('amount_paid'))
     if amount_paid <= 0:
-        amount_paid = sale.total
+        # Sin monto indicado se pagó exacto lo que mostró la caja.
+        amount_paid = total if charged_total is None else charged_total
     SalesPayment.objects.create(
         sale=sale,
         amount=amount_paid,
-        method=_read_payment_method(sale_data.get('payment_method')),
+        method=payment_method,
         organization=request.organization,
     )
     sale.paid_amount = amount_paid
-    sale.change_amount = max(Decimal('0'), _parse_money(sale_data.get('change', 0)))
+    sale.change_amount = max(Decimal('0'), _parse_money(sale_data.get('change')))
     sale.status = 'paid'
     sale.save()
     return sale
@@ -671,20 +724,28 @@ def _sync_offline_sale(request, sale_data):
 @require_POST
 @_json_errors
 def api_sync_offline(request):
-    sales = _read_json(request).get('sales', [])
+    sales = _read_json(request).get('sales')
     if not isinstance(sales, list) or not all(isinstance(sale, dict) for sale in sales):
         raise CartError('Las ventas enviadas no son válidas.')
     results = []
 
     for sale_data in sales:
         offline_id = sale_data.get('offline_id')
+        # Solo se devuelve si es texto: un NaN dejaría la respuesta ilegible.
+        result = {'offline_id': offline_id if isinstance(offline_id, str) else None}
         try:
             # Una transacción por venta: si falla, no queda nada a medias.
             with transaction.atomic():
                 sale = _sync_offline_sale(request, sale_data)
-            results.append({'offline_id': offline_id, 'sale_id': sale.id, 'success': True})
-        except Exception as e:
-            results.append({'offline_id': offline_id, 'success': False, 'error': str(e)})
+            result.update(sale_id=sale.id, success=True)
+        except (CartError, StockError, QuantityError) as error:
+            result.update(success=False, error=str(error))
+        except Exception:
+            logger.exception('No se pudo sincronizar una venta sin conexión')
+            result.update(
+                success=False, error='No se pudo registrar la venta. Inténtalo de nuevo.',
+            )
+        results.append(result)
 
     return JsonResponse({'results': results})
 
