@@ -19,7 +19,9 @@ from .models import Sale, SaleItem, SalesPayment
 from .pricing import CENT, MAX_MONEY
 from apps.inventory.models import Product, ProductPresentation, Stock
 from apps.inventory.services import StockError, lock_stock, move_stock
-from apps.inventory.units import MAX_QUANTITY, THOUSANDTH, QuantityError, format_quantity
+from apps.inventory.units import (
+    MAX_QUANTITY, THOUSANDTH, UNIT_CHOICES, QuantityError, format_quantity,
+)
 from apps.crm.models import Customer
 from apps.finance.models import Income
 from apps.users.models import Organization
@@ -293,7 +295,12 @@ def _serialize_cart(sale):
 @permission_required('pos')
 @ensure_csrf_cookie
 def pos_view(request):
-    products = _products_qs(request).select_related('category')
+    presentations = ProductPresentation.objects.for_org(request.organization).filter(
+        is_active=True,
+    )
+    products = _products_qs(request).select_related('category').prefetch_related(
+        Prefetch('presentations', queryset=presentations, to_attr='active_presentations'),
+    )
     from apps.inventory.models import Category
     categories = Category.objects.for_org(request.organization)
     customers = Customer.objects.for_org(request.organization)
@@ -307,6 +314,7 @@ def pos_view(request):
         'customers': customers,
         'branches': branches,
         'can_create_products': request.user_role in ('admin_central', 'branch_manager'),
+        'unit_choices': UNIT_CHOICES,
     })
 
 

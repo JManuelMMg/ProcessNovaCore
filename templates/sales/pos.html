@@ -12,7 +12,7 @@
                     <div class="mt-2 flex flex-wrap gap-2">
                         <span id="offline-status" class="text-xs px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">En linea</span>
                         <span id="pending-badge" class="hidden text-xs px-2.5 py-1 rounded-full bg-amber-100 text-amber-700"></span>
-                        <span id="scan-feedback" class="hidden text-xs px-2.5 py-1 rounded-full bg-blue-100 text-blue-700"></span>
+                        <span id="scan-feedback" class="hidden text-xs px-2.5 py-1 rounded-full bg-blue-100 text-blue-700" role="status"></span>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center justify-end gap-2">
@@ -28,6 +28,15 @@
                     </select>
                     {% endif %}
                 </div>
+            </div>
+
+            <div id="sync-errors" class="hidden mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
+                <div class="flex items-center justify-between gap-3">
+                    <strong>Ventas sin sincronizar</strong>
+                    <button type="button" onclick="retrySync()" class="rounded-md border border-red-300 bg-white px-3 py-1.5 font-semibold hover:bg-red-100">Reintentar</button>
+                </div>
+                <ul id="sync-errors-list" class="mt-2 list-disc space-y-1 pl-5"></ul>
+                <p class="mt-2 text-xs">Las ventas siguen guardadas en este equipo. Corrige la causa y pulsa Reintentar.</p>
             </div>
 
             <div class="mb-5 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
@@ -65,13 +74,20 @@
                         <h3 class="line-clamp-2 min-h-[2.5rem] font-bold text-slate-900">{{ product.name }}</h3>
                         <p class="mt-1 truncate text-xs text-slate-500">SKU: {{ product.sku }}</p>
                         {% if product.barcode %}<p class="truncate text-xs text-slate-400">{{ product.barcode }}</p>{% endif %}
-                        <p class="mt-3 text-2xl font-bold text-emerald-600">${{ product.price }}</p>
+                        <p class="mt-3 text-2xl font-bold text-emerald-600">${{ product.price }}{% if product.base_unit != 'pza' %} <span class="text-sm font-semibold text-slate-500">/ {% if product.base_unit == 'm3' %}m³{% else %}{{ product.base_unit }}{% endif %}</span>{% endif %}</p>
                     </button>
+                    {% if product.unit.decimals %}
+                    <button type="button" onclick="addProduct({{ product.id }})" class="mt-3 w-full rounded-md bg-blue-50 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100">Peso / $ Monto</button>
+                    {% else %}
                     <div class="mt-3 grid grid-cols-3 gap-1">
                         <button type="button" onclick="addProduct({{ product.id }}, 1)" class="rounded-md bg-slate-100 py-2 text-sm font-semibold hover:bg-slate-200">+1</button>
                         <button type="button" onclick="addProduct({{ product.id }}, 5)" class="rounded-md bg-slate-100 py-2 text-sm font-semibold hover:bg-slate-200">+5</button>
                         <button type="button" onclick="addProduct({{ product.id }}, 10)" class="rounded-md bg-slate-100 py-2 text-sm font-semibold hover:bg-slate-200">+10</button>
                     </div>
+                    {% if product.active_presentations %}
+                    <button type="button" onclick="openPresentations({{ product.id }})" class="mt-1 w-full rounded-md border border-blue-200 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">Presentaciones</button>
+                    {% endif %}
+                    {% endif %}
                 </article>
                 {% empty %}
                 <p class="col-span-4 rounded-lg border border-dashed border-slate-300 bg-white p-6 text-slate-500">No hay productos. <a href="{% url 'inventory:product_create' %}" class="font-semibold text-blue-600">Crear uno</a></p>
@@ -85,6 +101,7 @@
                     <h2 class="text-lg font-bold">Venta actual</h2>
                     <button type="button" onclick="clearCart()" class="rounded-md bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-100">Limpiar</button>
                 </div>
+                <p id="local-sale-notice" class="hidden mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">Venta capturada sin conexion: al cobrarla se envia al servidor. El cliente seleccionado no se incluye.</p>
                 <div class="mt-3">
                     <label class="mb-1 block text-sm font-medium text-slate-600">Cliente</label>
                     <select id="customer-select" class="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-blue-500">
@@ -101,7 +118,7 @@
             <div class="border-t border-slate-200 bg-slate-50 p-4">
                 <div class="space-y-1 text-sm">
                     <div class="flex justify-between text-slate-500"><span>Subtotal</span><span id="cart-subtotal">$0.00</span></div>
-                    <div class="flex justify-between text-slate-500"><span>Impuestos</span><span id="cart-tax">$0.00</span></div>
+                    <div class="flex justify-between text-slate-500"><span>Impuestos incluidos</span><span id="cart-tax">$0.00</span></div>
                     <div class="flex justify-between text-2xl font-bold"><span>Total</span><span id="cart-total" class="text-emerald-600">$0.00</span></div>
                     <div id="change-display" class="hidden rounded-lg bg-blue-50 px-3 py-2 text-blue-700">Cambio: $<span id="change-amount">0.00</span></div>
                 </div>
@@ -125,24 +142,58 @@
                     <button type="button" onclick="addPaidAmount(100)" class="rounded-lg border border-slate-200 bg-white py-2 text-sm font-semibold hover:bg-slate-100">+$100</button>
                     <button type="button" onclick="addPaidAmount(500)" class="rounded-lg border border-slate-200 bg-white py-2 text-sm font-semibold hover:bg-slate-100">+$500</button>
                 </div>
-                <button type="button" onclick="checkout()" id="checkout-btn" class="mt-4 h-12 w-full rounded-lg bg-emerald-600 text-base font-bold text-white shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300">Pagar venta</button>
+                <button type="button" onclick="if (event.detail < 2) checkout()" id="checkout-btn" class="mt-4 h-12 w-full rounded-lg bg-emerald-600 text-base font-bold text-white shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300">Pagar venta</button>
             </div>
         </aside>
     </div>
 </div>
 
+<div id="line-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+    <form id="line-form" class="mx-4 w-full max-w-md rounded-lg bg-white p-6 shadow-xl" novalidate autocomplete="off">
+        <h3 id="line-title" class="text-xl font-bold"></h3>
+        <p id="line-price" class="mt-1 text-sm text-slate-500"></p>
+        <div id="line-options" class="mt-3 flex flex-wrap gap-2"></div>
+        <div id="line-tabs" class="hidden mt-4 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
+            <button type="button" id="line-tab-measure" onclick="setLineTab('measure')" class="rounded-md py-2 text-sm font-semibold">Peso / Medida</button>
+            <button type="button" id="line-tab-amount" onclick="setLineTab('amount')" class="rounded-md py-2 text-sm font-semibold">$ Monto</button>
+        </div>
+        <label id="line-input-label" for="line-input" class="mt-4 block text-sm font-medium text-slate-600">Cantidad</label>
+        <div class="mt-1 flex gap-2">
+            <input id="line-input" type="text" inputmode="decimal" autocomplete="off" class="h-12 min-w-0 flex-1 rounded-lg border-2 border-slate-300 px-4 text-right text-2xl font-semibold outline-none focus:border-blue-500">
+            <div id="line-units" class="flex gap-1"></div>
+        </div>
+        <p id="line-preview" class="mt-3 text-lg text-slate-600"></p>
+        <p id="line-total" class="text-2xl font-bold text-emerald-600"></p>
+        <p id="line-error" class="mt-1 text-sm text-red-600" role="alert"></p>
+        <div class="mt-4 grid grid-cols-2 gap-2">
+            <button type="button" onclick="closeLineWindow()" class="rounded-lg bg-slate-100 px-4 py-2 font-semibold hover:bg-slate-200">Cancelar</button>
+            <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700">Agregar</button>
+        </div>
+    </form>
+</div>
+
 <div id="quick-create-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50">
     <div class="mx-4 w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
         <h3 class="text-xl font-bold">Producto no encontrado</h3>
-        <p class="mt-2 text-sm text-slate-600">Codigo: <strong id="modal-barcode"></strong></p>
+        <p class="mt-2 break-all text-sm text-slate-600">Codigo: <strong id="modal-barcode"></strong></p>
         {% if can_create_products %}
         <div class="mt-4 space-y-3">
             <input id="qc-name" type="text" placeholder="Nombre del producto" class="w-full rounded-lg border border-slate-300 px-4 py-2 outline-none focus:border-blue-500">
-            <input id="qc-price" type="number" step="0.01" min="0" placeholder="Precio" class="w-full rounded-lg border border-slate-300 px-4 py-2 outline-none focus:border-blue-500">
-            <input id="qc-quantity" type="number" value="1" min="1" placeholder="Cantidad inicial" class="w-full rounded-lg border border-slate-300 px-4 py-2 outline-none focus:border-blue-500">
+            <label class="block text-sm font-medium text-slate-600">Se vende por
+                <select id="qc-unit" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-4 py-2 outline-none focus:border-blue-500">
+                    {% for code, label in unit_choices %}
+                    <option value="{{ code }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <input id="qc-price" type="number" step="0.01" min="0" placeholder="Precio por unidad (con impuestos)" class="w-full rounded-lg border border-slate-300 px-4 py-2 outline-none focus:border-blue-500">
+            <label class="block text-sm font-medium text-slate-600">Cantidad inicial en inventario
+                <input id="qc-quantity" type="text" inputmode="decimal" value="1" class="mt-1 w-full rounded-lg border border-slate-300 px-4 py-2 outline-none focus:border-blue-500">
+            </label>
+            <p id="qc-error" class="text-sm text-red-600" role="alert"></p>
             <div class="grid grid-cols-2 gap-2 pt-2">
                 <button type="button" onclick="closeQuickCreate()" class="rounded-lg bg-slate-100 px-4 py-2 font-semibold hover:bg-slate-200">Cancelar</button>
-                <button type="button" onclick="quickCreateAndAdd()" class="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700">Crear y agregar</button>
+                <button type="button" id="qc-submit" onclick="quickCreateAndAdd()" class="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300">Crear y agregar</button>
             </div>
         </div>
         {% else %}
@@ -152,136 +203,120 @@
     </div>
 </div>
 
+<script src="/static/js/pos-math.js"></script>
+<script src="/static/js/pos-cart.js"></script>
 <script src="/static/js/pos-offline.js"></script>
 <script src="/static/js/html5-qrcode.min.js"></script>
 <script src="/static/js/barcode-scanner.js"></script>
 <script>
-function getCookie(name) {
-    let cookieValue = null;
-    if (document.cookie && document.cookie !== '') {
-        const cookies = document.cookie.split(';');
-        for (let i = 0; i < cookies.length; i++) {
-            const cookie = cookies[i].trim();
-            if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                break;
-            }
-        }
-    }
-    return cookieValue;
-}
-const csrfToken = getCookie('csrftoken');
-let cartItems = [];
-let cartTotals = { subtotal: 0, tax: 0, total: 0 };
-let offlineCart = [];
-let scanner = null;
-let pendingBarcode = '';
+// La venta se muestra desde el servidor ('server') o, sin conexión, desde la caja ('local').
+const DISCARD_KEY = 'pos-discard-server-cart';
+const REQUEST_TIMEOUT = 20000;
+
 let cachedProducts = [];
 let currentSaleType = 'pos';
+let cartMode = 'local';
+let serverCart = emptyCart();
+let localCart = [];
+let adoptedServerCart = false;   // la venta local reemplaza a la del servidor
+let discardInMemory = false;
+let unconfirmedChange = false;   // un cambio sin respuesta: la venta en pantalla puede no ser la real
+let checkoutUnanswered = false;  // un cobro sin respuesta: esa venta no se copia a la caja
+let reviewNeeded = '';           // por qué una cantidad no se aplicó: revisar antes de cobrar
+let checkoutBusy = false;
+let paintingCart = false;
+let requestQueue = Promise.resolve();
+let syncProblem = '';
+let lineWindow = null;
+let pendingBarcode = '';
+let quickCreating = false;
+let scanner = null;
 let lastScan = { code: '', at: 0 };
+let selectedBranch = '';
+
+class RequestError extends Error {}
 
 document.addEventListener('DOMContentLoaded', async () => {
     PosOffline.updateOnlineStatus();
     window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', PosOffline.updateOnlineStatus);
-    await refreshProductCache();
-    updatePendingBadge();
-    if (navigator.onLine) loadCart(); else renderOfflineCart();
-    const scannerInput = document.getElementById('barcode-scan');
+    window.addEventListener('offline', handleOffline);
+    const scannerInput = byId('barcode-scan');
     scannerInput.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') {
-            event.preventDefault();
-            scanBarcode();
-        }
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        if (!event.repeat) scanBarcode();
     });
-    scannerInput.addEventListener('input', () => {
-        clearScanFeedback();
+    scannerInput.addEventListener('input', clearScanFeedback);
+    byId('line-form').addEventListener('submit', submitLine);
+    byId('line-input').addEventListener('input', updateLinePreview);
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        if (lineWindow) closeLineWindow();
+        else if (windowOpen()) closeQuickCreate();
     });
+    const branchSelect = byId('branch-select');
+    if (branchSelect) selectedBranch = branchSelect.value;
+    render();
     focusScanner();
+
+    // El catálogo guardado permite escanear mientras llega el actual.
+    try {
+        cachedProducts = await PosOffline.getCachedProducts();
+    } catch (error) {
+        console.warn('No se pudo leer el catálogo guardado:', error);
+    }
+    enqueue(updateCartMode);
+    syncPending();
+    await refreshProductCache();
 });
 
 async function handleOnline() {
     PosOffline.updateOnlineStatus();
-    const data = await PosOffline.syncPendingSales(csrfToken);
-    if (data.results) {
-        const synced = data.results.filter((r) => r.success).length;
-        if (synced > 0) showScanFeedback(`${synced} venta(s) sincronizada(s)`, 'ok');
-    }
+    enqueue(async () => {
+        await updateCartMode();
+        render();
+    });
+    await syncPending();
     await refreshProductCache();
-    updatePendingBadge();
+}
+
+function handleOffline() {
+    PosOffline.updateOnlineStatus();
+    enqueue(updateCartMode);
 }
 
 async function refreshProductCache() {
+    if (navigator.onLine) {
+        try {
+            cachedProducts = await inTurn(
+                () => PosOffline.fetchAndCacheProducts(getCookie('csrftoken')));
+            return;
+        } catch (error) {
+            console.warn('No se pudo actualizar el catálogo:', error);
+        }
+    }
     try {
-        cachedProducts = navigator.onLine
-            ? await PosOffline.fetchAndCacheProducts(csrfToken)
-            : await PosOffline.getCachedProducts();
+        const saved = await PosOffline.getCachedProducts();
+        if (saved.length) cachedProducts = saved;
     } catch (error) {
-        cachedProducts = await PosOffline.getCachedProducts();
+        console.warn('No se pudo leer el catálogo guardado:', error);
     }
 }
 
-function normalizeCode(value) {
-    return String(value || '').trim().toLowerCase();
+// ---- Utilidades ----
+
+function byId(id) {
+    return document.getElementById(id);
 }
 
-function calculateCartTotals(items) {
-    let subtotal = 0;
-    let tax = 0;
-    items.forEach((item) => {
-        const lineSubtotal = item.quantity * item.unit_price;
-        subtotal += lineSubtotal;
-        const product = cachedProducts.find((p) => p.id === item.product_id);
-        const taxRate = product ? Number(product.tax_rate || 0) : 0;
-        const taxable = product ? product.is_taxable !== false : true;
-        if (taxable && taxRate > 0) {
-            tax += lineSubtotal * (taxRate / 100);
-        }
-    });
-    return { subtotal, tax, total: subtotal + tax };
+function getCookie(name) {
+    const prefix = `${name}=`;
+    const found = String(document.cookie || '').split(';')
+        .map((cookie) => cookie.trim())
+        .find((cookie) => cookie.startsWith(prefix));
+    return found ? decodeURIComponent(found.slice(prefix.length)) : null;
 }
 
-function getScanQuantity() {
-    const value = parseInt(document.getElementById('scan-quantity').value, 10);
-    return Number.isFinite(value) && value > 0 ? value : 1;
-}
-
-function setScanQuantity(quantity) {
-    document.getElementById('scan-quantity').value = quantity;
-    focusScanner();
-}
-
-function findCachedProductByCode(code) {
-    const normalized = normalizeCode(code);
-    return cachedProducts.find((product) =>
-        normalizeCode(product.barcode) === normalized || normalizeCode(product.sku) === normalized
-    );
-}
-
-function focusScanner() {
-    const input = document.getElementById('barcode-scan');
-    input.focus();
-    input.select();
-}
-
-function showScanFeedback(message, type = 'info') {
-    const el = document.getElementById('scan-feedback');
-    el.textContent = message;
-    el.classList.remove('hidden');
-    el.className = 'text-xs px-2.5 py-1 rounded-full ' + (
-        type === 'ok' ? 'bg-emerald-100 text-emerald-700' :
-        type === 'error' ? 'bg-red-100 text-red-700' :
-        'bg-blue-100 text-blue-700'
-    );
-}
-
-function clearScanFeedback() {
-    const el = document.getElementById('scan-feedback');
-    el.textContent = '';
-    el.classList.add('hidden');
-}
-</script>
-<script>
 function money(value) {
     return '$' + (Number(value) || 0).toFixed(2);
 }
@@ -292,481 +327,647 @@ function escapeHtml(value) {
     }[char]));
 }
 
-async function toggleCamera() {
-    const reader = document.getElementById('camera-reader');
-    if (scanner) {
-        await ProcessNovaScanner.stop(scanner);
-        scanner = null;
-        reader.classList.add('hidden');
-        focusScanner();
-        return;
-    }
-    reader.classList.remove('hidden');
+// Los textos de productos se ponen siempre como texto, nunca como HTML.
+function element(tag, className = '', text = '') {
+    const node = document.createElement(tag);
+    node.className = className;
+    if (text !== '') node.textContent = text;
+    return node;
+}
+
+function actionButton(label, className, action) {
+    const button = element('button', className, label);
+    button.type = 'button';
+    button.addEventListener('click', action);
+    return button;
+}
+
+function showScanFeedback(message, type = 'info') {
+    const el = byId('scan-feedback');
+    el.textContent = message;
+    el.className = 'text-xs px-2.5 py-1 rounded-full ' + (
+        type === 'ok' ? 'bg-emerald-100 text-emerald-700' :
+        type === 'error' ? 'bg-red-100 text-red-700' :
+        'bg-blue-100 text-blue-700'
+    );
+}
+
+function clearScanFeedback() {
+    const el = byId('scan-feedback');
+    el.textContent = '';
+    el.classList.add('hidden');
+}
+
+function windowOpen() {
+    return ['line-modal', 'quick-create-modal']
+        .some((id) => !byId(id).classList.contains('hidden'));
+}
+
+// Con una ventana abierta, el lector no le quita el foco.
+function focusScanner() {
+    if (windowOpen()) return;
+    const input = byId('barcode-scan');
+    input.focus();
+    input.select();
+}
+
+function findProduct(productId) {
+    return cachedProducts.find((product) => Number(product.id) === Number(productId));
+}
+
+// Un lector que dispara sobre un campo de cantidad no debe convertirse en una cantidad.
+function isScannedCode(text, openedWith = '') {
+    const value = String(text).trim();
+    return value !== '' && (value === openedWith
+        || (value.length >= 6 && PosCart.findByCode(cachedProducts, value) !== null));
+}
+
+async function apiRequest(url, body) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
     try {
-        scanner = await ProcessNovaScanner.start('camera-reader', async (text) => {
-            document.getElementById('barcode-scan').value = text;
-            await ProcessNovaScanner.stop(scanner);
-            scanner = null;
-            reader.classList.add('hidden');
-            scanBarcode();
-        });
+        let response;
+        try {
+            response = await fetch(url, {
+                method: body === undefined ? 'GET' : 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+                body: body === undefined ? undefined : JSON.stringify(body),
+                signal: controller.signal,
+            });
+        } catch (error) {
+            throw new RequestError('Sin respuesta del servidor. Revisa la conexión.');
+        }
+        let data;
+        try {
+            data = await response.json();
+        } catch (error) {
+            throw new RequestError(response.redirected || response.status === 403
+                ? 'Tu sesión expiró. Vuelve a iniciar sesión.'
+                : 'El servidor no respondió correctamente.');
+        }
+        return { ok: response.ok, status: response.status, data };
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+// Las peticiones van una por una y en orden: el servidor guarda la sesión al terminar
+// cada una, y dos a la vez podrían perder la venta en curso. Dentro de una tarea no se
+// puede esperar a otra: nunca terminaría.
+function inTurn(task) {
+    const result = requestQueue.then(task);
+    requestQueue = result.catch(() => {});
+    return result;
+}
+
+// ---- La venta ----
+
+// Todo cambio a la venta pasa por aquí.
+function enqueue(task) {
+    return inTurn(task).catch((error) => {
+        console.error(error);
+        showScanFeedback(error instanceof PosCart.CartError || error instanceof RequestError
+            ? error.message : 'Ocurrió un error en la caja. Revisa la venta.', 'error');
+    });
+}
+
+function emptyCart() {
+    return { items: [], subtotal: 0, tax: 0, total: 0 };
+}
+
+function currentLines() {
+    return cartMode === 'local' ? localCart : serverCart.items;
+}
+
+function currentTotals() {
+    return cartMode === 'local' ? PosCart.totals(localCart) : serverCart;
+}
+
+function setServerCart(data) {
+    serverCart = {
+        items: (data.items || []).map((item) => ({ ...item, key: `srv-${item.id}` })),
+        subtotal: Number(data.subtotal || 0),
+        tax: Number(data.tax || 0),
+        total: Number(data.total || 0),
+    };
+    render();
+}
+
+async function loadCart() {
+    try {
+        const { ok, data } = await apiRequest('/sales/api/get-cart/');
+        if (!ok) throw new RequestError(data.error || 'No se pudo leer la venta.');
+        unconfirmedChange = false;
+        setServerCart(data);
+        // Venta vacía: no queda nada de un cobro sin respuesta que se pueda repetir.
+        if (!serverCart.items.length) checkoutUnanswered = false;
+        return true;
     } catch (error) {
-        console.error('Error starting scanner:', error);
-        const errorMessage = error.message || 'Error al acceder a la camara';
-        showScanFeedback(errorMessage, 'error');
-        reader.classList.add('hidden');
-        scanner = null;
+        showScanFeedback(error.message, 'error');
+        return false;
     }
 }
 
-async function scanBarcode() {
-    const input = document.getElementById('barcode-scan');
-    const barcode = input.value.trim();
-    const quantity = getScanQuantity();
-    if (!barcode) return;
-
-    const now = Date.now();
-    if (lastScan.code === barcode && now - lastScan.at < 450) return;
-    lastScan = { code: barcode, at: now };
-
-    const cached = findCachedProductByCode(barcode);
-    if (cached) {
-        await addProduct(cached.id, quantity);
-        input.value = '';
-        showScanFeedback(`${cached.name} agregado x${quantity}`, 'ok');
-        focusScanner();
-        return;
-    }
-
-    if (!navigator.onLine) {
-        showScanFeedback('Producto no encontrado en cache offline', 'error');
-        input.value = '';
-        focusScanner();
-        return;
-    }
-
-    fetch('/sales/api/scan-product/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-        body: JSON.stringify({ barcode })
-    }).then((response) => response.json()).then(async (data) => {
-        if (data.product) {
-            await addProduct(data.product.id, quantity);
-            showScanFeedback(`${data.product.name} agregado x${quantity}`, 'ok');
-        } else {
-            pendingBarcode = barcode;
-            document.getElementById('modal-barcode').textContent = barcode;
-            document.getElementById('quick-create-modal').classList.remove('hidden');
-            document.getElementById('qc-name')?.focus();
-        }
-        input.value = '';
-        focusScanner();
-    }).catch(() => {
-        showScanFeedback('No se pudo consultar el codigo', 'error');
-        focusScanner();
-    });
-}
-
-function renderOfflineCart() {
-    cartItems = offlineCart;
-    const total = offlineCart.reduce((sum, item) => sum + Number(item.subtotal), 0);
-    cartTotals = { subtotal: total, tax: 0, total };
-    renderCartItems(offlineCart, true);
-    renderTotals();
-}
-
-function addProductOffline(product, quantity = 1) {
-    const unitPrice = currentSaleType === 'wholesale'
-        ? Number(product.price) * 0.9
-        : Number(product.price);
-    const existing = offlineCart.find((item) => item.product_id === product.id);
-    if (existing) {
-        existing.quantity += quantity;
-        existing.unit_price = unitPrice;
-        existing.subtotal = existing.quantity * existing.unit_price;
-    } else {
-        offlineCart.push({
-            product_id: product.id,
-            product_name: product.name,
-            quantity,
-            unit_price: unitPrice,
-            subtotal: quantity * unitPrice,
-        });
-    }
-    renderOfflineCart();
-}
-
-function updateOfflineQuantity(index, delta) {
-    offlineCart[index].quantity += delta;
-    if (offlineCart[index].quantity <= 0) {
-        offlineCart.splice(index, 1);
-    } else {
-        offlineCart[index].subtotal = offlineCart[index].quantity * offlineCart[index].unit_price;
-    }
-    renderOfflineCart();
-}
-
-function removeOfflineItem(index) {
-    offlineCart.splice(index, 1);
-    renderOfflineCart();
-}
-
-function closeQuickCreate() {
-    document.getElementById('quick-create-modal').classList.add('hidden');
-    pendingBarcode = '';
-    focusScanner();
-}
-
-function quickCreateAndAdd() {
-    fetch('/inventory/api/quick-create/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-        body: JSON.stringify({
-            barcode: pendingBarcode,
-            name: document.getElementById('qc-name').value,
-            price: document.getElementById('qc-price').value,
-            quantity: document.getElementById('qc-quantity').value,
-            sku: pendingBarcode,
-        })
-    }).then((response) => response.json()).then(async (data) => {
-        if (data.product) {
-            closeQuickCreate();
-            await refreshProductCache();
-            await addProduct(data.product.id, getScanQuantity());
-            showScanFeedback(`${data.product.name} creado y agregado`, 'ok');
-        } else {
-            showScanFeedback(data.error || 'Error al crear producto', 'error');
-        }
-    });
-}
-
-async function addProduct(productId, quantity = getScanQuantity()) {
-    quantity = Math.max(1, parseInt(quantity, 10) || 1);
-    const product = cachedProducts.find((item) => Number(item.id) === Number(productId));
-    if (!product) {
-        showScanFeedback('Producto no encontrado', 'error');
-        return;
-    }
-
-    let unitPrice = Number(product.price);
-    if (currentSaleType === 'wholesale') {
-        unitPrice *= 0.9;
-    }
-
-    const existingItem = cartItems.find((item) => Number(item.product_id) === Number(productId));
-    if (existingItem) {
-        existingItem.quantity += quantity;
-        existingItem.subtotal = existingItem.quantity * existingItem.unit_price;
-    } else {
-        cartItems.push({
-            id: `tmp-${productId}-${Date.now()}`,
-            product_id: productId,
-            product_name: product.name,
-            quantity,
-            unit_price: unitPrice,
-            subtotal: quantity * unitPrice,
-        });
-    }
-
-    cartTotals = calculateCartTotals(cartItems);
-    renderCartItems(cartItems, false);
-    renderTotals();
-    showScanFeedback(`${product.name} agregado x${quantity}`, 'ok');
-    focusScanner();
-
-    if (!navigator.onLine) {
-        addProductOffline(product, quantity);
-        return;
-    }
-
+// Cambia la venta del servidor. Devuelve el problema, o '' si se aplicó.
+async function sendCartChange(url, body) {
+    let problem;
     try {
-        const response = await fetch('/sales/api/add-to-cart/', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-            body: JSON.stringify({ product_id: productId, quantity, sale_type: currentSaleType }),
-        });
-        const data = await response.json();
-        if (!response.ok || data.error) {
-            showScanFeedback(data.error || 'Error al agregar producto', 'error');
+        const { ok, data } = await apiRequest(url, body);
+        if (ok && data.cart) {
+            // El servidor aceptó un cambio: lo que muestra es la venta en curso.
+            checkoutUnanswered = false;
+            setServerCart(data.cart);
+            return '';
+        }
+        problem = data.error || 'No se pudo cambiar la venta.';
+    } catch (error) {
+        unconfirmedChange = true;
+        problem = error.message;
+    }
+    await loadCart();
+    showScanFeedback(problem, 'error');
+    return problem;
+}
+
+function discardMarked() {
+    try {
+        return discardInMemory || localStorage.getItem(DISCARD_KEY) === '1';
+    } catch (error) {
+        return discardInMemory;
+    }
+}
+
+function markDiscard(pending) {
+    discardInMemory = pending;
+    try {
+        if (pending) localStorage.setItem(DISCARD_KEY, '1');
+        else localStorage.removeItem(DISCARD_KEY);
+    } catch (error) {
+        console.warn('No se pudo guardar el estado de la venta:', error);
+    }
+}
+
+// Sin conexión la venta sigue en la caja; con conexión vuelve al servidor cuando la
+// venta local ya terminó.
+async function updateCartMode() {
+    if (!navigator.onLine) {
+        if (cartMode === 'server') startLocalSale();
+    } else if (cartMode === 'local' && !localCart.length) {
+        await startServerSale();
+    }
+}
+
+function startLocalSale() {
+    cartMode = 'local';
+    adoptedServerCart = false;
+    if (checkoutUnanswered) {
+        // Esa venta pudo haberse registrado: copiarla permitiría cobrarla dos veces.
+        showScanFeedback('Sin conexión: el último cobro quedó sin respuesta y esa venta no se copió. Revisa el historial al reconectar.', 'error');
+    } else if (serverCart.items.length || unconfirmedChange) {
+        const copied = serverCart.items.map((line) => PosCart.fromServerLine(line, cachedProducts));
+        try {
+            localCart = PosCart.reprice(copied, cachedProducts, currentSaleType);
+        } catch (error) {
+            localCart = copied;
+        }
+        adoptedServerCart = true;
+        if (PosCart.totals(localCart).total !== serverCart.total) {
+            showScanFeedback('Sin conexión: el total cambió según el catálogo guardado. Revísalo.', 'error');
+        }
+    }
+    render();
+}
+
+async function startServerSale() {
+    // Una venta que ya se cobró o se limpió en la caja no debe volver a aparecer.
+    if (discardMarked()) {
+        try {
+            const { ok, data } = await apiRequest('/sales/api/clear-cart/', {});
+            if (!ok) throw new RequestError(data.error || 'No se pudo limpiar la venta anterior.');
+        } catch (error) {
+            showScanFeedback(`${error.message} La venta sigue en la caja.`, 'error');
+            return;
+        }
+        markDiscard(false);
+    }
+    cartMode = 'server';
+    adoptedServerCart = false;
+    serverCart = emptyCart();
+    render();
+    await loadCart();
+}
+
+// La venta local terminó: si reemplazaba a la del servidor, allá hay que descartarla.
+function closeLocalSale() {
+    localCart = [];
+    if (adoptedServerCart) markDiscard(true);
+    adoptedServerCart = false;
+}
+
+function removeLocalLine(index) {
+    localCart = localCart.filter((_, position) => position !== index);
+    if (!localCart.length) closeLocalSale();
+}
+
+function describeAdded(product, { presentationId = null, quantity, amount }) {
+    if (amount !== undefined) return money(amount);
+    const presentation = (product.presentations || [])
+        .find((item) => item.id === Number(presentationId));
+    return PosCart.describeQuantity({
+        quantity,
+        presentation_id: presentationId,
+        unit_label: presentationId === null ? product.base_unit || 'pza'
+            : presentation ? presentation.name : 'presentación',
+    });
+}
+
+function addLine(product, options) {
+    const saleType = currentSaleType;
+    const presentationId = options.presentationId ?? null;
+    const added = `${product.name} agregado: ${describeAdded(product, { ...options, presentationId })}`;
+    reviewNeeded = '';
+    return enqueue(async () => {
+        await updateCartMode();
+        if (cartMode === 'local') {
+            try {
+                localCart = PosCart.addLine(localCart, product, { ...options, saleType });
+            } catch (error) {
+                if (!(error instanceof PosCart.CartError)) throw error;
+                rejectPendingPayment(error.message);
+                showScanFeedback(error.message, 'error');
+                return;
+            }
+            render();
+            showScanFeedback(added, 'ok');
+            return;
+        }
+        showScanFeedback(`Agregando ${product.name}...`);
+        const body = { product_id: product.id, sale_type: saleType };
+        if (presentationId !== null) body.presentation_id = presentationId;
+        if (options.amount !== undefined) body.amount = options.amount;
+        else body.quantity = options.quantity;
+        const problem = await sendCartChange('/sales/api/add-to-cart/', body);
+        if (problem) rejectPendingPayment(problem);
+        else showScanFeedback(added, 'ok');
+    });
+}
+
+function rejectQuantity(message) {
+    reviewNeeded = message;
+    showScanFeedback(message, 'error');
+}
+
+// Un cobro que esperaba este cambio no debe seguir: la venta no quedó como se pidió.
+function rejectPendingPayment(message) {
+    if (checkoutBusy) reviewNeeded = message;
+}
+
+// change: {quantity} fija la cantidad; {delta} la suma o resta.
+function changeLine(key, change) {
+    reviewNeeded = '';
+    return enqueue(async () => {
+        await updateCartMode();
+        const index = currentLines().findIndex((line) => line.key === key);
+        if (index === -1) {
+            rejectQuantity('La línea ya no está en la venta.');
+            render();
+            return;
+        }
+        const line = currentLines()[index];
+        if (cartMode === 'server') {
+            const problem = await sendCartChange(
+                '/sales/api/update-item-quantity/', { item_id: line.id, ...change });
+            if (problem) rejectQuantity(problem);
+            return;
+        }
+        try {
+            const next = change.delta === undefined ? change.quantity
+                : (Math.round(line.quantity * 1000) + change.delta * 1000) / 1000;
+            if (change.delta !== undefined && next <= 0) removeLocalLine(index);
+            else localCart = PosCart.setQuantity(localCart, index, next);
+        } catch (error) {
+            if (!(error instanceof PosCart.CartError)) throw error;
+            rejectQuantity(error.message);
+        }
+        render();
+        await updateCartMode();
+    });
+}
+
+function stepLine(key, delta) {
+    focusScanner();
+    return changeLine(key, { delta });
+}
+
+function editQuantity(key, input) {
+    const line = currentLines().find((item) => item.key === key);
+    if (paintingCart || !line) return;
+    let quantity;
+    try {
+        if (isScannedCode(input.value)) {
+            throw new PosCart.CartError('Eso es un código de barras. Escribe la cantidad.');
+        }
+        quantity = PosCart.readQuantity(input.value, { allowsDecimals: line.allows_decimals });
+    } catch (error) {
+        input.value = PosCart.formatQuantity(line.quantity);
+        rejectQuantity(error.message);
+        return;
+    }
+    if (quantity === line.quantity) {
+        input.value = PosCart.formatQuantity(quantity);
+        return;
+    }
+    changeLine(key, { quantity });
+}
+
+function removeLine(key) {
+    reviewNeeded = '';
+    focusScanner();
+    return enqueue(async () => {
+        await updateCartMode();
+        const index = currentLines().findIndex((line) => line.key === key);
+        if (index === -1) {
+            render();
+            return;
+        }
+        if (cartMode === 'server') {
+            const problem = await sendCartChange(
+                '/sales/api/remove-from-cart/', { item_id: currentLines()[index].id });
+            if (problem) rejectPendingPayment(problem);
+            return;
+        }
+        removeLocalLine(index);
+        render();
+        await updateCartMode();
+    });
+}
+
+function clearCart() {
+    if (!confirm('¿Limpiar la venta actual?')) return;
+    reviewNeeded = '';
+    focusScanner();
+    return enqueue(async () => {
+        await updateCartMode();
+        if (cartMode === 'local') {
+            closeLocalSale();
+            resetPaymentForm();
+            render();
+            await updateCartMode();
+            return;
+        }
+        try {
+            const { ok, data } = await apiRequest('/sales/api/clear-cart/', {});
+            if (!ok) throw new RequestError(data.error || 'No se pudo limpiar la venta.');
+        } catch (error) {
             await loadCart();
+            showScanFeedback(error.message, 'error');
             return;
         }
-        if (data.cart) {
-            syncCartFromServer(data.cart, true);
-        }
-    } catch (error) {
-        console.error('Error adding product:', error);
-        showScanFeedback('Error de conexion al sincronizar carrito', 'error');
-    }
-}
-
-function isTempItemId(itemId) {
-    return typeof itemId === 'string' && itemId.startsWith('tmp-');
-}
-
-function updateItemQuantity(itemId, delta) {
-    if (isTempItemId(itemId)) {
-        showScanFeedback('Sincronizando producto, espera un momento', 'info');
-        return;
-    }
-    const itemIndex = cartItems.findIndex((item) => item.id === itemId);
-    if (itemIndex === -1) return;
-
-    const item = cartItems[itemIndex];
-    item.quantity = Math.max(1, item.quantity + delta);
-    item.subtotal = item.quantity * item.unit_price;
-    cartTotals = calculateCartTotals(cartItems);
-    renderCartItems(cartItems, false);
-    renderTotals();
-
-    fetch('/sales/api/update-item-quantity/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-        body: JSON.stringify({ item_id: itemId, delta }),
-    }).then((response) => response.json()).then((data) => {
-        if (data.error) {
-            showScanFeedback(data.error, 'error');
-            loadCart();
-            return;
-        }
-        if (data.cart) {
-            syncCartFromServer(data.cart, true);
-        }
-    }).catch(() => loadCart());
-}
-
-function removeItem(itemId) {
-    cartItems = cartItems.filter((item) => item.id !== itemId);
-    cartTotals = calculateCartTotals(cartItems);
-    renderCartItems(cartItems, false);
-    renderTotals();
-
-    if (isTempItemId(itemId)) {
-        return;
-    }
-
-    fetch('/sales/api/remove-from-cart/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-        body: JSON.stringify({ item_id: itemId }),
-    }).then((response) => response.json()).then((data) => {
-        if (data.cart) {
-            syncCartFromServer(data.cart, true);
-        }
-    }).catch(() => loadCart());
-}
-
-function loadCart() {
-    fetch('/sales/api/get-cart/', {
-        method: 'GET',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-    }).then((response) => response.json()).then(applyCartData);
-}
-
-function applyCartData(data) {
-    cartItems = data.items || [];
-    cartTotals = {
-        subtotal: Number(data.subtotal || 0),
-        tax: Number(data.tax || 0),
-        total: Number(data.total || 0),
-    };
-    renderCartItems(cartItems, false);
-    renderTotals();
-}
-
-function syncCartFromServer(data, reRenderItems = false) {
-    if (!data) return;
-    cartTotals = {
-        subtotal: Number(data.subtotal || 0),
-        tax: Number(data.tax || 0),
-        total: Number(data.total || 0),
-    };
-    const serverItems = data.items || [];
-    if (serverItems.length) {
-        cartItems = serverItems.map((item) => ({
-            id: item.id,
-            product_id: item.product_id,
-            product_name: item.product_name,
-            quantity: item.quantity,
-            unit_price: Number(item.unit_price),
-            subtotal: Number(item.subtotal),
-        }));
-        reRenderItems = true;
-    }
-    if (reRenderItems) {
-        renderCartItems(cartItems, false);
-    }
-    renderTotals();
-}
-
-function renderCartItems(items, offline) {
-    const container = document.getElementById('cart-items');
-    container.innerHTML = '';
-    if (!items.length) {
-        container.innerHTML = '<div class="flex h-full items-center justify-center rounded-lg border border-dashed border-slate-300 text-sm text-slate-500">La venta esta vacia</div>';
-        return;
-    }
-    items.forEach((item, index) => {
-        const minus = offline ? `updateOfflineQuantity(${index}, -1)` : `updateItemQuantity(${item.id}, -1)`;
-        const plusOne = offline ? `updateOfflineQuantity(${index}, 1)` : `updateItemQuantity(${item.id}, 1)`;
-        const plusFive = offline ? `updateOfflineQuantity(${index}, 5)` : `updateItemQuantity(${item.id}, 5)`;
-        const plusTen = offline ? `updateOfflineQuantity(${index}, 10)` : `updateItemQuantity(${item.id}, 10)`;
-        const remove = offline ? `removeOfflineItem(${index})` : `removeItem(${item.id})`;
-        const div = document.createElement('div');
-        div.className = 'mb-3 rounded-lg border border-slate-200 bg-white p-3 shadow-sm';
-        div.innerHTML = `
-            <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                    <div class="truncate font-semibold">${escapeHtml(item.product_name)}</div>
-                    <div class="text-sm text-slate-500">${item.quantity} x ${money(item.unit_price)}</div>
-                </div>
-                <button type="button" onclick="${remove}" class="rounded-md px-2 py-1 text-red-600 hover:bg-red-50">Quitar</button>
-            </div>
-            <div class="mt-3 flex items-center justify-between gap-2">
-                <div class="grid grid-cols-4 gap-1">
-                    <button type="button" onclick="${minus}" class="h-8 rounded-md bg-slate-100 font-bold hover:bg-slate-200">-</button>
-                    <button type="button" onclick="${plusOne}" class="h-8 rounded-md bg-slate-100 text-sm font-semibold hover:bg-slate-200">+1</button>
-                    <button type="button" onclick="${plusFive}" class="h-8 rounded-md bg-slate-100 text-sm font-semibold hover:bg-slate-200">+5</button>
-                    <button type="button" onclick="${plusTen}" class="h-8 rounded-md bg-slate-100 text-sm font-semibold hover:bg-slate-200">+10</button>
-                </div>
-                <div class="text-right font-bold">${money(item.subtotal)}</div>
-            </div>
-        `;
-        container.appendChild(div);
+        checkoutUnanswered = false;
+        setServerCart(emptyCart());
+        resetPaymentForm();
     });
+}
+
+// ---- Pintado ----
+
+function render() {
+    paintCart(currentLines());
+    renderTotals();
+    byId('local-sale-notice').classList.toggle(
+        'hidden', !(cartMode === 'local' && localCart.length && navigator.onLine));
+}
+
+function renderCartItems(lines) {
+    const container = byId('cart-items');
+    if (!lines.length) {
+        container.replaceChildren(element(
+            'div',
+            'flex h-full items-center justify-center rounded-lg border border-dashed border-slate-300 text-sm text-slate-500',
+            'La venta está vacía'));
+        return;
+    }
+    container.replaceChildren(...lines.map(renderCartLine));
+}
+
+// Quitar un campo que se está escribiendo puede avisar un cambio a medias: se ignora.
+function paintCart(lines) {
+    paintingCart = true;
+    try {
+        renderCartItems(lines);
+    } finally {
+        paintingCart = false;
+    }
+}
+
+function renderCartLine(line) {
+    const card = element('div', 'mb-3 rounded-lg border border-slate-200 bg-white p-3 shadow-sm');
+
+    const head = element('div', 'flex items-start justify-between gap-3');
+    const info = element('div', 'min-w-0');
+    const detail = element('div', 'text-sm text-slate-500');
+    detail.append(element('span', '', `${PosCart.describeQuantity(line)} x ${money(line.unit_price)}`));
+    if (line.requested_amount !== null) {
+        detail.append(element(
+            'span', 'ml-2 rounded bg-blue-50 px-1.5 text-xs font-semibold text-blue-700',
+            `Por monto ${money(line.requested_amount)}`));
+    }
+    info.append(element('div', 'truncate font-semibold', line.product_name), detail);
+    head.append(info, actionButton(
+        'Quitar', 'rounded-md px-2 py-1 text-red-600 hover:bg-red-50', () => removeLine(line.key)));
+
+    const foot = element('div', 'mt-3 flex items-center justify-between gap-2');
+    const controls = element('div', 'flex min-w-0 flex-wrap items-center gap-1');
+    const input = element('input', 'h-8 w-20 rounded-md border border-slate-300 px-2 text-right font-semibold outline-none focus:border-blue-500');
+    input.type = 'text';
+    input.inputMode = line.allows_decimals ? 'decimal' : 'numeric';
+    input.autocomplete = 'off';
+    input.value = PosCart.formatQuantity(line.quantity);
+    input.setAttribute('aria-label', `Cantidad de ${line.product_name}`);
+    input.addEventListener('change', () => editQuantity(line.key, input));
+    input.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        input.blur();
+        focusScanner();
+    });
+    const unit = line.presentation_id === null
+        ? PosCart.unitName(line.unit_label) : `× ${line.unit_label}`;
+    controls.append(input, element('span', 'mr-1 truncate text-sm text-slate-500', unit));
+    if (!line.allows_decimals) {
+        [['−', -1], ['+1', 1], ['+5', 5], ['+10', 10]].forEach(([label, delta]) => {
+            controls.append(actionButton(
+                label, 'h-8 min-w-[2.25rem] rounded-md bg-slate-100 text-sm font-semibold hover:bg-slate-200',
+                () => stepLine(line.key, delta)));
+        });
+    }
+    foot.append(controls, element('div', 'text-right font-bold', money(line.total)));
+
+    card.append(head, foot);
+    return card;
 }
 
 function renderTotals() {
-    document.getElementById('cart-subtotal').textContent = money(cartTotals.subtotal);
-    document.getElementById('cart-tax').textContent = money(cartTotals.tax);
-    document.getElementById('cart-total').textContent = money(cartTotals.total);
-    document.getElementById('checkout-btn').disabled = cartItems.length === 0;
+    const totals = currentTotals();
+    byId('cart-subtotal').textContent = money(totals.subtotal);
+    byId('cart-tax').textContent = money(totals.tax);
+    byId('cart-total').textContent = money(totals.total);
+    byId('checkout-btn').disabled = checkoutBusy || currentLines().length === 0;
     updateChange();
 }
 
 function updateChange() {
-    const paid = parseFloat(document.getElementById('amount-paid').value) || 0;
-    const change = paid - cartTotals.total;
+    const paid = parseFloat(byId('amount-paid').value) || 0;
+    const change = paid - currentTotals().total;
     if (paid > 0 && change >= 0) {
-        document.getElementById('change-display').classList.remove('hidden');
-        document.getElementById('change-amount').textContent = change.toFixed(2);
+        byId('change-display').classList.remove('hidden');
+        byId('change-amount').textContent = change.toFixed(2);
     } else {
-        document.getElementById('change-display').classList.add('hidden');
+        byId('change-display').classList.add('hidden');
     }
 }
 
 function fillPaidAmount() {
-    document.getElementById('amount-paid').value = cartTotals.total.toFixed(2);
+    byId('amount-paid').value = currentTotals().total.toFixed(2);
     updateChange();
 }
 
 function addPaidAmount(amount) {
-    const input = document.getElementById('amount-paid');
+    const input = byId('amount-paid');
     input.value = ((parseFloat(input.value) || 0) + amount).toFixed(2);
     updateChange();
 }
 
-function clearCart(skipConfirm = false) {
-    if (!skipConfirm && !confirm('Limpiar la venta actual?')) return;
-    if (!navigator.onLine) {
-        offlineCart = [];
-        renderOfflineCart();
-        resetPaymentForm();
-        focusScanner();
-        return;
-    }
-    fetch('/sales/api/clear-cart/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-    }).then(() => {
-        applyCartData({ items: [], subtotal: 0, tax: 0, total: 0 });
-        resetPaymentForm();
-        focusScanner();
-    });
+function resetPaymentForm() {
+    byId('amount-paid').value = '0';
+    byId('customer-select').value = '';
+    byId('change-display').classList.add('hidden');
+}
+</script>
+<script>
+// ---- Cobro ----
+
+function readPaymentForm() {
+    const text = String(byId('amount-paid').value).trim().replace(',', '.');
+    const paid = text === '' ? 0 : Math.round(Number(text) * 100) / 100;
+    return {
+        payment_method: byId('payment-method').value,
+        amount_paid: Number.isFinite(paid) && paid >= 0 ? paid : null,
+        sale_type: currentSaleType,
+        customer_id: byId('customer-select').value,
+    };
 }
 
 async function checkout() {
-    const button = document.getElementById('checkout-btn');
-    const paymentMethod = document.getElementById('payment-method').value;
-    let amountPaid = parseFloat(document.getElementById('amount-paid').value) || 0;
-    const customerId = document.getElementById('customer-select').value;
-    const items = navigator.onLine ? cartItems : offlineCart;
-    if (!items.length) {
-        showScanFeedback('No hay productos en la venta', 'error');
-        return;
-    }
-    if (amountPaid <= 0) amountPaid = cartTotals.total;
-
+    // Un doble clic o un Enter repetido no deben cobrar ni guardar dos veces.
+    if (checkoutBusy) return;
+    checkoutBusy = true;
+    const button = byId('checkout-btn');
     button.disabled = true;
     button.textContent = 'Procesando...';
-    try {
-        if (!navigator.onLine) {
-            await PosOffline.queueOfflineSale({
-                items: offlineCart.map((item) => ({ product_id: item.product_id, quantity: item.quantity })),
-                payment_method: paymentMethod,
-                amount_paid: amountPaid,
-                change: Math.max(0, amountPaid - cartTotals.total),
-                sale_type: currentSaleType,
-            });
-            offlineCart = [];
-            renderOfflineCart();
-            resetPaymentForm();
-            updatePendingBadge();
-            showScanFeedback('Venta guardada offline', 'ok');
-            return;
-        }
-
-        const response = await fetch('/sales/api/checkout/', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-            body: JSON.stringify({
-                payment_method: paymentMethod,
-                amount_paid: amountPaid,
-                sale_type: currentSaleType,
-                customer_id: customerId
-            })
-        });
-        const data = await response.json();
-        if (data.success) {
-            const receiptItems = cartItems.slice();
-            resetSaleState();
-            printReceipt(data, receiptItems);
-            showScanFeedback(`Venta ${data.sale_number || '#' + data.sale_id} completada`, 'ok');
-            await refreshProductCache();
+    const payment = readPaymentForm();
+    focusScanner();
+    await enqueue(async () => {
+        const shown = currentTotals().total;
+        await updateCartMode();
+        if (reviewNeeded) {
+            showScanFeedback(`${reviewNeeded} Revisa la venta y vuelve a pulsar Pagar.`, 'error');
+            reviewNeeded = '';
+        } else if (!currentLines().length) {
+            showScanFeedback('No hay productos en la venta', 'error');
+        } else if (currentTotals().total !== shown) {
+            showScanFeedback('El total cambió. Revísalo y vuelve a pulsar Pagar.', 'error');
+        } else if (payment.amount_paid === null) {
+            showScanFeedback('El monto recibido no es válido.', 'error');
+        } else if (cartMode === 'local') {
+            await chargeLocal(payment);
         } else {
-            showScanFeedback(data.error || 'Error al procesar la venta', 'error');
+            await chargeServer(payment);
         }
-    } finally {
-        button.textContent = 'Pagar venta';
-        button.disabled = cartItems.length === 0;
-        focusScanner();
+    });
+    checkoutBusy = false;
+    button.textContent = 'Pagar venta';
+    renderTotals();
+    focusScanner();
+}
+
+async function chargeServer(payment) {
+    if (unconfirmedChange) {
+        if (await loadCart()) {
+            showScanFeedback('La venta se actualizó. Revisa el total y vuelve a pulsar Pagar.', 'error');
+        }
+        return;
     }
-}
-
-function resetPaymentForm() {
-    document.getElementById('amount-paid').value = '0';
-    document.getElementById('customer-select').value = '';
-    document.getElementById('change-display').classList.add('hidden');
-}
-
-function resetSaleState() {
-    applyCartData({ items: [], subtotal: 0, tax: 0, total: 0 });
+    const lines = serverCart.items.slice();
+    let data;
+    try {
+        ({ data } = await apiRequest('/sales/api/checkout/', payment));
+    } catch (error) {
+        checkoutUnanswered = true;
+        await loadCart();
+        showScanFeedback(`${error.message} No se sabe si la venta se cobró: revisa el historial antes de volver a cobrar.`, 'error');
+        return;
+    }
+    if (!data.success) {
+        await loadCart();
+        showScanFeedback(data.error || 'Error al procesar la venta', 'error');
+        return;
+    }
+    checkoutUnanswered = false;
+    setServerCart(emptyCart());
     resetPaymentForm();
+    showScanFeedback(`Venta ${data.sale_number || '#' + data.sale_id} completada. Cambio: ${money(data.change)}`, 'ok');
+    printReceipt(data, lines);
+    refreshProductCache();
 }
 
-function printReceipt(data, items) {
+// Sin conexión: la venta se guarda en el equipo y se envía cuando haya red.
+async function chargeLocal(payment) {
+    const { total } = PosCart.totals(localCart);
+    const paid = payment.amount_paid > 0 ? payment.amount_paid : total;
+    const difference = Math.round((paid - total) * 100) / 100;
+    if (difference < 0) {
+        showScanFeedback(`Pago insuficiente. Faltan ${money(-difference)}`, 'error');
+        return;
+    }
+    try {
+        await PosOffline.queueOfflineSale({
+            items: PosCart.toOfflineItems(localCart),
+            payment_method: payment.payment_method,
+            amount_paid: paid,
+            change: difference,
+            sale_type: payment.sale_type,
+            charged_total: total,
+        });
+    } catch (error) {
+        console.error(error);
+        showScanFeedback('No se pudo guardar la venta en este equipo. Anótala antes de entregar.', 'error');
+        return;
+    }
+    closeLocalSale();
+    resetPaymentForm();
+    render();
+    showScanFeedback(`Venta guardada: ${money(total)}. Cambio: ${money(difference)}`, 'ok');
+    await updatePendingBadge();
+    syncPending(false);  // Sin aviso de éxito: dejaría de verse el cambio.
+    await updateCartMode();
+}
+
+function printReceipt(data, lines) {
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
-    const rows = items.map((item) => `
+    const number = escapeHtml(data.sale_number || data.sale_id);
+    const rows = lines.map((line) => `
         <div class="row">
-            <span>${escapeHtml(item.product_name)} x${item.quantity}</span>
-            <span>${money(item.subtotal)}</span>
+            <span>${escapeHtml(line.product_name)}<br>
+                <small>${escapeHtml(PosCart.describeQuantity(line))} x ${money(line.unit_price)}</small></span>
+            <span>${money(line.total)}</span>
         </div>
     `).join('');
     printWindow.document.write(`
         <html>
             <head>
-                <title>Ticket ${data.sale_number || data.sale_id}</title>
+                <title>Ticket ${number}</title>
                 <style>
                     body { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; padding: 16px; }
                     .receipt { max-width: 320px; margin: 0 auto; }
@@ -779,7 +980,7 @@ function printReceipt(data, items) {
                 <div class="receipt">
                     <div class="center">
                         <h2>ProcessNova</h2>
-                        <p>Ticket ${data.sale_number || data.sale_id}</p>
+                        <p>Ticket ${number}</p>
                         <p>${new Date().toLocaleString()}</p>
                     </div>
                     <hr>
@@ -798,6 +999,394 @@ function printReceipt(data, items) {
     printWindow.print();
 }
 
+// ---- Ventas pendientes ----
+
+function retrySync() {
+    if (!navigator.onLine) {
+        showScanFeedback('Necesitas conexión para enviar las ventas pendientes.', 'error');
+        return;
+    }
+    return syncPending();
+}
+
+async function sendPendingSales(announceSuccess) {
+    try {
+        const { results = [] } = await PosOffline.syncPendingSales(getCookie('csrftoken'));
+        syncProblem = '';
+        const synced = results.filter((result) => result.success).length;
+        if (results.length > synced) {
+            showScanFeedback(`${results.length - synced} venta(s) no se pudieron sincronizar`, 'error');
+        } else if (synced && announceSuccess) {
+            showScanFeedback(`${synced} venta(s) sincronizada(s)`, 'ok');
+        }
+    } catch (error) {
+        syncProblem = error.message;
+    }
+}
+
+// Envía las ventas pendientes, en su turno, y muestra las que quedan.
+function syncPending(announceSuccess = true) {
+    return inTurn(async () => {
+        if (navigator.onLine) await sendPendingSales(announceSuccess);
+        await updatePendingBadge();
+    }).catch((error) => console.error('Error al sincronizar:', error));
+}
+
+function describeFailedSale(sale) {
+    const when = sale.created_at ? new Date(sale.created_at).toLocaleString() : 'Sin fecha';
+    // Las ventas guardadas por la caja anterior no traen el total cobrado.
+    const total = sale.charged_total ?? (Number(sale.amount_paid) || 0) - (Number(sale.change) || 0);
+    const products = (sale.items || []).map((item) => {
+        const product = findProduct(item.product_id);
+        const presentation = (product?.presentations || [])
+            .find((one) => one.id === item.presentation_id);
+        const name = product ? product.name : `producto ${item.product_id}`;
+        return `${item.quantity} ${name}${presentation ? ` (${presentation.name})` : ''}`;
+    }).join(', ');
+    return `${when} · ${money(total)} (${products}): ${sale.last_error}`;
+}
+
+async function updatePendingBadge() {
+    let pending = [];
+    try {
+        pending = await PosOffline.getPendingSales();
+    } catch (error) {
+        console.warn('No se pudieron leer las ventas pendientes:', error);
+    }
+    const badge = byId('pending-badge');
+    badge.textContent = `${pending.length} venta(s) pendiente(s)`;
+    badge.classList.toggle('hidden', !pending.length);
+
+    const problems = pending.filter((sale) => sale.last_error).map(describeFailedSale);
+    if (syncProblem && pending.length) problems.unshift(syncProblem);
+    byId('sync-errors-list').replaceChildren(...problems.map((text) => element('li', '', text)));
+    byId('sync-errors').classList.toggle('hidden', !problems.length);
+}
+
+// ---- Productos y lector ----
+
+function getScanQuantity() {
+    const value = parseInt(byId('scan-quantity').value, 10);
+    return Number.isFinite(value) && value > 0 ? value : 1;
+}
+
+function setScanQuantity(quantity) {
+    byId('scan-quantity').value = quantity;
+    focusScanner();
+}
+
+// Una pieza se agrega al elegirla; lo que se vende por peso o medida abre su ventana.
+function addProduct(productId, quantity = getScanQuantity()) {
+    const product = findProduct(productId);
+    if (!product) {
+        showScanFeedback('Producto no encontrado. Actualiza la página.', 'error');
+        return;
+    }
+    if (product.allows_decimals) {
+        openLineWindow(product);
+        return;
+    }
+    focusScanner();
+    return addLine(product, { quantity });
+}
+
+function openPresentations(productId) {
+    const product = findProduct(productId);
+    if (product) openLineWindow(product);
+    else showScanFeedback('Producto no encontrado. Actualiza la página.', 'error');
+}
+
+function addScanned(product, presentationId, quantity) {
+    if (presentationId === null && product.allows_decimals) {
+        openLineWindow(product, lastScan.code);
+        return;
+    }
+    return addLine(product, { presentationId, quantity });
+}
+
+async function scanBarcode() {
+    const input = byId('barcode-scan');
+    const barcode = input.value.trim();
+    if (!barcode) return;
+    input.value = '';  // Un Enter repetido ya no encuentra el código.
+    const now = Date.now();
+    if (lastScan.code === barcode && now - lastScan.at < 450) return;
+    lastScan = { code: barcode, at: now };
+    const quantity = getScanQuantity();
+    focusScanner();
+
+    const found = PosCart.findByCode(cachedProducts, barcode);
+    if (found) return addScanned(found.product, found.presentationId, quantity);
+    if (!navigator.onLine) {
+        showScanFeedback('Producto no encontrado en el catálogo sin conexión', 'error');
+        return;
+    }
+
+    let response;
+    try {
+        response = await inTurn(() => apiRequest('/sales/api/scan-product/', { barcode }));
+    } catch (error) {
+        showScanFeedback(error.message, 'error');
+        return;
+    }
+    const { status, data } = response;
+    if (data.product) {
+        await refreshProductCache();
+        const product = findProduct(data.product.id);
+        if (!product) {
+            showScanFeedback('No se pudo cargar el producto. Actualiza la página.', 'error');
+            return;
+        }
+        return addScanned(product, data.product.presentation_id, quantity);
+    }
+    if (status === 404) openQuickCreate(barcode);
+    else showScanFeedback(data.error || 'No se pudo consultar el código', 'error');
+}
+
+async function toggleCamera() {
+    const reader = byId('camera-reader');
+    const stop = async () => {
+        const active = scanner;
+        scanner = null;
+        reader.classList.add('hidden');
+        await ProcessNovaScanner.stop(active);
+    };
+    if (scanner) {
+        await stop();
+        focusScanner();
+        return;
+    }
+    reader.classList.remove('hidden');
+    let detected = false;
+    try {
+        scanner = await ProcessNovaScanner.start('camera-reader', async (text) => {
+            // La cámara repite la lectura mientras se detiene: solo vale la primera.
+            if (detected) return;
+            detected = true;
+            await stop();
+            byId('barcode-scan').value = text;
+            scanBarcode();
+        });
+        if (detected) await stop();
+    } catch (error) {
+        console.error('Error starting scanner:', error);
+        showScanFeedback(error.message || 'Error al acceder a la camara', 'error');
+        reader.classList.add('hidden');
+        scanner = null;
+    }
+}
+
+// ---- Ventana de cantidad, monto y presentaciones ----
+
+function openLineWindow(product, openedWith = '') {
+    lineWindow = {
+        product,
+        presentationId: null,
+        tab: 'measure',
+        unit: PosCart.captureUnitFor(product.base_unit) || product.base_unit,
+        openedWith,
+    };
+    byId('line-modal').classList.remove('hidden');
+    resetLineInput();
+}
+
+function lineUsesDecimals() {
+    return lineWindow.presentationId === null && lineWindow.product.allows_decimals === true;
+}
+
+// Una presentación o una pieza empieza con la cantidad rápida; peso y monto, vacíos.
+function resetLineInput() {
+    byId('line-input').value = lineUsesDecimals() ? '' : String(getScanQuantity());
+    renderLineWindow();
+    byId('line-input').focus();
+    byId('line-input').select();
+}
+
+function setLineTab(tab) {
+    lineWindow.tab = tab;
+    resetLineInput();
+}
+
+function setLineUnit(unit) {
+    lineWindow.unit = unit;
+    resetLineInput();
+}
+
+function selectPresentation(presentationId) {
+    lineWindow.presentationId = presentationId;
+    resetLineInput();
+}
+
+function renderLineWindow() {
+    const { product, presentationId, tab, unit } = lineWindow;
+    const presentations = product.presentations || [];
+    const presentation = presentations.find((item) => item.id === presentationId);
+    const baseUnit = product.base_unit || 'pza';
+    const decimals = lineUsesDecimals();
+    const byAmount = decimals && tab === 'amount';
+    const priceOf = (source) => (currentSaleType === 'wholesale'
+        ? source.wholesale_price ?? source.price : source.price);
+    const choice = (active) => 'rounded-lg border px-3 py-2 text-sm font-semibold ' + (
+        active ? 'border-blue-700 bg-blue-600 text-white' : 'border-slate-300 bg-white');
+
+    byId('line-title').textContent = product.name;
+    byId('line-price').textContent =
+        `${money(priceOf(presentation || product))} / ${presentation ? presentation.name : PosCart.unitName(baseUnit)}`;
+
+    const options = !presentations.length ? [] : [
+        { id: null, label: `${PosCart.unitName(baseUnit)} · ${money(priceOf(product))}` },
+        ...presentations.map((item) => ({ id: item.id, label: `${item.name} · ${money(priceOf(item))}` })),
+    ];
+    byId('line-options').replaceChildren(...options.map((option) => actionButton(
+        option.label, choice(option.id === presentationId), () => selectPresentation(option.id))));
+
+    byId('line-tabs').classList.toggle('hidden', !decimals);
+    byId('line-tab-measure').className = 'rounded-md py-2 text-sm font-semibold ' + (byAmount ? '' : 'bg-white shadow-sm');
+    byId('line-tab-amount').className = 'rounded-md py-2 text-sm font-semibold ' + (byAmount ? 'bg-white shadow-sm' : '');
+
+    const captureUnit = PosCart.captureUnitFor(baseUnit);
+    const units = decimals && !byAmount && captureUnit ? [captureUnit, baseUnit] : [];
+    byId('line-units').replaceChildren(...units.map((item) => actionButton(
+        item, choice(item === unit), () => setLineUnit(item))));
+
+    let label = 'Cantidad';
+    if (byAmount) label = 'Monto ($)';
+    else if (decimals) label = `Cantidad en ${PosCart.unitName(unit)}`;
+    byId('line-input-label').textContent = label;
+    updateLinePreview();
+}
+
+// Lo escrito en la ventana: las opciones para agregarlo y la línea que resultaría.
+function readLineWindow() {
+    const { product, presentationId, tab, unit, openedWith } = lineWindow;
+    const text = byId('line-input').value.trim();
+    if (isScannedCode(text, openedWith)) {
+        const error = new PosCart.CartError('Eso es un código de barras. Escribe la cantidad.');
+        error.scanned = true;
+        throw error;
+    }
+    const decimals = lineUsesDecimals();
+    const options = decimals && tab === 'amount' ? { amount: text } : {
+        presentationId,
+        quantity: PosCart.readQuantity(text, {
+            allowsDecimals: decimals,
+            captureUnit: decimals && unit !== product.base_unit ? unit : null,
+        }),
+    };
+    const [line] = PosCart.addLine([], product, { ...options, saleType: currentSaleType });
+    if (options.amount !== undefined) options.amount = line.requested_amount;
+    return { options, line };
+}
+
+function updateLinePreview() {
+    if (!lineWindow) return;
+    let preview = '';
+    let total = '';
+    let problem = '';
+    if (byId('line-input').value.trim()) {
+        try {
+            const { line } = readLineWindow();
+            preview = `→ ${PosCart.describeQuantity(line)}`;
+            total = `Se cobra: ${money(line.total)}`;
+        } catch (error) {
+            if (!(error instanceof PosCart.CartError)) throw error;
+            problem = error.message;
+        }
+    }
+    byId('line-preview').textContent = preview;
+    byId('line-total').textContent = total;
+    byId('line-error').textContent = problem;
+}
+
+function submitLine(event) {
+    event.preventDefault();
+    if (!lineWindow) return;
+    let options;
+    try {
+        ({ options } = readLineWindow());
+    } catch (error) {
+        if (!(error instanceof PosCart.CartError)) throw error;
+        if (error.scanned) byId('line-input').value = '';
+        byId('line-preview').textContent = '';
+        byId('line-total').textContent = '';
+        byId('line-error').textContent = error.message;
+        byId('line-input').focus();
+        return;
+    }
+    const { product } = lineWindow;
+    closeLineWindow();  // Antes de agregar: un segundo Enter ya no encuentra la ventana.
+    addLine(product, options);
+}
+
+function closeLineWindow() {
+    lineWindow = null;
+    byId('line-modal').classList.add('hidden');
+    byId('line-input').value = '';
+    focusScanner();
+}
+
+// ---- Alta rápida ----
+
+function openQuickCreate(barcode) {
+    pendingBarcode = barcode;
+    byId('modal-barcode').textContent = barcode;
+    if (byId('qc-name')) {
+        byId('qc-name').value = '';
+        byId('qc-price').value = '';
+        byId('qc-quantity').value = '1';
+        byId('qc-unit').value = 'pza';
+        byId('qc-error').textContent = '';
+    }
+    byId('quick-create-modal').classList.remove('hidden');
+    byId('qc-name')?.focus();
+}
+
+function closeQuickCreate() {
+    byId('quick-create-modal').classList.add('hidden');
+    pendingBarcode = '';
+    focusScanner();
+}
+
+async function quickCreateAndAdd() {
+    if (quickCreating || !pendingBarcode) return;
+    quickCreating = true;
+    byId('qc-submit').disabled = true;
+    byId('qc-error').textContent = '';
+    const quantity = getScanQuantity();
+    const body = {
+        barcode: pendingBarcode,
+        name: byId('qc-name').value,
+        price: byId('qc-price').value,
+        quantity: byId('qc-quantity').value,
+        base_unit: byId('qc-unit').value,
+    };
+    // Un código más largo que un SKU: el servidor genera uno.
+    if (pendingBarcode.length <= 100) body.sku = pendingBarcode;
+    try {
+        const { ok, data } = await inTurn(
+            () => apiRequest('/inventory/api/quick-create/', body));
+        if (!ok || !data.product) throw new RequestError(data.error || 'Error al crear producto');
+        closeQuickCreate();
+        await refreshProductCache();
+        const product = findProduct(data.product.id);
+        if (!product) {
+            showScanFeedback('Producto creado. Actualiza la página para venderlo.', 'error');
+            return;
+        }
+        showScanFeedback(`${product.name} creado`, 'ok');
+        await addScanned(product, null, quantity);
+    } catch (error) {
+        if (!(error instanceof RequestError)) throw error;
+        byId('qc-error').textContent = error.message;
+        showScanFeedback(error.message, 'error');
+    } finally {
+        quickCreating = false;
+        byId('qc-submit').disabled = false;
+    }
+}
+
+// ---- Categorías, sucursal y tipo de venta ----
+
 function filterProducts(categoryId, button) {
     document.querySelectorAll('#products-grid [data-category]').forEach((element) => {
         element.style.display = (categoryId === null || element.getAttribute('data-category') === String(categoryId)) ? 'block' : 'none';
@@ -811,42 +1400,56 @@ function filterProducts(categoryId, button) {
 }
 
 function switchBranch(branchId) {
-    fetch('/sales/api/switch-branch/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-        body: JSON.stringify({ branch_id: parseInt(branchId, 10) })
-    }).then(() => location.reload());
+    let problem = '';
+    if (!navigator.onLine) problem = 'Necesitas conexión para cambiar de sucursal.';
+    else if (cartMode === 'local' && localCart.length) {
+        problem = 'Cobra o limpia la venta en curso antes de cambiar de sucursal.';
+    }
+    const restore = () => {
+        const select = byId('branch-select');
+        if (select) select.value = selectedBranch;
+    };
+    if (problem) {
+        restore();
+        showScanFeedback(problem, 'error');
+        return;
+    }
+    return enqueue(async () => {
+        try {
+            const { ok, data } = await apiRequest(
+                '/sales/api/switch-branch/', { branch_id: parseInt(branchId, 10) });
+            if (!ok) throw new RequestError(data.error || 'No se pudo cambiar de sucursal.');
+        } catch (error) {
+            restore();
+            throw error;
+        }
+        location.reload();
+    });
 }
 
 function setSaleType(type) {
     currentSaleType = type;
-    const retail = document.getElementById('btn-retail');
-    const wholesale = document.getElementById('btn-wholesale');
+    const retail = byId('btn-retail');
+    const wholesale = byId('btn-wholesale');
     const active = ['bg-blue-600', 'text-white'];
     const inactive = ['text-slate-600'];
     retail.classList.remove(...active, ...inactive);
     wholesale.classList.remove(...active, ...inactive);
-    if (type === 'pos') {
-        retail.classList.add(...active);
-        wholesale.classList.add(...inactive);
-        showScanFeedback('Modo menudeo activo', 'info');
-    } else {
-        wholesale.classList.add(...active);
-        retail.classList.add(...inactive);
-        showScanFeedback('Modo mayoreo activo: descuento aplicado al agregar', 'info');
-    }
+    (type === 'pos' ? retail : wholesale).classList.add(...active);
+    (type === 'pos' ? wholesale : retail).classList.add(...inactive);
+    const name = type === 'pos' ? 'menudeo' : 'mayoreo';
     focusScanner();
-}
-
-async function updatePendingBadge() {
-    const pending = await PosOffline.getPendingSales();
-    const badge = document.getElementById('pending-badge');
-    if (pending.length) {
-        badge.textContent = `${pending.length} venta(s) pendiente(s)`;
-        badge.classList.remove('hidden');
-    } else {
-        badge.classList.add('hidden');
-    }
+    return enqueue(async () => {
+        await updateCartMode();
+        if (cartMode === 'server') {
+            showScanFeedback(`Modo ${name} activo: se aplica al agregar`);
+            return;
+        }
+        // Sin conexión toda la venta se registra con un solo tipo de precio.
+        localCart = PosCart.reprice(localCart, cachedProducts, currentSaleType);
+        render();
+        showScanFeedback(`Modo ${name} activo: precios de la venta actualizados (los montos no cambian)`);
+    });
 }
 </script>
 {% endblock %}
