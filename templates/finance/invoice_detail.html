@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load quantities %}
 {% block title %}Factura {{ invoice.number }}{% endblock %}
 {% block content %}
 <div class="mb-8">
@@ -66,8 +67,8 @@
             {% for item in items %}
             <tr>
                 <td class="px-4 py-2">{{ item.description }}</td>
-                <td class="px-4 py-2 text-center">{{ item.quantity }}</td>
-                <td class="px-4 py-2 text-right">${{ item.unit_price }}</td>
+                <td class="px-4 py-2 text-center">{{ item.quantity|qty }} {{ item.unit_label }}</td>
+                <td class="px-4 py-2 text-right">${{ item.unit_price|unit_price }}</td>
                 <td class="px-4 py-2 text-right">${{ item.subtotal }}</td>
                 <td class="px-4 py-2 text-right">${{ item.tax_amount }}</td>
             </tr>

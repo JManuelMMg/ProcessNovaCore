@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load quantities %}
 {% block title %}Dashboard - ProcessNova{% endblock %}
 {% block content %}
 <div class="mb-8">
@@ -93,7 +94,7 @@
                     {% for p in top_products %}
                     <tr>
                         <td class="py-3 font-semibold text-gray-800">{{ p.product__name }}</td>
-                        <td class="py-3 text-center text-gray-600 font-medium">{{ p.total_qty }} unidades</td>
+                        <td class="py-3 text-center text-gray-600 font-medium">{{ p.total_qty|qty }} {{ p.product__base_unit }}</td>
                         <td class="py-3 text-right text-green-600 font-bold">${{ p.total_revenue|floatformat:2 }}</td>
                     </tr>
                     {% endfor %}

@@ -32,6 +32,8 @@ PAYMENT_METHOD_ALIASES = {
 }
 MAX_ID = 2 ** 63 - 1
 MAX_OFFLINE_ID_LENGTH = 100
+# Primera línea de las notas de una venta sin conexión: identificador interno.
+OFFLINE_PREFIX = 'offline:'
 
 logger = logging.getLogger(__name__)
 
@@ -655,7 +657,7 @@ def _read_offline_line(request, item_data, sale_type):
 
 def _sync_offline_sale(request, sale_data):
     """Registra una venta hecha sin conexión. Debe llamarse dentro de una transacción."""
-    marker = f'offline:{_read_offline_id(sale_data.get("offline_id"))}'
+    marker = f'{OFFLINE_PREFIX}{_read_offline_id(sale_data.get("offline_id"))}'
     # Bloquea la organización para que dos reintentos simultáneos no dupliquen la venta.
     # no_key deja pasar a los cobros, que solo la referencian: con el otro bloqueo
     # PostgreSQL podría trabar ambas transacciones entre sí.
@@ -811,6 +813,14 @@ def sale_list(request):
     })
 
 
+def _visible_notes(notes):
+    """Notas de una venta sin el identificador interno de la venta sin conexión."""
+    lines = notes.splitlines()
+    if lines and lines[0].startswith(OFFLINE_PREFIX):
+        del lines[0]
+    return '\n'.join(lines).strip()
+
+
 @login_required
 @tenant_required
 @permission_required('sales_history')
@@ -826,6 +836,7 @@ def sale_detail(request, pk):
         'payments': payments,
         'refunds': refunds,
         'can_cancel': can_cancel,
+        'sale_notes': _visible_notes(sale.notes),
     })
 
 
@@ -905,8 +916,8 @@ def sales_analytics(request):
     top_products = SaleItem.objects.filter(
         organization=request.organization,
         sale__in=sales_month
-    ).values('product__id', 'product__name').annotate(
-        total_quantity=Sum('quantity'),
+    ).values('product__id', 'product__name', 'product__base_unit').annotate(
+        total_quantity=Sum('base_quantity'),
         total_revenue=Sum('total')
     ).order_by('-total_quantity')[:10]
 
@@ -973,8 +984,8 @@ def api_sales_stats(request):
     top_products = SaleItem.objects.filter(
         organization=request.organization,
         sale__in=sales_month
-    ).values('product__id', 'product__name').annotate(
-        total_quantity=Sum('quantity'),
+    ).values('product__id', 'product__name', 'product__base_unit').annotate(
+        total_quantity=Sum('base_quantity'),
         total_revenue=Sum('total')
     ).order_by('-total_quantity')[:10]
 

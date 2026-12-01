@@ -175,7 +175,7 @@ class QuantityOutputTests(TenantTestCase):
         self.stock.quantity = D('1')
         self.stock.save()
         message = self.org.notification_set.filter(type='stock_alert').first().message
-        self.assertIn('tiene 1 unidades, mínimo recomendado 1', message)
+        self.assertIn('tiene 1 pza, mínimo recomendado 1 pza', message)
 
 
 class AiQuantityTests(TenantTestCase):

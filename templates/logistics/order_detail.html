@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load quantities %}
 {% block title %}Pedido {{ order.number }} - Logística{% endblock %}
 {% block content %}
 <div class="mb-8">
@@ -34,7 +35,7 @@
                     {% for item in items %}
                     <tr class="border-b border-gray-50">
                         <td class="px-4 py-3">{{ item.product.name }}</td>
-                        <td class="px-4 py-3 text-right">{{ item.quantity }}</td>
+                        <td class="px-4 py-3 text-right">{{ item.quantity|qty }} {{ item.product.base_unit }}</td>
                         <td class="px-4 py-3 text-right">${{ item.price|floatformat:2 }}</td>
                         <td class="px-4 py-3 text-right font-semibold">${{ item.total|floatformat:2 }}</td>
                     </tr>

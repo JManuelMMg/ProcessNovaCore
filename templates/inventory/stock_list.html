@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load quantities %}
 {% block title %}Inventario - Stock{% endblock %}
 {% block content %}
 <div class="mb-8 flex justify-between items-start">
@@ -37,7 +38,7 @@
             <tr class="hover:bg-gray-50">
                 <td class="px-6 py-4 text-sm font-medium text-gray-900">{{ stock.product.name }}</td>
                 <td class="px-6 py-4 text-sm text-gray-600">{{ stock.branch.name|default:stock.location|default:"—" }}</td>
-                <td class="px-6 py-4 text-sm {% if stock.quantity <= stock.min_quantity %}text-red-600 font-semibold{% else %}text-gray-600{% endif %}">{{ stock.quantity }}</td>
+                <td class="px-6 py-4 text-sm {% if stock.quantity <= stock.min_quantity %}text-red-600 font-semibold{% else %}text-gray-600{% endif %}">{{ stock.quantity|qty }} {{ stock.product.base_unit }}</td>
                 <td class="px-6 py-4 text-sm font-medium">
                     {% if can.inventory_create %}
                     <a href="{% url 'inventory:stock_intake' %}?product={{ stock.product.pk }}" class="text-green-600 hover:text-green-800">Reabastecer</a>

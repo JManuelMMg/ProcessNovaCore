@@ -40,6 +40,11 @@ class QuantityError(ValueError):
     """Cantidad no válida; el mensaje se puede mostrar al usuario."""
 
 
+def capture_units_for(unit_code: str) -> list[str]:
+    """Unidades de captura (g, ml) que admite una unidad base."""
+    return [capture for capture, (base, _) in _CAPTURE_UNITS.items() if base == unit_code]
+
+
 def parse_quantity(raw, unit_code: str, capture: str | None = None) -> Decimal:
     """Devuelve la cantidad en la unidad base, redondeada a 3 decimales."""
     # Las unidades llegan de peticiones externas: pueden no ser texto.

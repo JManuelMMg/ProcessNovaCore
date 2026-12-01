@@ -5,7 +5,8 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from django.db.models import Q
 
 from apps.inventory.models import Product, ProductPresentation
-from apps.inventory.units import MAX_QUANTITY, THOUSANDTH, QuantityError, parse_quantity
+from apps.inventory.services import read_quantity
+from apps.inventory.units import MAX_QUANTITY, THOUSANDTH, QuantityError
 
 from .pricing import CENT, line_amounts, quantity_for_amount
 
@@ -75,19 +76,6 @@ def check_available(product, presentation) -> None:
         return
     if presentation.product_id != product.pk or not presentation.is_active:
         raise QuantityError(f'La presentación de {product.name} no está disponible.')
-
-
-def read_quantity(product, presentation, raw, capture_unit=None) -> Decimal:
-    """Lee una cantidad capturada, en la unidad que se vende."""
-    capture = None if capture_unit in (None, '') else capture_unit
-    if presentation is None:
-        return parse_quantity(raw, product.base_unit, capture)
-    if capture is not None:
-        raise QuantityError('Una presentación no admite unidad de captura.')
-    quantity = parse_quantity(raw, 'm')  # Cualquier unidad con decimales: se valida abajo.
-    if quantity != quantity.to_integral_value():
-        raise QuantityError('Las presentaciones solo admiten cantidades enteras.')
-    return quantity
 
 
 def _check_line(line: LineSpec) -> LineSpec:

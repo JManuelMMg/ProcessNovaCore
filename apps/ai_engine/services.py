@@ -279,7 +279,7 @@ def analizar_inventario_y_sugerir_compras(organization, dias=30):
             product=p,
             sale__status='paid',
             sale__created_at__date__gte=inicio
-        ).aggregate(total=Sum('quantity'))['total'] or Decimal('0')
+        ).aggregate(total=Sum('base_quantity'))['total'] or Decimal('0')
         
         productos.append({
             "id": p.id,
@@ -290,6 +290,7 @@ def analizar_inventario_y_sugerir_compras(organization, dias=30):
             "ventas_ultimos_dias": ventas,
             "precio_costo": float(p.cost) if p.cost else 0.0,
             "admite_decimales": p.unit.decimals,
+            "unidad": p.base_unit,
         })
     
     sugerencias = []
@@ -321,6 +322,7 @@ def analizar_inventario_y_sugerir_compras(organization, dias=30):
                 "producto_id": producto["id"],
                 "producto_nombre": producto["nombre"],
                 "sku": producto["sku"],
+                "unidad": producto["unidad"],
                 "stock_actual": float(stock_actual),
                 "stock_minimo": float(stock_minimo),
                 "demanda_mensual": float(demanda_mensual),
@@ -525,7 +527,7 @@ def recomendar_precios(organization, categoria_id=None):
             product=product,
             sale__status='paid',
             sale__created_at__date__gte=inicio,
-        ).aggregate(total=Sum('quantity'))['total'] or 0
+        ).aggregate(total=Sum('base_quantity'))['total'] or 0
         ventas = float(ventas)
         demanda = 'alta' if ventas >= 20 else 'media' if ventas >= 5 else 'baja'
         
@@ -719,6 +721,7 @@ def obtener_ventas_recientes(organization, limite=10, estado=None):
             items.append({
                 "producto": item.product.name if item.product else "Producto eliminado",
                 "cantidad": float(item.quantity),
+                "unidad": item.unit_label or item.product.base_unit,
                 "precio_unitario": float(item.unit_price),
                 "total": float(item.total)
             })
@@ -759,6 +762,7 @@ def obtener_productos_bajo_stock(organization):
                 "id": p.id,
                 "nombre": p.name,
                 "sku": p.sku,
+                "unidad": p.base_unit,
                 "stock_actual": float(stock_total),
                 "stock_minimo": float(stock_minimo),
                 "diferencia": float(stock_minimo - stock_total)
@@ -838,8 +842,8 @@ def generar_reporte_ventas(organization, periodo="monthly", fecha_inicio=None, f
     items_top = SaleItem.objects.filter(
         organization=organization,
         sale__in=ventas
-    ).values('product__id', 'product__name').annotate(
-        total_cantidad=Sum('quantity'),
+    ).values('product__id', 'product__name', 'product__base_unit').annotate(
+        total_cantidad=Sum('base_quantity'),
         total_ventas=Sum('total')
     ).order_by('-total_ventas')[:10]
     
@@ -849,6 +853,7 @@ def generar_reporte_ventas(organization, periodo="monthly", fecha_inicio=None, f
             "producto_id": item['product__id'],
             "producto_nombre": item['product__name'],
             "total_cantidad": float(item['total_cantidad']),
+            "unidad": item['product__base_unit'],
             "total_ventas": float(item['total_ventas'])
         })
     

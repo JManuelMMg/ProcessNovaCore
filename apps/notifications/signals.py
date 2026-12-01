@@ -33,6 +33,7 @@ def create_sale_notification(sender, instance, created, **kwargs):
 @receiver(post_save, sender=Stock)
 def create_stock_alert_notification(sender, instance, **kwargs):
     if instance.quantity <= instance.min_quantity:
+        unit = instance.product.base_unit
         Notification.objects.create(
             organization=instance.organization,
             type='stock_alert',
@@ -41,8 +42,8 @@ def create_stock_alert_notification(sender, instance, **kwargs):
             title=f'Alerta de stock bajo: {instance.product.name}',
             message=(
                 f'El producto {instance.product.name} tiene '
-                f'{format_quantity(Decimal(instance.quantity))} unidades, mínimo recomendado '
-                f'{format_quantity(Decimal(instance.min_quantity))}'
+                f'{format_quantity(Decimal(instance.quantity))} {unit}, mínimo recomendado '
+                f'{format_quantity(Decimal(instance.min_quantity))} {unit}'
             ),
             link='/inventory/stocks/',
             related_type='stock',
