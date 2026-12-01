@@ -103,6 +103,16 @@
         return product.is_taxable === false ? 0 : Number(product.tax_rate) || 0;
     }
 
+    // Tipo de precio de una línea del servidor: el que coincide con el catálogo. Si
+    // coinciden los dos o ninguno, no se puede saber y se usa `fallback`.
+    function saleTypeOf(unitPrice, source, fallback) {
+        if (!source) return fallback;
+        const retail = priceOf(source, 'pos') === Number(unitPrice);
+        const wholesale = priceOf(source, 'wholesale') === Number(unitPrice);
+        if (retail === wholesale) return fallback;
+        return retail ? 'pos' : 'wholesale';
+    }
+
     // Copia de la línea con sus importes. Con `amount` el total es exactamente ese.
     function priced(line, amount = null) {
         const amounts = PosMath.lineAmounts({
@@ -168,6 +178,7 @@
             allows_decimals: allowsDecimals,
             unit_factor: presentation ? Number(presentation.factor) : 1,
             whole_base: product.allows_decimals !== true,
+            sale_type: saleType,
             unit_price: priceOf(presentation || product, saleType),
             tax_rate: taxRateOf(product),
             requested_amount: null,
@@ -221,30 +232,43 @@
     // Renglones de la venta en cola, con las cantidades en la unidad vendida.
     function toOfflineItems(lines) {
         return lines.map((line) => {
-            const item = { product_id: line.product_id, quantity: line.quantity };
+            const item = {
+                product_id: line.product_id,
+                quantity: line.quantity,
+                sale_type: line.sale_type,
+            };
             if (line.presentation_id !== null) item.presentation_id = line.presentation_id;
             if (line.requested_amount !== null) item.amount = line.requested_amount;
             return item;
         });
     }
 
-    // Precios del catálogo para el tipo de venta: es lo que registrará el servidor al
-    // sincronizar. Las líneas por monto ya están cobradas y no se tocan.
-    function reprice(lines, products, saleType) {
+    // Producto o presentación de la caché que corresponde a una línea.
+    function sourceOf(line, product) {
+        if (!product) return null;
+        return line.presentation_id === null
+            ? product : findPresentation(product, line.presentation_id);
+    }
+
+    // Precios del catálogo, cada línea con su tipo de venta: es lo que registrará el
+    // servidor al sincronizar. Las líneas por monto ya están cobradas y no se tocan.
+    function reprice(lines, products) {
         return lines.map((line) => {
             if (line.requested_amount !== null) return line;
             const product = products.find((item) => item.id === line.product_id);
-            const source = product && (line.presentation_id === null
-                ? product : findPresentation(product, line.presentation_id));
+            const source = sourceOf(line, product);
             if (!source) return line;
             return priced({
-                ...line, unit_price: priceOf(source, saleType), tax_rate: taxRateOf(product),
+                ...line,
+                unit_price: priceOf(source, line.sale_type),
+                tax_rate: taxRateOf(product),
             });
         });
     }
 
-    // Línea del carrito del servidor, para seguir esa venta sin conexión.
-    function fromServerLine(line, products) {
+    // Línea del carrito del servidor, para seguir esa venta sin conexión. El servidor no
+    // dice con qué tipo de venta se agregó: se deduce del precio, o es `saleType`.
+    function fromServerLine(line, products, saleType = 'pos') {
         const product = products.find((item) => item.id === line.product_id);
         const presentation = product && line.presentation_id !== null
             ? findPresentation(product, line.presentation_id) : null;
@@ -262,13 +286,25 @@
             whole_base: Boolean(product) && product.allows_decimals !== true
                 && (line.presentation_id === null || Boolean(presentation)),
             tax_rate: taxRate,
+            sale_type: saleTypeOf(line.unit_price, sourceOf(line, product), saleType),
         };
+    }
+
+    // Línea que conviene dejar a la vista tras un cambio: la última que es nueva o tiene
+    // otra cantidad. -1 si ninguna.
+    function changedLine(before, after) {
+        const known = new Map(before.map((line) => [line.key, line.quantity]));
+        for (let index = after.length - 1; index >= 0; index -= 1) {
+            if (known.get(after[index].key) !== after[index].quantity) return index;
+        }
+        return -1;
     }
 
     globalThis.PosCart = {
         CartError,
         addLine,
         captureUnitFor,
+        changedLine,
         describeQuantity,
         findByCode,
         formatQuantity,

@@ -260,32 +260,100 @@ class PosCartTests(SimpleTestCase):
             return PosCart.toOfflineItems(lines);
         ''')
         self.assertEqual(items, [
-            {'product_id': 1, 'quantity': 2},
-            {'product_id': 1, 'presentation_id': 7, 'quantity': 1},
-            {'product_id': 2, 'quantity': 0.139, 'amount': 25},
-            {'product_id': 2, 'quantity': 1.25},
+            {'product_id': 1, 'quantity': 2, 'sale_type': 'pos'},
+            {'product_id': 1, 'presentation_id': 7, 'quantity': 1, 'sale_type': 'pos'},
+            {'product_id': 2, 'quantity': 0.139, 'amount': 25, 'sale_type': 'pos'},
+            {'product_id': 2, 'quantity': 1.25, 'sale_type': 'pos'},
         ])
 
-    def test_reprice_never_changes_amount_lines(self):
+    def test_each_line_keeps_the_sale_type_it_was_added_with(self):
+        out = self.run_cart('''
+            let lines = PosCart.addLine([], data.piece);
+            lines = PosCart.addLine(lines, data.ham, {amount: 25, saleType: 'wholesale'});
+            lines = PosCart.addLine(lines, data.piece, {presentationId: 8, quantity: 2,
+                                                        saleType: 'wholesale'});
+            const mixed = lines.map((line) => line.sale_type);
+            const stepped = PosCart.setQuantity(lines, 0, 3).map((line) => line.sale_type);
+            // La línea sumada toma el precio y el tipo del momento, como en el servidor.
+            const merged = PosCart.addLine(lines, data.piece, {saleType: 'wholesale'});
+            return {mixed, stepped, merged: [merged[0].sale_type, merged[0].total],
+                    items: PosCart.toOfflineItems(lines).map((item) => item.sale_type)};
+        ''')
+        self.assertEqual(out['mixed'], ['pos', 'wholesale', 'wholesale'])
+        self.assertEqual(out['stepped'], out['mixed'])
+        self.assertEqual(out['items'], out['mixed'])
+        self.assertEqual(out['merged'], ['wholesale', 208.8])
+
+    def test_reprice_uses_the_sale_type_of_each_line(self):
         out = self.run_cart('''
             let lines = PosCart.addLine([], data.ham, {amount: 25});
             lines = PosCart.addLine(lines, data.ham, {quantity: 1});
             lines = PosCart.addLine(lines, data.piece, {presentationId: 7});
-            lines = PosCart.addLine(lines, data.piece, {quantity: 2});
+            lines = PosCart.addLine(lines, data.piece, {quantity: 2, saleType: 'wholesale'});
             const before = JSON.stringify(lines);
-            const dearer = {...data.ham, price: 200, wholesale_price: 190};
-            const wholesale = PosCart.reprice(lines, [data.piece, dearer], 'wholesale');
-            return {unchanged: JSON.stringify(lines) === before, amount: wholesale[0],
-                    original: lines[0], totals: wholesale.map((line) => line.total),
-                    back: PosCart.reprice(wholesale, [data.piece, data.ham], 'pos')
+            const dearer = [{...data.ham, price: 200, wholesale_price: 190},
+                            {...data.piece, price: 200, wholesale_price: 150}];
+            const repriced = PosCart.reprice(lines, dearer);
+            return {unchanged: JSON.stringify(lines) === before, amount: repriced[0],
+                    original: lines[0], totals: repriced.map((line) => line.total),
+                    same: PosCart.reprice(lines, [data.piece, data.ham])
                         .map((line) => line.total),
-                    unknown: PosCart.reprice(lines, [], 'wholesale').map((line) => line.total)};
+                    unknown: PosCart.reprice(lines, []).map((line) => line.total)};
         ''')
         self.assertTrue(out['unchanged'])
         self.assertEqual(out['amount'], out['original'])
-        self.assertEqual(out['totals'], [25, 190, 2500, 208.8])
-        self.assertEqual(out['back'], [25, 180, 2500, 232])
-        self.assertEqual(out['unknown'], [25, 180, 2500, 232])
+        self.assertEqual(out['totals'], [25, 200, 2500, 300])
+        self.assertEqual(out['same'], [25, 180, 2500, 208.8])
+        self.assertEqual(out['unknown'], [25, 180, 2500, 208.8])
+
+    def test_server_line_sale_type_is_inferred_from_the_cached_prices(self):
+        out = self.run_cart('''
+            const line = (fields) => ({id: 1, product_id: 2, presentation_id: null,
+                quantity: 1, unit_label: 'kg', unit_price: 180, subtotal: 100,
+                tax_amount: 16, total: 116, requested_amount: null, ...fields});
+            const piece = {product_id: 1, unit_label: 'pza'};
+            const box = {product_id: 1, presentation_id: 7, unit_price: 2500};
+            const half = {product_id: 1, presentation_id: 8};
+            const cases = [
+                [line({unit_price: 180}), 'wholesale'],
+                [line({unit_price: 162}), 'pos'],
+                [line({unit_price: 162, requested_amount: 25}), 'pos'],
+                [line({...piece, unit_price: 116}), 'wholesale'],
+                [line({...piece, unit_price: 104.4}), 'pos'],
+                [line({...half, unit_price: 54}), 'pos'],
+                [line({...half, unit_price: 60}), 'wholesale'],
+                // Con precio propio los dos coinciden: se usa el indicado.
+                [line(box), 'wholesale'], [line(box), 'pos'],
+                // El precio ya no es ninguno de los dos, o no se conoce el producto.
+                [line({unit_price: 170}), 'wholesale'], [line({unit_price: 170}), 'pos'],
+                [line({product_id: 99}), 'wholesale'],
+                [line({...piece, presentation_id: 99}), 'wholesale'],
+            ];
+            return {inferred: cases.map(([item, current]) => PosCart.fromServerLine(
+                        item, [data.piece, data.ham], current).sale_type),
+                    byDefault: PosCart.fromServerLine(line({unit_price: 170}), [data.ham])
+                        .sale_type};
+        ''')
+        self.assertEqual(out['inferred'], [
+            'pos', 'wholesale', 'wholesale', 'pos', 'wholesale', 'wholesale', 'pos',
+            'wholesale', 'pos', 'wholesale', 'pos', 'wholesale', 'wholesale',
+        ])
+        self.assertEqual(out['byDefault'], 'pos')
+
+    def test_changed_line_to_bring_into_view(self):
+        out = self.run_cart('''
+            const lines = (...pairs) => pairs.map(([key, quantity]) => ({key, quantity}));
+            const base = lines(['a', 1], ['b', 2], ['c', 3]);
+            return [
+                PosCart.changedLine([], base),
+                PosCart.changedLine(base, [...base, ...lines(['d', 1])]),
+                PosCart.changedLine(base, lines(['a', 2], ['b', 2], ['c', 3])),
+                PosCart.changedLine(base, lines(['a', 1], ['c', 3])),
+                PosCart.changedLine(base, lines(['a', 1], ['b', 2], ['c', 3])),
+                PosCart.changedLine(base, []),
+            ];
+        ''')
+        self.assertEqual(out, [2, 3, 0, -1, -1, -1])
 
     def test_old_cached_product_without_new_fields(self):
         line = self.run_cart('''
@@ -391,29 +459,39 @@ class OfflineMatchesServerTests(CartTestCase):
         ('ham', None, '0.0015', None),
     )
 
-    def node_cart(self, sale_type):
+    # Menudeo y mayoreo en la misma venta, con una línea que se suma tras cambiar.
+    MIXED_STEPS = (
+        ('soda', None, 2, None, 'pos'), ('ham', None, None, '25', 'wholesale'),
+        ('soda', 'box', 1, None, 'wholesale'), ('soda', None, 1, None, 'wholesale'),
+        ('ham', None, '0.250', None, 'pos'),
+    )
+
+    def one_mode(self, sale_type):
+        return [(*step, sale_type) for step in self.STEPS]
+
+    def node_cart(self, steps):
         cache = self.client.get(reverse('sales:api_products_cache')).json()['products']
         steps = [
             {'productId': getattr(self, product).id,
              'presentationId': getattr(self, presentation).id if presentation else None,
-             'quantity': quantity, 'amount': amount}
-            for product, presentation, quantity, amount in self.STEPS
+             'quantity': quantity, 'amount': amount, 'saleType': sale_type}
+            for product, presentation, quantity, amount, sale_type in steps
         ]
         return run_node('''
             let lines = [];
             for (const step of data.steps) {
                 const product = data.cache.find((item) => item.id === step.productId);
-                const options = {saleType: data.saleType, presentationId: step.presentationId};
+                const options = {saleType: step.saleType, presentationId: step.presentationId};
                 if (step.amount !== null) options.amount = step.amount;
                 else options.quantity = step.quantity;
                 lines = PosCart.addLine(lines, product, options);
             }
             return {totals: PosCart.totals(lines), items: PosCart.toOfflineItems(lines),
                     lines};
-        ''', {'cache': cache, 'steps': steps, 'saleType': sale_type})
+        ''', {'cache': cache, 'steps': steps})
 
-    def server_cart(self, sale_type):
-        for product, presentation, quantity, amount in self.STEPS:
+    def server_cart(self, steps):
+        for product, presentation, quantity, amount, sale_type in steps:
             fields = {'sale_type': sale_type}
             if presentation:
                 fields['presentation_id'] = getattr(self, presentation).id
@@ -429,8 +507,8 @@ class OfflineMatchesServerTests(CartTestCase):
                   'subtotal', 'tax_amount', 'total', 'requested_amount', 'allows_decimals')
         for sale_type in ('pos', 'wholesale'):
             with self.subTest(sale_type=sale_type):
-                local = self.node_cart(sale_type)
-                server = self.server_cart(sale_type)
+                local = self.node_cart(self.one_mode(sale_type))
+                server = self.server_cart(self.one_mode(sale_type))
                 self.assertEqual(
                     [[line[field] for field in fields] for line in local['lines']],
                     [[line[field] for field in fields] for line in server['items']],
@@ -441,8 +519,33 @@ class OfflineMatchesServerTests(CartTestCase):
                 )
                 self.post('api_clear_cart')
 
+    def test_mixed_sale_gives_the_same_total_tax_and_quantities(self):
+        """Prueba de aceptación 7, con menudeo y mayoreo en la misma venta."""
+        local = self.node_cart(self.MIXED_STEPS)
+        self.server_cart(self.MIXED_STEPS)
+        self.assertEqual(self.checkout(sale_type='pos').status_code, 200)
+        online = Sale.objects.get()
+        response = self.post('api_sync_offline', {'sales': [{
+            'offline_id': 'offline_js_mixed', 'items': local['items'],
+            'payment_method': 'cash', 'amount_paid': local['totals']['total'], 'change': 0,
+            'sale_type': 'pos', 'charged_total': local['totals']['total'],
+        }]})
+        result = response.json()['results'][0]
+        self.assertTrue(result['success'], result)
+        offline = Sale.objects.get(pk=result['sale_id'])
+
+        self.assertEqual((offline.total, offline.tax), (online.total, online.tax))
+        self.assertEqual(offline.total, D(str(local['totals']['total'])))
+        fields = ('product_id', 'presentation_id', 'quantity', 'base_quantity',
+                  'unit_price', 'tax_amount', 'total', 'requested_amount')
+        self.assertEqual(
+            list(offline.items.order_by('id').values_list(*fields)),
+            list(online.items.order_by('id').values_list(*fields)),
+        )
+        self.assertEqual(offline.notes, 'offline:offline_js_mixed')
+
     def test_queued_sale_syncs_without_difference(self):
-        local = self.node_cart('pos')
+        local = self.node_cart(self.one_mode('pos'))
         response = self.post('api_sync_offline', {'sales': [{
             'offline_id': 'offline_js_1', 'items': local['items'], 'payment_method': 'cash',
             'amount_paid': local['totals']['total'], 'change': 0, 'sale_type': 'pos',

@@ -18,6 +18,7 @@ from django.urls import reverse
 
 from apps.inventory.units import UNIT_CHOICES
 from apps.sales.test_cart import CartTestCase
+from apps.users.models import Branch
 
 D = Decimal
 JS_DIR = settings.BASE_DIR / 'static' / 'js'
@@ -152,6 +153,13 @@ class PosPageTests(PageTestCase):
         self.make_product('</script><img src=x onerror=alert(1)>', D('1'), '1')
         self.assertNotIn('<img src=x', self.page())
 
+    def test_cart_panel_is_not_styled_as_the_sidebar(self):
+        # base.html da a todo <aside> el aspecto y la posición de la barra lateral.
+        html = self.page()
+        self.assertEqual(re.findall(r'<aside[^>]*id="([^"]*)"', html), ['sidebar'])
+        self.assertEqual(html.count('<aside'), 1)
+        self.assertRegex(html, r'<section id="cart-panel"')
+
 
 @needs_node
 class PosScreenTests(PageTestCase):
@@ -171,6 +179,7 @@ class PosScreenTests(PageTestCase):
             'scripts': scripts,
             'products': self.client.get(reverse('sales:api_products_cache')).json()['products'],
             'data': {**ids, **(data or {})},
+            'branchId': self.branch.id,
             **options,
         }
         return node(
@@ -694,8 +703,9 @@ class PosScreenTests(PageTestCase):
                     lines: pos.server.lines.length, cart: pos.cartText()};
         ''')
         self.assertEqual(out['synced'], [[
-            {'product_id': self.soda.id, 'quantity': 1},
-            {'product_id': self.soda.id, 'presentation_id': self.box.id, 'quantity': 1},
+            {'product_id': self.soda.id, 'quantity': 1, 'sale_type': 'pos'},
+            {'product_id': self.soda.id, 'presentation_id': self.box.id, 'quantity': 1,
+             'sale_type': 'pos'},
         ]])
         self.assertEqual(out['lines'], 0)
         self.assertIn('vacía', out['cart'])
@@ -764,12 +774,15 @@ class PosScreenTests(PageTestCase):
         self.assertTrue(sale.pop('created_at'))
         self.assertEqual(sale, {
             'items': [
-                {'product_id': self.soda.id, 'quantity': 2},
-                {'product_id': self.soda.id, 'presentation_id': self.box.id, 'quantity': 1},
-                {'product_id': self.ham.id, 'quantity': 0.139, 'amount': 25},
+                {'product_id': self.soda.id, 'quantity': 2, 'sale_type': 'pos'},
+                {'product_id': self.soda.id, 'presentation_id': self.box.id, 'quantity': 1,
+                 'sale_type': 'pos'},
+                {'product_id': self.ham.id, 'quantity': 0.139, 'amount': 25,
+                 'sale_type': 'pos'},
             ],
             'payment_method': 'card_debit', 'amount_paid': 500, 'change': 215,
             'sale_type': 'pos', 'charged_total': 285,
+            'branch_id': self.branch.id, 'branch_name': 'Matriz',
         })
         self.assertIn('vacía', out['cart'])
         self.assertIn('1 venta', out['badge'])
@@ -831,7 +844,7 @@ class PosScreenTests(PageTestCase):
         self.assertIn('Refresco', out['kept'])
         self.assertIn('vacía', out['cleared'])
 
-    def test_wholesale_offline_reprices_but_keeps_amount_lines(self):
+    def test_changing_the_mode_offline_does_not_reprice_the_cart(self):
         out = self.run_page('''
             await pos.scan('SODA-1');
             await pos.scan('SODA-1');
@@ -842,18 +855,49 @@ class PosScreenTests(PageTestCase):
             await settle();
             pos.run("setSaleType('wholesale')");
             await settle();
+            const toggled = [pos.text('cart-total'), pos.cartText(),
+                             pos.text('scan-feedback')];
+            await pos.scan('BOX-24');
             const total = pos.text('cart-total');
-            const cart = pos.cartText();
             pos.run('checkout()');
             await settle();
-            return {total, cart, sale: pos.pending()[0]};
+            return {toggled, total, sale: pos.pending()[0]};
         ''', online=False)
-        self.assertEqual(out['total'], '$43.00')
-        self.assertIn('$9.00', out['cart'])
+        self.assertEqual(out['toggled'][0], '$45.00')
+        self.assertIn('2 pza x $10.00', out['toggled'][1])
+        self.assertIn('mayoreo', out['toggled'][2])
+        self.assertEqual(out['total'], '$261.00')
         self.assertEqual(
-            (out['sale']['sale_type'], out['sale']['charged_total']), ('wholesale', 43),
+            [item['sale_type'] for item in out['sale']['items']],
+            ['pos', 'pos', 'wholesale'],
         )
-        self.assertEqual(out['sale']['items'][1]['amount'], 25)
+        self.assertEqual(
+            (out['sale']['sale_type'], out['sale']['charged_total']), ('wholesale', 261),
+        )
+
+    def test_lines_copied_offline_keep_the_mode_they_were_added_with(self):
+        out = self.run_page('''
+            pos.run("setSaleType('wholesale')");
+            await pos.scan('SODA-1');
+            pos.run("setSaleType('pos')");
+            await pos.scan('JAM-1');
+            pos.el('line-units').button('kg').click();
+            pos.type('line-input', '1');
+            pos.submit();
+            await settle();
+            const online = pos.text('cart-total');
+            await pos.setOnline(false);
+            const offline = [pos.text('cart-total'), pos.text('scan-feedback')];
+            pos.run('checkout()');
+            await settle();
+            return {online, offline, sale: pos.pending()[0]};
+        ''')
+        self.assertEqual((out['online'], out['offline'][0]), ('$189.00', '$189.00'))
+        self.assertNotIn('total cambió', out['offline'][1])
+        self.assertEqual(
+            [item['sale_type'] for item in out['sale']['items']], ['wholesale', 'pos'],
+        )
+        self.assertEqual(out['sale']['charged_total'], 189)
 
     def test_losing_the_connection_keeps_the_sale_and_it_is_charged_once(self):
         out = self.run_page('''
@@ -877,7 +921,7 @@ class PosScreenTests(PageTestCase):
         self.assertLess(out['after'].index('clear-cart'), out['after'].index('get-cart'))
         self.assertEqual(
             [sale['items'] for sale in out['synced']],
-            [[{'product_id': self.soda.id, 'quantity': 2}]],
+            [[{'product_id': self.soda.id, 'quantity': 2, 'sale_type': 'pos'}]],
         )
         self.assertEqual((out['online'], out['lines'], out['pending']), (0, 0, 0))
         self.assertIn('vacía', out['cart'])
@@ -901,7 +945,9 @@ class PosScreenTests(PageTestCase):
                     checkouts: pos.server.sent('checkout').length};
         ''', online=False)
         self.assertEqual((out['notice'], out['quantity'], out['adds']), (True, ['2'], 0))
-        self.assertEqual(out['synced'], [[{'product_id': self.soda.id, 'quantity': 2}]])
+        self.assertEqual(out['synced'], [[
+            {'product_id': self.soda.id, 'quantity': 2, 'sale_type': 'pos'},
+        ]])
         self.assertEqual(
             (out['pending'], out['after'], out['hidden'], out['checkouts']),
             (0, 1, True, 0),
@@ -999,6 +1045,402 @@ class PosScreenTests(PageTestCase):
         ''', online=False)
         self.assertIn('Cambio: $40.00', out[0])
         self.assertEqual(out[1], 1)
+
+    # Cada venta pendiente pertenece a la sucursal donde se cobró
+
+    def second_branch(self):
+        return Branch.objects.create(organization=self.org, name='Sucursal 2')
+
+    def test_queued_sale_syncs_in_its_branch_without_the_local_fields(self):
+        out = self.run_page('''
+            await pos.scan('SODA-1');
+            pos.run('checkout()');
+            await settle();
+            const stored = pos.pending()[0];
+            await pos.setOnline(true);
+            return {stored, sent: pos.server.synced, pending: pos.pending().length};
+        ''', online=False)
+        self.assertEqual(
+            (out['stored']['branch_id'], out['stored']['branch_name']),
+            (self.branch.id, 'Matriz'),
+        )
+        self.assertEqual(out['pending'], 0)
+        self.assertEqual(
+            sorted(out['sent'][0]),
+            ['amount_paid', 'change', 'charged_total', 'created_at', 'items',
+             'offline_id', 'payment_method', 'sale_type'],
+        )
+
+    def test_sale_of_another_branch_waits_and_is_listed_with_its_name(self):
+        other = self.legacy_sale(
+            offline_id='offline_2_otra', branch_id=self.branch.id + 1,
+            branch_name='Sucursal 2', last_error='Stock insuficiente de Refresco.')
+        here = self.legacy_sale(
+            offline_id='offline_3_aqui', branch_id=self.branch.id, branch_name='Matriz')
+        out = self.run_page('''
+            pos.run('retrySync()');
+            await settle();
+            return {sent: pos.server.sent('sync-offline'), pending: pos.pending(),
+                    panel: pos.text('sync-errors-list'),
+                    visible: pos.visible('sync-errors'),
+                    badge: pos.text('pending-badge')};
+        ''', pendingSales=[other, here])
+        self.assertEqual(
+            [[sale['offline_id'] for sale in body['sales']] for body in out['sent']],
+            [['offline_3_aqui']],
+        )
+        self.assertNotIn('branch_id', out['sent'][0]['sales'][0])
+        self.assertEqual(out['pending'], [other])
+        self.assertTrue(out['visible'])
+        for text in ('Sucursal 2', 'cambia a esa sucursal', '$20.00', 'Stock insuficiente'):
+            self.assertIn(text, out['panel'])
+        self.assertIn('1 venta', out['badge'])
+
+    def test_sale_of_another_branch_is_listed_offline_without_an_error(self):
+        other = self.legacy_sale(branch_id=self.branch.id + 1, branch_name='Sucursal 2')
+        out = self.run_page('''
+            return [pos.visible('sync-errors'), pos.text('sync-errors-list')];
+        ''', online=False, pendingSales=[other])
+        self.assertTrue(out[0])
+        self.assertIn('Sucursal 2', out[1])
+
+    def test_the_active_branch_of_the_server_decides_what_is_sent(self):
+        # Otra pestaña cambió de sucursal: esta pantalla todavía muestra Matriz.
+        sale = self.legacy_sale(branch_id=self.branch.id, branch_name='Matriz')
+        out = self.run_page('''
+            return {sent: pos.server.sent('sync-offline').length,
+                    pending: pos.pending().length, panel: pos.text('sync-errors-list')};
+        ''', pendingSales=[sale], branchId=self.branch.id + 1)
+        self.assertEqual((out['sent'], out['pending']), (0, 1))
+        for text in ('Recarga la página', 'Matriz'):
+            self.assertIn(text, out['panel'])
+
+    def test_nothing_is_sent_without_knowing_the_active_branch(self):
+        sale = self.legacy_sale(branch_id=self.branch.id, branch_name='Matriz')
+        out = self.run_page('''
+            return {sent: pos.server.sent('sync-offline').length,
+                    pending: pos.pending().length, panel: pos.text('sync-errors-list')};
+        ''', pendingSales=[sale], script={'products-cache': ['network']})
+        self.assertEqual((out['sent'], out['pending']), (0, 1))
+        self.assertIn('Sin respuesta', out['panel'])
+
+    def test_old_sale_without_branch_needs_a_choice_when_there_are_several(self):
+        self.second_branch()
+        sale = self.legacy_sale()
+        out = self.run_page('''
+            pos.run('retrySync()');
+            await settle();
+            const before = [pos.server.sent('sync-offline').length,
+                            pos.text('sync-errors-list')];
+            const button = () => pos.el('sync-errors-list').button('Registrar en Matriz');
+            pos.window.confirmAnswer = false;
+            button().click();
+            await settle();
+            const refused = pos.server.sent('sync-offline').length;
+            pos.window.confirmAnswer = true;
+            pos.server.syncErrors = {offline_1_vieja: 'Stock insuficiente de Refresco.'};
+            button().click();
+            await settle();
+            // Un rechazo no la deja atada a esa sucursal.
+            const rejected = [pos.pending()[0], pos.text('sync-errors-list')];
+            pos.server.syncErrors = {};
+            button().click();
+            await settle();
+            return {before, refused, rejected, sent: pos.server.sent('sync-offline'),
+                    pending: pos.pending(), visible: pos.visible('sync-errors')};
+        ''', pendingSales=[sale])
+        self.assertEqual(out['before'][0], 0)
+        self.assertIn('sin sucursal', out['before'][1])
+        self.assertEqual(out['refused'], 0)
+        self.assertNotIn('branch_id', out['rejected'][0])
+        self.assertIn('Stock insuficiente', out['rejected'][1])
+        self.assertEqual(out['sent'], [{'sales': [sale]}, {'sales': [sale]}])
+        self.assertEqual((out['pending'], out['visible']), ([], False))
+
+    def test_old_sale_is_not_registered_if_the_active_branch_changed(self):
+        self.second_branch()
+        out = self.run_page('''
+            pos.el('sync-errors-list').button('Registrar en Matriz').click();
+            await settle();
+            return [pos.server.sent('sync-offline').length, pos.pending().length,
+                    pos.text('sync-errors-list')];
+        ''', pendingSales=[self.legacy_sale()], branchId=self.branch.id + 1)
+        self.assertEqual(out[:2], [0, 1])
+        self.assertIn('Recarga la página', out[2])
+
+    def test_old_sale_syncs_by_itself_for_a_user_with_one_branch(self):
+        self.second_branch()
+        self.client.force_login(self.make_user('cajero', 'employee'))
+        out = self.run_page('''
+            return [pos.server.sent('sync-offline').length, pos.pending().length];
+        ''', pendingSales=[self.legacy_sale()])
+        self.assertEqual(out, [1, 0])
+
+    # Lo pedido que todavía no se ve en la venta
+
+    NEW_PRODUCT = {
+        'id': 800, 'name': 'Nuevo', 'sku': 'N-1', 'barcode': 'NUEVO-1', 'price': 5,
+        'wholesale_price': 4.5, 'tax_rate': 0, 'is_taxable': False, 'base_unit': 'pza',
+        'allows_decimals': False, 'presentations': [],
+    }
+
+    def test_looked_up_code_is_pending_at_once_and_stops_the_payment(self):
+        out = self.run_page('''
+            await pos.scan('SODA-1');
+            pos.server.newProducts.push(data.extra);
+            const lookup = pos.server.hold('scan-product');
+            pos.advance(1000);
+            pos.el('barcode-scan').value = 'NUEVO-1';
+            pos.enter();
+            // Antes de cualquier respuesta ya se ve lo pendiente.
+            const atOnce = [pos.visible('pending-changes'), pos.text('pending-changes'),
+                            pos.text('scan-feedback')];
+            await settle();
+            pos.run("setSaleType('wholesale')");
+            pos.run('checkout()');
+            await settle();
+            const looking = [pos.server.sent('checkout').length, pos.text('scan-feedback')];
+            const refresh = pos.server.hold('products-cache');
+            lookup();
+            await settle();
+            pos.run('checkout()');
+            await settle();
+            const refreshing = [pos.server.sent('checkout').length,
+                                pos.visible('pending-changes')];
+            refresh();
+            await settle();
+            const after = [pos.server.sent('checkout').length, pos.text('scan-feedback'),
+                           pos.visible('pending-changes'), pos.cartText()];
+            pos.run('checkout()');
+            await settle();
+            return {atOnce, looking, refreshing, after,
+                    mode: pos.server.sent('add-to-cart')[1].sale_type,
+                    sales: pos.server.sales.map(
+                        (sale) => sale.lines.map((line) => line.product_name))};
+        ''', data={'extra': self.NEW_PRODUCT})
+        self.assertTrue(out['atOnce'][0])
+        self.assertIn('NUEVO-1', out['atOnce'][1])
+        self.assertIn('NUEVO-1', out['atOnce'][2])
+        self.assertEqual(out['looking'][0], 0)
+        self.assertIn('vuelve a pulsar Pagar', out['looking'][1])
+        self.assertEqual(out['refreshing'], [0, True])
+        self.assertEqual((out['after'][0], out['after'][2]), (0, False))
+        for text in ('Nuevo agregado', 'vuelve a pulsar Pagar'):
+            self.assertIn(text, out['after'][1])
+        self.assertIn('Nuevo', out['after'][3])
+        # La línea toma el modo que había al escanear.
+        self.assertEqual(out['mode'], 'pos')
+        self.assertEqual(out['sales'], [['Refresco', 'Nuevo']])
+
+    def test_scan_during_the_refresh_after_a_sale_is_visible_at_once(self):
+        out = self.run_page('''
+            await pos.scan('SODA-1');
+            const release = pos.server.hold('products-cache');
+            pos.run('checkout()');
+            await settle();
+            pos.advance(1000);
+            pos.el('barcode-scan').value = 'SODA-1';
+            pos.enter();
+            const atOnce = [pos.text('scan-feedback'), pos.visible('pending-changes'),
+                            pos.text('pending-changes')];
+            await settle();
+            const waiting = [pos.server.sent('add-to-cart').length, pos.cartText()];
+            pos.run('checkout()');
+            await settle();
+            const blocked = [pos.server.sent('checkout').length, pos.text('scan-feedback')];
+            release();
+            await settle();
+            return {atOnce, waiting, blocked, feedback: pos.text('scan-feedback'),
+                    pending: pos.visible('pending-changes'),
+                    quantity: pos.server.lines.map((line) => line.quantity)};
+        ''')
+        self.assertIn('Agregando Refresco', out['atOnce'][0])
+        self.assertTrue(out['atOnce'][1])
+        self.assertIn('Refresco', out['atOnce'][2])
+        self.assertEqual(out['waiting'][0], 1)
+        self.assertIn('vacía', out['waiting'][1])
+        self.assertEqual(out['blocked'][0], 1)
+        self.assertIn('vuelve a pulsar Pagar', out['blocked'][1])
+        for text in ('Refresco agregado', 'vuelve a pulsar Pagar'):
+            self.assertIn(text, out['feedback'])
+        self.assertEqual((out['pending'], out['quantity']), (False, [1]))
+
+    def test_quick_create_is_pending_until_the_product_is_in_the_sale(self):
+        out = self.run_page('''
+            await pos.scan('SODA-1');
+            await pos.scan('NUEVO-123');
+            pos.el('qc-name').value = 'Queso';
+            pos.el('qc-price').value = '2';
+            const create = pos.server.hold('quick-create');
+            pos.run('quickCreateAndAdd()');
+            const atOnce = [pos.visible('pending-changes'), pos.text('pending-changes')];
+            await settle();
+            pos.run('closeQuickCreate()');
+            pos.run('checkout()');
+            await settle();
+            const creating = [pos.server.sent('checkout').length,
+                              pos.text('scan-feedback')];
+            const refresh = pos.server.hold('products-cache');
+            create();
+            await settle();
+            pos.run('checkout()');
+            await settle();
+            const refreshing = pos.server.sent('checkout').length;
+            refresh();
+            await settle();
+            const after = [pos.server.sent('checkout').length, pos.text('scan-feedback'),
+                           pos.visible('pending-changes')];
+            pos.run('checkout()');
+            await settle();
+            return {atOnce, creating, refreshing, after,
+                    sales: pos.server.sales.map((sale) => sale.lines.length)};
+        ''')
+        self.assertTrue(out['atOnce'][0])
+        self.assertIn('Queso', out['atOnce'][1])
+        self.assertEqual(out['creating'][0], 0)
+        self.assertIn('vuelve a pulsar Pagar', out['creating'][1])
+        self.assertEqual(out['refreshing'], 0)
+        self.assertEqual((out['after'][0], out['after'][2]), (0, False))
+        for text in ('Queso agregado', 'vuelve a pulsar Pagar'):
+            self.assertIn(text, out['after'][1])
+        self.assertEqual(out['sales'], [2])
+
+    def test_pay_stops_while_a_cart_button_is_unanswered(self):
+        out = self.run_page('''
+            await pos.scan('SODA-1');
+            await pos.scan('BOX-24');
+            const results = [];
+            for (const [route, label] of [['update-item-quantity', '+5'],
+                                          ['remove-from-cart', 'Quitar']]) {
+                const release = pos.server.hold(route);
+                pos.el('cart-items').button(label).click();
+                await settle();
+                pos.run('checkout()');
+                release();
+                await settle();
+                results.push([pos.server.sent('checkout').length,
+                              pos.text('scan-feedback')]);
+            }
+            pos.run('checkout()');
+            await settle();
+            return {results, sales: pos.server.sales.map(
+                (sale) => sale.lines.map((line) => line.quantity))};
+        ''')
+        for sent, feedback in out['results']:
+            self.assertEqual(sent, 0)
+            self.assertEqual(feedback.count('vuelve a pulsar Pagar'), 1)
+        self.assertEqual(out['sales'], [[1]])
+
+    def test_pay_never_charges_a_total_that_was_not_on_screen(self):
+        out = self.run_page('''
+            await pos.scan('SODA-1');
+            pos.server.products.find((product) => product.id === data.soda).price = 12;
+            const release = pos.server.hold('products-cache');
+            pos.run('refreshProductCache()');
+            await settle();
+            // La copia de la venta, con el precio nuevo, espera detrás del catálogo.
+            await pos.setOnline(false);
+            const shown = pos.text('cart-total');
+            pos.run('checkout()');
+            release();
+            await settle();
+            const first = [pos.pending().length, pos.text('scan-feedback'),
+                           pos.text('cart-total')];
+            pos.run('checkout()');
+            await settle();
+            return {shown, first, charged: pos.pending().map((sale) => sale.charged_total)};
+        ''')
+        self.assertEqual(out['shown'], '$10.00')
+        self.assertEqual((out['first'][0], out['first'][2]), (0, '$12.00'))
+        self.assertIn('total cambió', out['first'][1])
+        self.assertEqual(out['charged'], [12])
+
+    def test_typed_quantity_and_a_cart_button_together_stop_the_payment(self):
+        out = self.run_page('''
+            await pos.scan('SODA-1');
+            const release = pos.server.hold('update-item-quantity');
+            pos.change(pos.el('cart-items').inputs()[0], '3');
+            pos.el('cart-items').button('+5').click();
+            pos.run('checkout()');
+            release();
+            await settle();
+            return [pos.server.sent('checkout').length, pos.server.lines[0].quantity];
+        ''')
+        self.assertEqual(out, [0, 8])
+
+    # Foco y vista
+
+    def test_category_chips_and_camera_return_focus_to_the_scanner(self):
+        out = self.run_page('''
+            const chip = pos.document.createElement('button');
+            const focused = () => pos.document.activeElement.id;
+            const results = [];
+            chip.focus();
+            pos.window.filterProducts(null, chip);
+            results.push(focused());
+            const start = pos.window.ProcessNovaScanner.start;
+            // La cámara puede quedarse con el foco al abrir.
+            pos.window.ProcessNovaScanner.start = async (...args) => {
+                await null;
+                chip.focus();
+                return start(...args);
+            };
+            chip.focus();
+            pos.run('toggleCamera()');
+            results.push(focused());
+            await settle();
+            results.push(focused());
+            chip.focus();
+            pos.run('toggleCamera()');
+            await settle();
+            results.push(focused());
+            pos.window.ProcessNovaScanner.start = async () => {
+                chip.focus();
+                throw new Error('Sin permiso');
+            };
+            chip.focus();
+            pos.run('toggleCamera()');
+            await settle();
+            results.push(focused());
+            return results;
+        ''')
+        self.assertEqual(out, ['barcode-scan'] * 5)
+
+    def test_new_or_changed_line_scrolls_into_view(self):
+        self.make_product('Chicle', D('1'), '10', barcode='GUM-1')
+        out = self.run_page('''
+            // Lista de 200 px de alto y líneas de 100 px.
+            const list = pos.el('cart-items');
+            Object.getPrototypeOf(list).getBoundingClientRect = function () {
+                if (this === list) return {top: 0, bottom: 200};
+                const top = list.children.indexOf(this) * 100 - list.scrollTop;
+                return {top, bottom: top + 100};
+            };
+            const seen = [];
+            for (const code of ['SODA-1', 'BOX-24', 'GUM-1', 'SODA-1']) {
+                await pos.scan(code);
+                seen.push(list.scrollTop);
+            }
+            await pos.setOnline(false);
+            await pos.scan('GUM-1');
+            seen.push(list.scrollTop);
+            return seen;
+        ''')
+        self.assertEqual(out, [0, 0, 100, 0, 100])
+
+    def test_cart_line_buttons_do_not_move_the_page(self):
+        out = self.run_page('''
+            await pos.scan('SODA-1');
+            const scanner = pos.el('barcode-scan');
+            const options = [];
+            for (const label of ['+5', 'Quitar']) {
+                pos.el('cart-items').button(label).click();
+                options.push([pos.document.activeElement.id, scanner.focusOptions]);
+                await settle();
+            }
+            return options;
+        ''')
+        self.assertEqual(out, [['barcode-scan', {'preventScroll': True}]] * 2)
 
     # El servidor guarda la sesión al terminar cada petición: dos a la vez pueden
     # perder la venta en curso, así que la caja las manda una por una.

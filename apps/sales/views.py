@@ -638,8 +638,14 @@ def _find_offline_sale(organization, marker):
     return next((sale for sale in candidates if sale.notes.splitlines()[0] == marker), None)
 
 
-def _read_offline_line(request, item_data, sale_type):
-    """Línea de la cola: {product_id, presentation_id?, quantity, amount?}."""
+def _read_offline_line(request, item_data, default_sale_type):
+    """Línea de la cola: {product_id, presentation_id?, quantity, amount?, sale_type?}."""
+    # Cada línea lleva el tipo de precio con que se cobró; la cola anterior, solo la venta.
+    sale_type = item_data.get('sale_type')
+    if sale_type is None or sale_type == '':
+        sale_type = default_sale_type
+    else:
+        sale_type = _read_sale_type(sale_type)
     product_id = _read_id(item_data.get('product_id'), 'Producto')
     product = _products_qs(request).filter(id=product_id).first()
     if not product:

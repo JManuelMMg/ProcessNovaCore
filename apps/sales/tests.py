@@ -229,6 +229,61 @@ class OfflineSyncLineTests(CartTestCase):
         self.assertEqual(self.stock_of(self.ham), Decimal('5') - 2 * Decimal('0.389'))
         self.assertEqual(offline.notes, 'offline:off-1')
 
+    def test_mixed_sale_offline_equals_online(self):
+        """Cada línea se registra con su tipo de precio, no con el último de la venta."""
+        steps = (
+            (self.soda, 'pos', {'quantity': 3}),
+            (self.ham, 'wholesale', {'amount': 25}),
+            (self.soda, 'wholesale', {'presentation_id': self.box.id, 'quantity': 1}),
+            (self.ham, 'pos', {'quantity': '0.250'}),
+        )
+        for product, sale_type, fields in steps:
+            self.add_ok(product, sale_type=sale_type, **fields)
+        self.assertEqual(self.checkout(sale_type='wholesale').status_code, 200)
+        online = Sale.objects.get()
+
+        offline = self.sync_ok(self.sale(
+            [self.line(product, sale_type=sale_type, **fields)
+             for product, sale_type, fields in steps],
+            sale_type='wholesale',
+        ))
+
+        self.assertEqual(
+            (offline.total, offline.tax, offline.type),
+            (online.total, online.tax, online.type),
+        )
+        self.assertEqual(offline.total, Decimal('316.00'))
+        fields = ('quantity', 'base_quantity', 'unit_price', 'tax_amount', 'total')
+        self.assertEqual(
+            list(offline.items.order_by('id').values_list(*fields)),
+            list(online.items.order_by('id').values_list(*fields)),
+        )
+
+    def test_lines_without_sale_type_use_the_one_of_the_sale(self):
+        sale = self.sync_ok(self.sale([
+            self.line(self.soda, quantity=1),
+            self.line(self.ham, quantity=1, sale_type=None),
+            self.line(self.soda, presentation_id=self.box.id, quantity=1, sale_type=''),
+            self.line(self.soda, quantity=2, sale_type='pos'),
+        ], sale_type='wholesale'))
+        self.assertEqual(
+            list(sale.items.order_by('id').values_list('unit_price', flat=True)),
+            [Decimal('9.00'), Decimal('162.00'), Decimal('216.00'), Decimal('10.00')],
+        )
+
+    def test_invalid_line_sale_type_rejects_only_that_sale(self):
+        good = self.line(self.ham, quantity=1)
+        for value in ('regalo', 'POS', 0, 5, True, False, [], {}, ['pos']):
+            with self.subTest(value=value):
+                self.assertSaleFails(self.sale(
+                    [good, self.line(self.soda, quantity=1, sale_type=value)],
+                ), 'Tipo de venta')
+        results = self.sync_all(
+            self.sale([self.line(self.soda, quantity=1, sale_type='regalo')], 'a'),
+            self.one_soda('b'),
+        )
+        self.assertEqual([result['success'] for result in results], [False, True])
+
     def test_wholesale_matches_unit_price(self):
         sale = self.sync_ok(self.sale(
             [self.line(self.soda, presentation_id=self.box.id, quantity=1)],

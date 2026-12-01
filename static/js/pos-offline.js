@@ -112,18 +112,11 @@ async function fetchAndCacheProducts(csrfToken) {
   return data.products;
 }
 
-// Envía las ventas pendientes. Solo se borran las que el servidor confirma.
-async function syncPendingSales(csrfToken) {
-  const pending = await getPendingSales();
-  if (!pending.length) return { results: [] };
+// Petición necesaria para enviar las pendientes. Si falla, lanza el motivo para el cajero.
+async function askServer(url, options, isExpected) {
   let res;
   try {
-    res = await fetch('/sales/api/sync-offline/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-      body: JSON.stringify({ sales: pending.map(({ last_error, ...sale }) => sale) }),
-      signal: timeoutSignal(SYNC_TIMEOUT),
-    });
+    res = await fetch(url, options);
   } catch (error) {
     throw new Error('Sin respuesta del servidor: las ventas siguen guardadas.');
   }
@@ -133,12 +126,40 @@ async function syncPendingSales(csrfToken) {
   } catch (error) {
     data = null;
   }
-  if (!res.ok || !data || !Array.isArray(data.results)) {
+  if (!res.ok || !data || !isExpected(data)) {
     if (data && data.error) throw new Error(data.error);
     throw new Error(res.redirected || res.status === 403
       ? 'Vuelve a iniciar sesión para enviar las ventas pendientes.'
       : 'El servidor no pudo recibir las ventas pendientes.');
   }
+  return data;
+}
+
+// Envía las ventas pendientes. Solo se borran las que el servidor confirma.
+// El servidor registra cada venta en su sucursal activa: solo se envían las cobradas en
+// ella (branch_id). Las de la caja anterior no la indican y se envían si
+// acceptsUnassigned(venta, sucursalActiva) lo permite.
+async function syncPendingSales(csrfToken, { acceptsUnassigned = () => true } = {}) {
+  const pending = await getPendingSales();
+  if (!pending.length) return { results: [] };
+  // Se pregunta al servidor: otra pestaña pudo cambiar la sucursal de la sesión.
+  const { branch_id: activeBranchId } = await askServer('/sales/api/products-cache/', {
+    headers: { 'X-CSRFToken': csrfToken },
+    signal: timeoutSignal(CATALOG_TIMEOUT),
+  }, (data) => data.branch_id !== undefined);
+  const sendable = pending.filter((sale) => (sale.branch_id === undefined
+    ? acceptsUnassigned(sale, activeBranchId)
+    : sale.branch_id === activeBranchId));
+  if (!sendable.length) return { results: [], activeBranchId };
+  const data = await askServer('/sales/api/sync-offline/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+    // Lo que solo usa la caja no se envía.
+    body: JSON.stringify({
+      sales: sendable.map(({ last_error, branch_id, branch_name, ...sale }) => sale),
+    }),
+    signal: timeoutSignal(SYNC_TIMEOUT),
+  }, (answer) => Array.isArray(answer.results));
   for (const result of data.results) {
     if (!result.offline_id) continue;
     if (result.success) {
@@ -147,7 +168,7 @@ async function syncPendingSales(csrfToken) {
       await markPendingSale(result.offline_id, result.error || 'No se pudo registrar la venta.');
     }
   }
-  return data;
+  return { ...data, activeBranchId };
 }
 
 function updateOnlineStatus() {

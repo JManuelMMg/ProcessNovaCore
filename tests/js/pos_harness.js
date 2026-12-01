@@ -44,7 +44,11 @@ class FakeElement {
         this.disabled = false;
         this.listeners = {};
         this.text = '';
+        this.scrollTop = 0;
     }
+
+    // Sin diseño real: una prueba puede sustituirlo para dar posiciones.
+    getBoundingClientRect() { return { top: 0, bottom: 0 }; }
 
     get classList() {
         const names = () => this.className.split(/\s+/).filter(Boolean);
@@ -126,7 +130,10 @@ class FakeElement {
         this.dispatch('click');
     }
 
-    focus() { this.ownerDocument.activeElement = this; }
+    focus(options) {
+        this.ownerDocument.activeElement = this;
+        this.focusOptions = options ? { ...options } : {};
+    }
 
     blur() {
         if (this.ownerDocument.activeElement === this) {
@@ -279,9 +286,10 @@ function htmlResponse() {
 }
 
 function createServer(navigator, {
-    products = [], cart = [], syncErrors = {}, script = {},
+    products = [], cart = [], syncErrors = {}, script = {}, branchId = null,
 } = {}) {
     const server = {
+        branchId,               // sucursal activa en la sesión del servidor
         products: clone(products),
         newProducts: [],        // aparecen en la caché al consultarlos
         lines: [],
@@ -299,7 +307,8 @@ function createServer(navigator, {
     const find = (id) => server.products.find((product) => product.id === id);
     const cartData = () => ({
         items: server.lines.map((line) => {
-            const { key, unit_factor, whole_base, tax_rate, ...fields } = line;
+            // Lo que el servidor real no envía.
+            const { key, unit_factor, whole_base, tax_rate, sale_type, ...fields } = line;
             return fields;
         }),
         ...serverCartLogic().totals(server.lines),
@@ -320,7 +329,8 @@ function createServer(navigator, {
     };
 
     const handlers = {
-        'products-cache': () => jsonResponse({ products: server.products }),
+        'products-cache': () => jsonResponse(
+            { products: server.products, branch_id: server.branchId }),
         'get-cart': () => jsonResponse(
             server.lines.length ? cartData() : { items: [], total: 0 }),
         'add-to-cart': (body) => {
@@ -450,7 +460,7 @@ function createStorage(initial = {}) {
 }
 
 /*
- * input: { elements, scripts, online, products, cart, storage, pendingSales }
+ * input: { elements, scripts, online, products, cart, storage, pendingSales, branchId }
  */
 async function createPos(input) {
     const document = createDocument(input.elements);

@@ -2,9 +2,14 @@
 {% block title %}POS - ProcessNova{% endblock %}
 {% block content %}
 {% csrf_token %}
-<div class="h-[calc(100vh-4rem)] -m-4 lg:-m-8 bg-slate-100 text-slate-900">
-    <div class="flex flex-col lg:flex-row h-full min-h-0">
-        <section class="w-full lg:w-2/3 min-w-0 p-3 lg:p-6 overflow-y-auto order-1">
+{# Sucursal que muestra esta pantalla: las ventas sin conexión se anotan con ella. #}
+<input type="hidden" id="branch-id" value="{{ current_branch.id }}">
+<input type="hidden" id="branch-name" value="{{ current_branch.name }}">
+<input type="hidden" id="branch-choices" value="{{ branches|length }}">
+<div class="lg:h-[calc(100vh-4rem)] -m-4 lg:-m-8 bg-slate-100 text-slate-900">
+    <div class="flex flex-col lg:flex-row lg:h-full min-h-0">
+        {# En pantallas angostas los productos se acotan para que la venta quede cerca. #}
+        <section class="w-full lg:w-2/3 min-w-0 max-h-[60vh] lg:max-h-none p-3 lg:p-6 overflow-y-auto order-1">
             <div class="mb-5 flex items-start justify-between gap-4">
                 <div>
                     <h1 class="text-2xl font-bold tracking-tight">Punto de Venta</h1>
@@ -95,13 +100,15 @@
             </div>
         </section>
 
-        <aside class="flex w-full lg:w-1/3 min-w-0 lg:min-w-[360px] flex-col border-t lg:border-t-0 lg:border-l border-slate-200 bg-white order-2">
+        {# No es un <aside>: base.html da a esa etiqueta el aspecto de la barra lateral. #}
+        <section id="cart-panel" aria-label="Venta actual" class="flex w-full lg:w-1/3 min-w-0 lg:min-w-[360px] flex-col lg:overflow-y-auto border-t lg:border-t-0 lg:border-l border-slate-200 bg-white order-2">
             <div class="border-b border-slate-200 p-4">
                 <div class="flex items-center justify-between gap-3">
                     <h2 class="text-lg font-bold">Venta actual</h2>
                     <button type="button" onclick="clearCart()" class="rounded-md bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-100">Limpiar</button>
                 </div>
                 <p id="local-sale-notice" class="hidden mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">Venta capturada sin conexion: al cobrarla se envia al servidor. El cliente seleccionado no se incluye.</p>
+                <p id="pending-changes" class="hidden mt-2 break-words rounded-md bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700" role="status"></p>
                 <div class="mt-3">
                     <label class="mb-1 block text-sm font-medium text-slate-600">Cliente</label>
                     <select id="customer-select" class="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-blue-500">
@@ -113,7 +120,7 @@
                 </div>
             </div>
 
-            <div class="min-h-0 flex-1 overflow-y-auto p-4" id="cart-items"></div>
+            <div class="min-h-[8rem] max-h-[50vh] lg:max-h-none flex-1 overflow-y-auto p-4" id="cart-items"></div>
 
             <div class="border-t border-slate-200 bg-slate-50 p-4">
                 <div class="space-y-1 text-sm">
@@ -144,7 +151,7 @@
                 </div>
                 <button type="button" onclick="if (event.detail < 2) checkout()" id="checkout-btn" class="mt-4 h-12 w-full rounded-lg bg-emerald-600 text-base font-bold text-white shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300">Pagar venta</button>
             </div>
-        </aside>
+        </section>
     </div>
 </div>
 
@@ -212,6 +219,8 @@
 // La venta se muestra desde el servidor ('server') o, sin conexión, desde la caja ('local').
 const DISCARD_KEY = 'pos-discard-server-cart';
 const REQUEST_TIMEOUT = 20000;
+const PAY_AGAIN = 'Revisa la venta y vuelve a pulsar Pagar.';
+const PAY_WAIT = 'La venta todavía está cambiando. Espera y vuelve a pulsar Pagar.';
 
 let cachedProducts = [];
 let currentSaleType = 'pos';
@@ -225,8 +234,13 @@ let checkoutUnanswered = false;  // un cobro sin respuesta: esa venta no se copi
 let reviewNeeded = '';           // por qué una cantidad no se aplicó: revisar antes de cobrar
 let checkoutBusy = false;
 let paintingCart = false;
+let paintedLines = [];           // lo último pintado, para saber qué línea cambió
+let pendingChanges = [];         // lo pedido que la venta en pantalla todavía no refleja
+let payHeld = false;             // se pulsó Pagar con algo pendiente: avisar al terminar
+let typedChanges = 0;            // cantidades escritas sin aplicar: Pagar las espera
 let requestQueue = Promise.resolve();
 let syncProblem = '';
+let serverBranchId = null;       // sucursal activa según el último envío de pendientes
 let lineWindow = null;
 let pendingBarcode = '';
 let quickCreating = false;
@@ -363,12 +377,24 @@ function windowOpen() {
         .some((id) => !byId(id).classList.contains('hidden'));
 }
 
-// Con una ventana abierta, el lector no le quita el foco.
-function focusScanner() {
+// Con una ventana abierta, el lector no le quita el foco. keepView: sin desplazar la
+// página, para no alejar al cajero de la línea que está cambiando.
+function focusScanner(keepView = false) {
     if (windowOpen()) return;
     const input = byId('barcode-scan');
-    input.focus();
+    input.focus({ preventScroll: keepView });
     input.select();
+}
+
+// La sucursal que muestra esta pantalla (null si no hay).
+function pageBranch() {
+    const id = Number(byId('branch-id').value);
+    return id ? { id, name: byId('branch-name').value } : null;
+}
+
+// Solo quien puede elegir entre varias sucursales puede equivocarse de sucursal.
+function canChooseBranch() {
+    return Number(byId('branch-choices').value) > 1;
 }
 
 function findProduct(productId) {
@@ -524,9 +550,11 @@ function startLocalSale() {
         // Esa venta pudo haberse registrado: copiarla permitiría cobrarla dos veces.
         showScanFeedback('Sin conexión: el último cobro quedó sin respuesta y esa venta no se copió. Revisa el historial al reconectar.', 'error');
     } else if (serverCart.items.length || unconfirmedChange) {
-        const copied = serverCart.items.map((line) => PosCart.fromServerLine(line, cachedProducts));
+        // Cada línea conserva su tipo de venta; los precios, los de la copia del catálogo.
+        const copied = serverCart.items.map(
+            (line) => PosCart.fromServerLine(line, cachedProducts, currentSaleType));
         try {
-            localCart = PosCart.reprice(copied, cachedProducts, currentSaleType);
+            localCart = PosCart.reprice(copied, cachedProducts);
         } catch (error) {
             localCart = copied;
         }
@@ -581,11 +609,38 @@ function describeAdded(product, { presentationId = null, quantity, amount }) {
     });
 }
 
-function addLine(product, options) {
-    const saleType = currentSaleType;
+// Anota, antes de cualquier consulta, algo que la venta en pantalla todavía no refleja:
+// se muestra y Pagar se detiene. Devuelve la función que lo da por terminado.
+function startPending(label) {
+    const entry = { label };
+    pendingChanges.push(entry);
+    renderPending();
+    return () => {
+        pendingChanges = pendingChanges.filter((item) => item !== entry);
+        renderPending();
+        if (pendingChanges.length || !payHeld) return;
+        // El resultado reemplazó al aviso de Pagar: se repite junto a él.
+        payHeld = false;
+        const result = byId('scan-feedback').textContent;
+        const prefix = result && result !== PAY_WAIT
+            ? result.replace(/\.?$/, '.') : 'Venta actualizada.';
+        showScanFeedback(`${prefix} ${PAY_AGAIN}`, 'error');
+    };
+}
+
+function renderPending() {
+    const el = byId('pending-changes');
+    el.textContent = [...new Set(pendingChanges.map((entry) => entry.label))].join(' ');
+    el.classList.toggle('hidden', !pendingChanges.length);
+}
+
+// saleType: el modo elegido cuando se pidió el producto.
+function addLine(product, options, saleType = currentSaleType) {
     const presentationId = options.presentationId ?? null;
     const added = `${product.name} agregado: ${describeAdded(product, { ...options, presentationId })}`;
     reviewNeeded = '';
+    const done = startPending(`Agregando ${product.name}...`);
+    showScanFeedback(`Agregando ${product.name}...`);
     return enqueue(async () => {
         await updateCartMode();
         if (cartMode === 'local') {
@@ -593,7 +648,6 @@ function addLine(product, options) {
                 localCart = PosCart.addLine(localCart, product, { ...options, saleType });
             } catch (error) {
                 if (!(error instanceof PosCart.CartError)) throw error;
-                rejectPendingPayment(error.message);
                 showScanFeedback(error.message, 'error');
                 return;
             }
@@ -601,30 +655,32 @@ function addLine(product, options) {
             showScanFeedback(added, 'ok');
             return;
         }
-        showScanFeedback(`Agregando ${product.name}...`);
         const body = { product_id: product.id, sale_type: saleType };
         if (presentationId !== null) body.presentation_id = presentationId;
         if (options.amount !== undefined) body.amount = options.amount;
         else body.quantity = options.quantity;
         const problem = await sendCartChange('/sales/api/add-to-cart/', body);
-        if (problem) rejectPendingPayment(problem);
-        else showScanFeedback(added, 'ok');
-    });
+        if (!problem) showScanFeedback(added, 'ok');
+    }).finally(done);
 }
 
+// Un cobro que ya esperaba una cantidad no sigue si esta no se aplicó.
 function rejectQuantity(message) {
     reviewNeeded = message;
     showScanFeedback(message, 'error');
 }
 
-// Un cobro que esperaba este cambio no debe seguir: la venta no quedó como se pidió.
-function rejectPendingPayment(message) {
-    if (checkoutBusy) reviewNeeded = message;
-}
-
 // change: {quantity} fija la cantidad; {delta} la suma o resta.
 function changeLine(key, change) {
     reviewNeeded = '';
+    // Pagar espera la cantidad que se acaba de escribir; un botón, en cambio, lo detiene.
+    let done;
+    if (change.delta === undefined) {
+        typedChanges += 1;
+        done = () => { typedChanges -= 1; };
+    } else {
+        done = startPending('Actualizando la venta...');
+    }
     return enqueue(async () => {
         await updateCartMode();
         const index = currentLines().findIndex((line) => line.key === key);
@@ -651,11 +707,11 @@ function changeLine(key, change) {
         }
         render();
         await updateCartMode();
-    });
+    }).finally(done);
 }
 
 function stepLine(key, delta) {
-    focusScanner();
+    focusScanner(true);
     return changeLine(key, { delta });
 }
 
@@ -682,7 +738,8 @@ function editQuantity(key, input) {
 
 function removeLine(key) {
     reviewNeeded = '';
-    focusScanner();
+    focusScanner(true);
+    const done = startPending('Actualizando la venta...');
     return enqueue(async () => {
         await updateCartMode();
         const index = currentLines().findIndex((line) => line.key === key);
@@ -691,15 +748,14 @@ function removeLine(key) {
             return;
         }
         if (cartMode === 'server') {
-            const problem = await sendCartChange(
+            await sendCartChange(
                 '/sales/api/remove-from-cart/', { item_id: currentLines()[index].id });
-            if (problem) rejectPendingPayment(problem);
             return;
         }
         removeLocalLine(index);
         render();
         await updateCartMode();
-    });
+    }).finally(done);
 }
 
 function clearCart() {
@@ -731,15 +787,18 @@ function clearCart() {
 
 // ---- Pintado ----
 
+// Primero lo que cambia el alto de la lista: así la línea nueva queda a la vista.
 function render() {
-    paintCart(currentLines());
-    renderTotals();
     byId('local-sale-notice').classList.toggle(
         'hidden', !(cartMode === 'local' && localCart.length && navigator.onLine));
+    renderTotals();
+    paintCart(currentLines());
 }
 
 function renderCartItems(lines) {
     const container = byId('cart-items');
+    const changed = PosCart.changedLine(paintedLines, lines);
+    paintedLines = lines;
     if (!lines.length) {
         container.replaceChildren(element(
             'div',
@@ -747,7 +806,17 @@ function renderCartItems(lines) {
             'La venta está vacía'));
         return;
     }
-    container.replaceChildren(...lines.map(renderCartLine));
+    const cards = lines.map(renderCartLine);
+    container.replaceChildren(...cards);
+    if (changed !== -1) showLine(container, cards[changed]);
+}
+
+// Desplaza solo la lista: en pantallas angostas la página no debe moverse.
+function showLine(container, card) {
+    const list = container.getBoundingClientRect();
+    const line = card.getBoundingClientRect();
+    if (line.bottom > list.bottom) container.scrollTop += line.bottom - list.bottom;
+    else if (line.top < list.top) container.scrollTop -= list.top - line.top;
 }
 
 // Quitar un campo que se está escribiendo puede avisar un cambio a medias: se ignora.
@@ -789,7 +858,7 @@ function renderCartLine(line) {
         if (event.key !== 'Enter') return;
         event.preventDefault();
         input.blur();
-        focusScanner();
+        focusScanner(true);
     });
     const unit = line.presentation_id === null
         ? PosCart.unitName(line.unit_label) : `× ${line.unit_label}`;
@@ -861,21 +930,33 @@ function readPaymentForm() {
 async function checkout() {
     // Un doble clic o un Enter repetido no deben cobrar ni guardar dos veces.
     if (checkoutBusy) return;
+    // Cobrar ahora dejaría fuera un producto o cobraría un total que no está en pantalla.
+    if (pendingChanges.length) {
+        payHeld = true;
+        showScanFeedback(PAY_WAIT, 'error');
+        focusScanner();
+        return;
+    }
     checkoutBusy = true;
+    // El total a la vista. Si falta aplicar una cantidad recién escrita, se cobra el que
+    // resulte de ella.
+    const seen = typedChanges ? null : currentTotals().total;
+    const review = reviewNeeded;
     const button = byId('checkout-btn');
     button.disabled = true;
     button.textContent = 'Procesando...';
     const payment = readPaymentForm();
     focusScanner();
     await enqueue(async () => {
-        const shown = currentTotals().total;
+        const expected = seen ?? currentTotals().total;
         await updateCartMode();
-        if (reviewNeeded) {
-            showScanFeedback(`${reviewNeeded} Revisa la venta y vuelve a pulsar Pagar.`, 'error');
+        const reason = review || reviewNeeded;
+        if (reason) {
+            showScanFeedback(`${reason} ${PAY_AGAIN}`, 'error');
             reviewNeeded = '';
         } else if (!currentLines().length) {
             showScanFeedback('No hay productos en la venta', 'error');
-        } else if (currentTotals().total !== shown) {
+        } else if (currentTotals().total !== expected) {
             showScanFeedback('El total cambió. Revísalo y vuelve a pulsar Pagar.', 'error');
         } else if (payment.amount_paid === null) {
             showScanFeedback('El monto recibido no es válido.', 'error');
@@ -930,6 +1011,7 @@ async function chargeLocal(payment) {
         showScanFeedback(`Pago insuficiente. Faltan ${money(-difference)}`, 'error');
         return;
     }
+    const branch = pageBranch();
     try {
         await PosOffline.queueOfflineSale({
             items: PosCart.toOfflineItems(localCart),
@@ -938,6 +1020,8 @@ async function chargeLocal(payment) {
             change: difference,
             sale_type: payment.sale_type,
             charged_total: total,
+            // Solo para la caja: la venta se envía estando en esta sucursal.
+            ...(branch && { branch_id: branch.id, branch_name: branch.name }),
         });
     } catch (error) {
         console.error(error);
@@ -1009,9 +1093,16 @@ function retrySync() {
     return syncPending();
 }
 
-async function sendPendingSales(announceSuccess) {
+// chosenId: venta sin sucursal anotada que el cajero pidió registrar en la de la pantalla.
+async function sendPendingSales(announceSuccess, chosenId) {
     try {
-        const { results = [] } = await PosOffline.syncPendingSales(getCookie('csrftoken'));
+        const { results = [], activeBranchId } = await PosOffline.syncPendingSales(
+            getCookie('csrftoken'), {
+                // Sin sucursal anotada: va sola si no hay otra donde registrarla.
+                acceptsUnassigned: (sale, active) => !canChooseBranch()
+                    || (sale.offline_id === chosenId && active === pageBranch()?.id),
+            });
+        serverBranchId = activeBranchId ?? serverBranchId;
         syncProblem = '';
         const synced = results.filter((result) => result.success).length;
         if (results.length > synced) {
@@ -1025,14 +1116,36 @@ async function sendPendingSales(announceSuccess) {
 }
 
 // Envía las ventas pendientes, en su turno, y muestra las que quedan.
-function syncPending(announceSuccess = true) {
+function syncPending(announceSuccess = true, chosenId = null) {
     return inTurn(async () => {
-        if (navigator.onLine) await sendPendingSales(announceSuccess);
+        if (navigator.onLine) await sendPendingSales(announceSuccess, chosenId);
         await updatePendingBadge();
     }).catch((error) => console.error('Error al sincronizar:', error));
 }
 
-function describeFailedSale(sale) {
+function registerUnassigned(offlineId) {
+    if (!navigator.onLine) return retrySync();
+    const question = `¿Registrar esta venta en ${pageBranch().name}? Se descontará de su inventario.`;
+    if (!confirm(question)) return;
+    focusScanner();
+    return syncPending(true, offlineId);
+}
+
+// Por qué una venta sigue pendiente ('' si solo espera su envío).
+function pendingReason(sale, activeBranchId) {
+    const last = sale.last_error ? ` Último intento: ${sale.last_error}` : '';
+    if (sale.branch_id === undefined) {
+        return canChooseBranch()
+            ? `Se guardó sin sucursal: elige dónde registrarla.${last}`
+            : sale.last_error || '';
+    }
+    if (sale.branch_id !== activeBranchId) {
+        return `Se guardó en ${sale.branch_name}: cambia a esa sucursal para enviarla.${last}`;
+    }
+    return sale.last_error || '';
+}
+
+function describePendingSale(sale, reason) {
     const when = sale.created_at ? new Date(sale.created_at).toLocaleString() : 'Sin fecha';
     // Las ventas guardadas por la caja anterior no traen el total cobrado.
     const total = sale.charged_total ?? (Number(sale.amount_paid) || 0) - (Number(sale.change) || 0);
@@ -1043,7 +1156,7 @@ function describeFailedSale(sale) {
         const name = product ? product.name : `producto ${item.product_id}`;
         return `${item.quantity} ${name}${presentation ? ` (${presentation.name})` : ''}`;
     }).join(', ');
-    return `${when} · ${money(total)} (${products}): ${sale.last_error}`;
+    return `${when} · ${money(total)} (${products}): ${reason}`;
 }
 
 async function updatePendingBadge() {
@@ -1057,9 +1170,28 @@ async function updatePendingBadge() {
     badge.textContent = `${pending.length} venta(s) pendiente(s)`;
     badge.classList.toggle('hidden', !pending.length);
 
-    const problems = pending.filter((sale) => sale.last_error).map(describeFailedSale);
-    if (syncProblem && pending.length) problems.unshift(syncProblem);
-    byId('sync-errors-list').replaceChildren(...problems.map((text) => element('li', '', text)));
+    const branch = pageBranch();
+    const activeBranchId = serverBranchId ?? branch?.id;
+    const problems = [];
+    pending.forEach((sale) => {
+        const reason = pendingReason(sale, activeBranchId);
+        if (!reason) return;
+        const row = element('li', '', describePendingSale(sale, reason));
+        if (sale.branch_id === undefined && branch && canChooseBranch()) {
+            row.append(actionButton(
+                `Registrar en ${branch.name}`,
+                'ml-2 rounded-md border border-red-300 bg-white px-2 py-1 font-semibold hover:bg-red-100',
+                () => registerUnassigned(sale.offline_id)));
+        }
+        problems.push(row);
+    });
+    // La sesión está en otra sucursal que la de esta pantalla.
+    if (pending.length && branch && activeBranchId !== branch.id) {
+        problems.unshift(element('li', '',
+            'La sucursal activa cambió en otra ventana. Recarga la página.'));
+    }
+    if (syncProblem && pending.length) problems.unshift(element('li', '', syncProblem));
+    byId('sync-errors-list').replaceChildren(...problems);
     byId('sync-errors').classList.toggle('hidden', !problems.length);
 }
 
@@ -1096,12 +1228,12 @@ function openPresentations(productId) {
     else showScanFeedback('Producto no encontrado. Actualiza la página.', 'error');
 }
 
-function addScanned(product, presentationId, quantity) {
+function addScanned(product, presentationId, quantity, saleType) {
     if (presentationId === null && product.allows_decimals) {
         openLineWindow(product, lastScan.code);
         return;
     }
-    return addLine(product, { presentationId, quantity });
+    return addLine(product, { presentationId, quantity }, saleType);
 }
 
 async function scanBarcode() {
@@ -1113,34 +1245,45 @@ async function scanBarcode() {
     if (lastScan.code === barcode && now - lastScan.at < 450) return;
     lastScan = { code: barcode, at: now };
     const quantity = getScanQuantity();
+    const saleType = currentSaleType;
     focusScanner();
 
-    const found = PosCart.findByCode(cachedProducts, barcode);
-    if (found) return addScanned(found.product, found.presentationId, quantity);
-    if (!navigator.onLine) {
-        showScanFeedback('Producto no encontrado en el catálogo sin conexión', 'error');
-        return;
-    }
-
-    let response;
+    // Pendiente desde ya: mientras se consulta el código, Pagar no debe adelantarse.
+    const done = startPending(`Buscando el código ${barcode}...`);
     try {
-        response = await inTurn(() => apiRequest('/sales/api/scan-product/', { barcode }));
-    } catch (error) {
-        showScanFeedback(error.message, 'error');
-        return;
-    }
-    const { status, data } = response;
-    if (data.product) {
-        await refreshProductCache();
-        const product = findProduct(data.product.id);
-        if (!product) {
-            showScanFeedback('No se pudo cargar el producto. Actualiza la página.', 'error');
+        const found = PosCart.findByCode(cachedProducts, barcode);
+        if (found) return addScanned(found.product, found.presentationId, quantity, saleType);
+        if (!navigator.onLine) {
+            showScanFeedback('Producto no encontrado en el catálogo sin conexión', 'error');
             return;
         }
-        return addScanned(product, data.product.presentation_id, quantity);
+
+        showScanFeedback(`Buscando el código ${barcode}...`);
+        let response;
+        try {
+            response = await inTurn(() => apiRequest('/sales/api/scan-product/', { barcode }));
+        } catch (error) {
+            showScanFeedback(error.message, 'error');
+            return;
+        }
+        const { status, data } = response;
+        if (data.product) {
+            await refreshProductCache();
+            const product = findProduct(data.product.id);
+            if (!product) {
+                showScanFeedback('No se pudo cargar el producto. Actualiza la página.', 'error');
+                return;
+            }
+            clearScanFeedback();
+            return addScanned(product, data.product.presentation_id, quantity, saleType);
+        }
+        if (status === 404) {
+            showScanFeedback(`El código ${barcode} no está registrado`, 'error');
+            openQuickCreate(barcode);
+        } else showScanFeedback(data.error || 'No se pudo consultar el código', 'error');
+    } finally {
+        done();  // Si hubo producto, su alta ya quedó anotada como pendiente.
     }
-    if (status === 404) openQuickCreate(barcode);
-    else showScanFeedback(data.error || 'No se pudo consultar el código', 'error');
 }
 
 async function toggleCamera() {
@@ -1151,6 +1294,7 @@ async function toggleCamera() {
         reader.classList.add('hidden');
         await ProcessNovaScanner.stop(active);
     };
+    focusScanner();  // El foco no se queda en el botón: ahí no llega un lector.
     if (scanner) {
         await stop();
         focusScanner();
@@ -1174,6 +1318,7 @@ async function toggleCamera() {
         reader.classList.add('hidden');
         scanner = null;
     }
+    focusScanner();
 }
 
 // ---- Ventana de cantidad, monto y presentaciones ----
@@ -1353,6 +1498,7 @@ async function quickCreateAndAdd() {
     byId('qc-submit').disabled = true;
     byId('qc-error').textContent = '';
     const quantity = getScanQuantity();
+    const saleType = currentSaleType;
     const body = {
         barcode: pendingBarcode,
         name: byId('qc-name').value,
@@ -1360,6 +1506,9 @@ async function quickCreateAndAdd() {
         quantity: byId('qc-quantity').value,
         base_unit: byId('qc-unit').value,
     };
+    const progress = `Creando ${String(body.name).trim() || 'el producto'}...`;
+    const done = startPending(progress);
+    showScanFeedback(progress);
     // Un código más largo que un SKU: el servidor genera uno.
     if (pendingBarcode.length <= 100) body.sku = pendingBarcode;
     try {
@@ -1374,7 +1523,7 @@ async function quickCreateAndAdd() {
             return;
         }
         showScanFeedback(`${product.name} creado`, 'ok');
-        await addScanned(product, null, quantity);
+        await addScanned(product, null, quantity, saleType);
     } catch (error) {
         if (!(error instanceof RequestError)) throw error;
         byId('qc-error').textContent = error.message;
@@ -1382,6 +1531,7 @@ async function quickCreateAndAdd() {
     } finally {
         quickCreating = false;
         byId('qc-submit').disabled = false;
+        done();
     }
 }
 
@@ -1397,6 +1547,7 @@ function filterProducts(categoryId, button) {
     if (button) {
         button.className = 'category-chip rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white';
     }
+    focusScanner();
 }
 
 function switchBranch(branchId) {
@@ -1439,17 +1590,8 @@ function setSaleType(type) {
     (type === 'pos' ? wholesale : retail).classList.add(...inactive);
     const name = type === 'pos' ? 'menudeo' : 'mayoreo';
     focusScanner();
-    return enqueue(async () => {
-        await updateCartMode();
-        if (cartMode === 'server') {
-            showScanFeedback(`Modo ${name} activo: se aplica al agregar`);
-            return;
-        }
-        // Sin conexión toda la venta se registra con un solo tipo de precio.
-        localCart = PosCart.reprice(localCart, cachedProducts, currentSaleType);
-        render();
-        showScanFeedback(`Modo ${name} activo: precios de la venta actualizados (los montos no cambian)`);
-    });
+    // Con o sin conexión, lo que ya está en la venta conserva su precio.
+    showScanFeedback(`Modo ${name} activo: se aplica al agregar`);
 }
 </script>
 {% endblock %}
