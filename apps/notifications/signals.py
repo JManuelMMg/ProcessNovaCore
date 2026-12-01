@@ -13,6 +13,14 @@ from apps.logistics.models import Shipment
 from .models import Notification
 
 
+TITLE_MAX_LENGTH = Notification._meta.get_field('title').max_length
+
+
+def _fit_title(title):
+    """Recorta el título al largo máximo del campo; el mensaje completo no se toca."""
+    return title[:TITLE_MAX_LENGTH]
+
+
 @receiver(post_save, sender=Sale)
 def create_sale_notification(sender, instance, created, **kwargs):
     if created:
@@ -21,7 +29,7 @@ def create_sale_notification(sender, instance, created, **kwargs):
             type='sale',
             channel='in_app',
             priority='medium',
-            title=f'Venta creada: {instance.number}',
+            title=_fit_title(f'Venta creada: {instance.number}'),
             message=f'Se ha registrado una venta por ${instance.total}',
             link=f'/sales/{instance.pk}/',
             related_type='sale',
@@ -39,7 +47,7 @@ def create_stock_alert_notification(sender, instance, **kwargs):
             type='stock_alert',
             channel='in_app',
             priority='high',
-            title=f'Alerta de stock bajo: {instance.product.name}',
+            title=_fit_title(f'Alerta de stock bajo: {instance.product.name}'),
             message=(
                 f'El producto {instance.product.name} tiene '
                 f'{format_quantity(Decimal(instance.quantity))} {unit}, mínimo recomendado '
@@ -60,7 +68,7 @@ def create_lead_notification(sender, instance, created, **kwargs):
             type='lead',
             channel='in_app',
             priority='medium',
-            title=f'Nuevo lead: {instance.name}',
+            title=_fit_title(f'Nuevo lead: {instance.name}'),
             message=f'Se ha registrado un nuevo lead: {instance.name}',
             link=f'/crm/leads/{instance.pk}/',
             related_type='lead',
@@ -77,7 +85,7 @@ def create_opportunity_notification(sender, instance, created, **kwargs):
             type='opportunity',
             channel='in_app',
             priority='high',
-            title=f'Oportunidad ganada: {instance.name}',
+            title=_fit_title(f'Oportunidad ganada: {instance.name}'),
             message=f'La oportunidad {instance.name} ha sido cerrada como ganada!',
             link='/crm/opportunities/',
             related_type='opportunity',
@@ -94,7 +102,7 @@ def create_leave_request_notification(sender, instance, created, **kwargs):
             type='leave_request',
             channel='in_app',
             priority='medium',
-            title=f'Nueva solicitud de permiso: {instance.employee}',
+            title=_fit_title(f'Nueva solicitud de permiso: {instance.employee}'),
             message=f'{instance.employee} ha solicitado permiso desde {instance.start_date} hasta {instance.end_date}',
             link=f'/hr/employees/{instance.employee.pk}/',
             related_type='leave_request',
@@ -111,7 +119,7 @@ def create_shipment_notification(sender, instance, **kwargs):
             type='shipment',
             channel='in_app',
             priority='medium',
-            title=f'Envío entregado: {instance.tracking_number}',
+            title=_fit_title(f'Envío entregado: {instance.tracking_number}'),
             message=f'El envío {instance.tracking_number} ha sido entregado exitosamente!',
             link=f'/logistics/shipments/{instance.pk}/',
             related_type='shipment',
@@ -124,7 +132,7 @@ def create_shipment_notification(sender, instance, **kwargs):
             type='shipment',
             channel='in_app',
             priority='high',
-            title=f'Problema con envío: {instance.tracking_number}',
+            title=_fit_title(f'Problema con envío: {instance.tracking_number}'),
             message=f'El envío {instance.tracking_number} tiene estado: {instance.status}',
             link=f'/logistics/shipments/{instance.pk}/',
             related_type='shipment',
