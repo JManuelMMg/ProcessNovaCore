@@ -1,9 +1,11 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+{% load static %}
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ProcessNova — ERP con IA para PYMES mexicanas</title>
+<link rel="icon" type="image/jpeg" href="{% static 'img/logo.jpeg' %}">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -37,9 +39,8 @@
   }
   .nav-logo { display: flex; align-items: center; gap: 10px; }
   .nav-logo-icon {
-    width: 36px; height: 36px; background: var(--blue-accent);
-    border-radius: 8px; display: flex; align-items: center; justify-content: center;
-    font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 15px; color: #fff;
+    width: 44px; height: 44px; border-radius: 8px; object-fit: cover;
+    box-shadow: 0 4px 16px rgba(26,108,246,0.18);
   }
   .nav-logo-text { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 18px; }
   .nav-logo-text span { color: var(--blue-light); }
@@ -1186,7 +1187,7 @@
 <!-- NAV -->
 <nav class="scroll-reveal">
   <div class="nav-logo">
-    <div class="nav-logo-icon">PN</div>
+    <img class="nav-logo-icon" src="{% static 'img/logo.jpeg' %}" alt="Logo de ProcessNova">
     <div>
       <div class="nav-logo-text">Process<span>Nova</span></div>
       <div class="badge-by">by AxtarGet</div>
@@ -1652,7 +1653,7 @@
   <div class="footer-top">
     <div class="footer-brand">
       <div class="nav-logo">
-        <div class="nav-logo-icon">PN</div>
+        <img class="nav-logo-icon" src="{% static 'img/logo.jpeg' %}" alt="Logo de ProcessNova">
         <div class="nav-logo-text" style="font-family: 'Space Grotesk', sans-serif; font-weight:600">Process<span style="color:var(--blue-light)">Nova</span></div>
       </div>
       <p style="margin-top:12px">Sistema ERP con inteligencia artificial para pequeñas y medianas empresas mexicanas. Un producto de AxtarGet.</p>
