@@ -246,21 +246,21 @@ Si algo no coincide, no despliegues hasta entender por qué.
 
 ### 4. Desplegar
 
-1. **Avisa a las tiendas.** Cada caja debe sincronizar sus ventas pendientes sin conexión antes de la hora acordada. Todas deben cobrar o limpiar sus carritos abiertos (se borran al actualizar) y dejar de vender desde que lances el despliegue hasta que Render lo marque **Live**. Así nada vendido después del respaldo se pierde si hay que regresar.
+1. **Avisa a las tiendas.** Cada caja debe sincronizar sus ventas pendientes sin conexión antes de la hora acordada. Todas deben cobrar o limpiar sus carritos abiertos (se borran al actualizar) y **dejar de vender antes de que hagas el respaldo (paso 2)**, y seguir sin vender hasta que Render marque **Live**. Así nada vendido después del respaldo se pierde si hay que regresar.
 2. Haz el respaldo de Neon (paso 2 de «Antes de empezar»).
-3. Lanza el despliegue: haz el merge o el push a `main`, o pulsa Manual Deploy en Render. Eso es el lanzamiento. `build.sh` instala, compila el CSS, ejecuta `collectstatic --clear` y, como última línea, `migrate`.
-4. **Ventana sin ventas.** Hasta que el build llega a `migrate`, la base sigue siendo la vieja y la versión vieja atiende con normalidad. La ventana empieza cuando el log del build llega a `migrate` (verás líneas `Applying ...`). Termina cuando Render marca el despliegue nuevo como **Live**, lo que incluye el arranque y la comprobación de salud. En ese lapso la versión vieja sigue atendiendo, pero ya sobre la base migrada, y no puede guardar:
+3. Lanza el despliegue: haz el merge o el push a `main`, o pulsa Manual Deploy en Render (con la etapa 1 ya en `main`; si no, solo vuelve a desplegar la versión vieja). Eso es el lanzamiento. `build.sh` instala, compila el CSS, ejecuta `collectstatic --clear` y, como última línea, `migrate`.
+4. **Ventana sin ventas.** Hasta que el build llega a `migrate`, la base sigue siendo la vieja y la versión vieja atiende con normalidad. La ventana empieza cuando el log del build llega a `migrate` (verás líneas `Applying ...`). Termina cuando Render marca el despliegue nuevo como **Live**. En ese lapso la versión vieja sigue atendiendo, pero ya sobre la base migrada, y no puede guardar:
    - líneas de venta: no se puede cobrar en la caja;
    - líneas de pedido;
    - líneas de factura: la versión vieja dejaría la factura sin conceptos y gastaría su folio;
    - productos nuevos: la columna `inventory_product.base_unit` es obligatoria.
 
    Es porque las columnas nuevas son obligatorias y la base no les da valor por defecto. **No reanudes las ventas, ni las facturas, ni el alta de productos antes de que Render marque Live.**
-5. Vigila el log. Si falla en `migrate`, no abras las tiendas y ve a «Si hay que regresar».
+5. Vigila el log. Si algo falla, no abras las tiendas y ve a «Si hay que regresar».
 
 ### 5. Después del despliegue
 
-1. Recarga cada caja (Ctrl+F5) **estando en línea**. Una pestaña que estaba abierta conserva el script viejo hasta que se recarga. Además, una caja que siguió sin conexión después del despliegue todavía guarda en el navegador (IndexedDB) el catálogo con los precios de antes, sin impuesto. Solo se actualiza al recargar con conexión. Si vende antes de eso, cobra de menos el impuesto, y al sincronizar el servidor anota la diferencia en las notas de la venta.
+1. Recarga cada caja (Ctrl+F5) **estando en línea**. Una pestaña que estaba abierta conserva el script viejo hasta que se recarga. Además, una caja que siguió sin conexión después del despliegue todavía guarda en el navegador (IndexedDB) el catálogo con los precios de antes, sin impuesto. Solo se actualiza al recargar con conexión. Si vende antes de eso, el total que muestra puede no ser el correcto (por ejemplo, sin el impuesto); al sincronizar, el servidor registra la venta con su propio precio y anota la diferencia en las notas de la venta.
 2. Revisa `precios.csv`. Si pasó tiempo desde el ensayo, genera uno nuevo con los datos de producción. Los comandos solo leen.
    1. Abre otra ventana de PowerShell en la carpeta del proyecto y guarda ahí la cadena de producción como en el paso 2 del ensayo.
    2. Comprueba el HOST como en el paso 3 del ensayo. Ahora sí debe salir el de producción.
@@ -270,13 +270,13 @@ Si algo no coincide, no despliegues hasta entender por qué.
       cmd /c "set PYTHONUTF8=1&& .\.venv\Scripts\python.exe manage.py export_price_changes > precios-produccion.csv"
       ```
 
-   4. **Cierra esa ventana de PowerShell.** Sigue guardando la cadena de producción. Antes de cualquier otro comando, repite la comprobación del HOST (paso 3 del ensayo): en esa ventana sale producción, y en una ventana nueva sale la base de tu `.env`, que puede ser la real.
+   4. **Cierra esa ventana de PowerShell**: todavía guarda la cadena de producción. Si abres otra ventana para correr cualquier otro comando del proyecto, comprueba antes el HOST (paso 3 del ensayo): sin la cadena guardada, el proyecto usa la base de tu `.env`, que puede ser la real.
 3. Corre la consulta E con la hora **Live** a la vista.
 4. Confirma una venta de principio a fin: el total cobrado debe ser el precio mostrado.
 
 ### Lo que nunca se hace
 
-- Ningún `migrate --fake` con destino `inventory 0009` ni anterior: solo desaplica la 0010, sin deshacer los precios. El siguiente `migrate` la correría otra vez y sumaría el impuesto por segunda vez a los productos creados desde entonces.
+- Ningún `migrate --fake`. Hacia atrás (destino `inventory 0009` o anterior) desaplica la 0010 y otras migraciones que dependen de ella, sin deshacer los precios: el siguiente `migrate` correría la conversión otra vez y sumaría el impuesto por segunda vez a los productos creados desde entonces. Hacia adelante (marcar la 0010 como aplicada) se saltaría la conversión de precios.
 - Merge o push a `main`, o Manual Deploy, antes de terminar las secciones 1 a 3: es lanzar.
 - `collectstatic` en tu equipo: git guarda una copia de `staticfiles/` y la ejecutaría sobre ella. Lo hace el despliegue.
 
@@ -284,10 +284,12 @@ Si algo no coincide, no despliegues hasta entender por qué.
 
 La conversión de precios no se puede deshacer, por diseño. Revertir las migraciones de esquema redondea a enteros las cantidades con decimales. Por eso no se revierten migraciones: se restaura el respaldo de Neon hecho antes del despliegue y se vuelve a poner la versión anterior del código. Se pierde lo vendido después del respaldo: pide a las tiendas sus tickets para recapturarlo. Los carritos abiertos que borró la migración solo vuelven con el respaldo.
 
+**Si el build falla antes de `migrate`** (al instalar paquetes, compilar el CSS o en `collectstatic`), la base no se ha tocado y la versión vieja sigue atendiendo con normalidad: no hace falta restaurar nada. Corrige la causa y vuelve a desplegar.
+
 **Si el build falla en `migrate`, o el despliegue nuevo no llega a Live.** Render no pone la versión nueva en línea y la vieja sigue atendiendo, pero sobre una base que pudo cambiar a medias. Mantén las tiendas sin vender y lee el log de Render para ver qué migración falló y por qué. Cada migración es su propia transacción: las que terminaron quedan aplicadas y la que falló se deshace completa. Después tienes dos salidas:
 
 - Corregir la causa y volver a desplegar una vez. `migrate` continúa donde se quedó, y la conversión de precios se salta a los productos que ya tienen un cambio de precio, así que no suma el impuesto dos veces.
-- Restaurar el respaldo, como se explica abajo.
+- Restaurar el respaldo: sigue los pasos 1 a 5 de «Si ya está Live y hay que regresar», empezando por revertir `main`; de lo contrario, cambiar `DATABASE_URL` redespliega la etapa 1 sobre la base restaurada.
 
 **Si ya está Live y hay que regresar.** Sigue este orden. Importa: cambiar `DATABASE_URL` en Render lanza un redespliegue, y si el código nuevo sigue en `main` volvería a aplicar las migraciones sobre la base restaurada.
 
@@ -297,7 +299,7 @@ La conversión de precios no se puede deshacer, por diseño. Revertir las migrac
    - **Restauras la rama de producción desde el respaldo** (función Restore de Neon). La dirección de conexión no cambia: `DATABASE_URL` queda igual.
    - **Usas la rama de respaldo como producción.** Tiene otra dirección: pon su cadena de conexión en `DATABASE_URL`, en el panel de Render.
 4. Si cambiaste `DATABASE_URL`, espera a que Render termine el redespliegue y esté **Live**.
-5. Haz una venta de prueba antes de abrir las tiendas.
+5. Recarga cada caja (Ctrl+F5) estando en línea: las pestañas abiertas y el catálogo guardado en el navegador siguen con la etapa 1. Haz una venta de prueba antes de abrir las tiendas.
 
 ### Límites conocidos de esta versión
 
