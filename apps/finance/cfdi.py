@@ -2,6 +2,7 @@ import re
 import uuid
 from decimal import ROUND_HALF_UP, Decimal
 from xml.etree.ElementTree import Element, SubElement, tostring
+from django.db import transaction
 from django.utils import timezone
 
 from apps.inventory.units import UNITS
@@ -140,8 +141,12 @@ def _amounts_without_tax(item):
     return unit_price.quantize(MILLIONTH, rounding=ROUND_HALF_UP), discount
 
 
+@transaction.atomic
 def create_invoice_from_sale(sale, customer, organization):
-    """Factura con los mismos importes que la venta, al centavo."""
+    """Factura con los mismos importes que la venta, al centavo.
+
+    Es atómica: si algo falla no queda la factura a medias ni se gasta su folio.
+    """
     from .models import Invoice, InvoiceItem
 
     last = Invoice.objects.filter(organization=organization).order_by('-folio').first()

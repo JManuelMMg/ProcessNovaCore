@@ -1067,16 +1067,19 @@ class PosScreenTests(PageTestCase):
         self.assertEqual(out['pending'], 0)
         self.assertEqual(
             sorted(out['sent'][0]),
-            ['amount_paid', 'change', 'charged_total', 'created_at', 'items',
+            ['amount_paid', 'branch_id', 'change', 'charged_total', 'created_at', 'items',
              'offline_id', 'payment_method', 'sale_type'],
         )
+        # El servidor comprueba la sucursal; el nombre y el último error son solo de la caja.
+        self.assertEqual(out['sent'][0]['branch_id'], self.branch.id)
 
     def test_sale_of_another_branch_waits_and_is_listed_with_its_name(self):
         other = self.legacy_sale(
             offline_id='offline_2_otra', branch_id=self.branch.id + 1,
             branch_name='Sucursal 2', last_error='Stock insuficiente de Refresco.')
         here = self.legacy_sale(
-            offline_id='offline_3_aqui', branch_id=self.branch.id, branch_name='Matriz')
+            offline_id='offline_3_aqui', branch_id=self.branch.id, branch_name='Matriz',
+            last_error='Sin respuesta del servidor.')
         out = self.run_page('''
             pos.run('retrySync()');
             await settle();
@@ -1089,7 +1092,10 @@ class PosScreenTests(PageTestCase):
             [[sale['offline_id'] for sale in body['sales']] for body in out['sent']],
             [['offline_3_aqui']],
         )
-        self.assertNotIn('branch_id', out['sent'][0]['sales'][0])
+        sent = out['sent'][0]['sales'][0]
+        self.assertEqual(sent['branch_id'], self.branch.id)
+        self.assertNotIn('branch_name', sent)
+        self.assertNotIn('last_error', sent)
         self.assertEqual(out['pending'], [other])
         self.assertTrue(out['visible'])
         for text in ('Sucursal 2', 'cambia a esa sucursal', '$20.00', 'Stock insuficiente'):

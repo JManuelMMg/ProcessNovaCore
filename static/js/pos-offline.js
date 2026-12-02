@@ -137,8 +137,9 @@ async function askServer(url, options, isExpected) {
 
 // Envía las ventas pendientes. Solo se borran las que el servidor confirma.
 // El servidor registra cada venta en su sucursal activa: solo se envían las cobradas en
-// ella (branch_id). Las de la caja anterior no la indican y se envían si
-// acceptsUnassigned(venta, sucursalActiva) lo permite.
+// ella (branch_id), y ese branch_id viaja para que el servidor lo compruebe: otra pestaña
+// pudo cambiar la sucursal después de preguntar. Las de la caja anterior no la indican y
+// se envían si acceptsUnassigned(venta, sucursalActiva) lo permite.
 async function syncPendingSales(csrfToken, { acceptsUnassigned = () => true } = {}) {
   const pending = await getPendingSales();
   if (!pending.length) return { results: [] };
@@ -154,9 +155,9 @@ async function syncPendingSales(csrfToken, { acceptsUnassigned = () => true } = 
   const data = await askServer('/sales/api/sync-offline/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-    // Lo que solo usa la caja no se envía.
+    // Lo que solo usa la caja no se envía; la sucursal sí.
     body: JSON.stringify({
-      sales: sendable.map(({ last_error, branch_id, branch_name, ...sale }) => sale),
+      sales: sendable.map(({ last_error, branch_name, ...sale }) => sale),
     }),
     signal: timeoutSignal(SYNC_TIMEOUT),
   }, (answer) => Array.isArray(answer.results));

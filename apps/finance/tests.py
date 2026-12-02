@@ -1,4 +1,5 @@
 from decimal import Decimal
+from unittest import mock
 from xml.etree import ElementTree
 
 from django.urls import reverse
@@ -8,7 +9,7 @@ from apps.sales.models import Sale, SaleItem
 from apps.users.testing import TenantTestCase
 
 from . import cfdi
-from .models import InvoiceItem
+from .models import Invoice, InvoiceItem
 
 D = Decimal
 NS = {'cfdi': 'http://www.sat.gob.mx/cfd/4'}
@@ -244,3 +245,37 @@ class InvoiceTests(TenantTestCase):
         self.assertEqual(response.status_code, 405)
         invoice.refresh_from_db()
         self.assertEqual(invoice.cfdi_status, 'pending')
+
+    # Una factura falla completa o no existe: sin factura a medias y sin folio gastado
+
+    def fail_after_the_items(self):
+        # El error llega cuando la factura y sus conceptos ya están escritos.
+        return mock.patch.object(Invoice, 'calculate_totals', side_effect=RuntimeError('falla'))
+
+    def test_failed_invoice_leaves_nothing_and_does_not_use_up_the_folio(self):
+        sale = self.paid_sale()
+        with self.fail_after_the_items():
+            with self.assertRaises(RuntimeError):
+                cfdi.create_invoice_from_sale(sale, self.customer, self.org)
+        self.assertFalse(Invoice.objects.exists())
+        self.assertFalse(InvoiceItem.objects.exists())
+        invoice = cfdi.create_invoice_from_sale(sale, self.customer, self.org)
+        self.assertEqual(invoice.folio, 1)
+        self.assertEqual(invoice.items.count(), 1)
+
+    def test_failed_invoice_from_the_view_leaves_nothing(self):
+        sale = self.paid_sale()
+        self.client.raise_request_exception = False
+        with self.fail_after_the_items():
+            response = self.client.post(
+                reverse('finance:invoice_from_sale', args=[sale.pk]),
+                {'customer': self.customer.pk},
+            )
+        self.assertEqual(response.status_code, 500)
+        self.assertFalse(Invoice.objects.exists())
+        self.assertFalse(InvoiceItem.objects.exists())
+        response = self.client.post(
+            reverse('finance:invoice_from_sale', args=[sale.pk]), {'customer': self.customer.pk},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Invoice.objects.get().folio, 1)

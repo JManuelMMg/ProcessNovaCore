@@ -404,6 +404,66 @@ class OfflineSyncLineTests(CartTestCase):
     def test_longest_offline_id_is_accepted(self):
         self.sync_ok(self.one_soda('x' * 100))
 
+    # La caja anota la sucursal donde cobró; el servidor no registra la venta en otra
+
+    def switch_to_another_branch(self):
+        other = Branch.objects.create(organization=self.org, name='Sucursal 2')
+        # Otra pestaña cambió la sucursal activa de la sesión.
+        self.assertEqual(self.post('api_switch_branch', {'branch_id': other.id}).status_code, 200)
+        return other
+
+    def test_sale_saved_for_another_branch_is_rejected_and_writes_nothing(self):
+        self.switch_to_another_branch()
+        result = self.sync_all(self.one_soda(branch_id=self.branch.id))[0]
+        self.assertFalse(result['success'], result)
+        self.assertEqual(result['offline_id'], 'off-1')
+        for text in ('otra sucursal', 'Cambia a esa sucursal'):
+            self.assertIn(text, result['error'])
+        self.assertNothingWritten()
+
+    def test_sale_saved_for_the_active_branch_is_registered_there(self):
+        for branch_id in (self.branch.id, str(self.branch.id)):
+            with self.subTest(branch_id=branch_id):
+                sale = self.sync_ok(self.one_soda(f'off-{branch_id}', branch_id=branch_id))
+                self.assertEqual(sale.branch, self.branch)
+
+    def test_sale_without_branch_goes_to_the_active_branch(self):
+        # Las ventas guardadas por la caja anterior no la indican.
+        other = self.switch_to_another_branch()
+        Stock.objects.create(
+            organization=self.org, product=self.soda, branch=other, quantity=Decimal('50'),
+            min_quantity=0,
+        )
+        for index, fields in enumerate(({}, {'branch_id': None})):
+            with self.subTest(fields=fields):
+                sale = self.sync_ok(self.one_soda(f'old-{index}', **fields))
+                self.assertEqual(sale.branch, other)
+
+    def test_sale_already_registered_is_confirmed_even_if_the_branch_changed(self):
+        sale = self.sync_ok(self.one_soda(branch_id=self.branch.id))
+        self.switch_to_another_branch()
+        result = self.sync_all(self.one_soda(branch_id=self.branch.id))[0]
+        self.assertEqual((result['success'], result['sale_id']), (True, sale.id))
+        self.assertEqual(Sale.objects.count(), 1)
+
+    def test_invalid_branch_id_is_an_error_of_that_sale(self):
+        invalid = ['abc', '', ' 1', '1.5', True, False, [1], {'id': 1}, 0, -1, 1.5,
+                   10 ** 30, float('nan'), float('inf')]
+        good = self.one_soda('good')
+        for branch_id in invalid:
+            with self.subTest(branch_id=branch_id):
+                response = self.post('api_sync_offline', {
+                    'sales': [self.one_soda('bad', branch_id=branch_id), good],
+                })
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertNotIn(b'NaN', response.content)
+                bad, ok = response.json()['results']
+                self.assertFalse(bad['success'], bad)
+                self.assertIn('Sucursal', bad['error'])
+                self.assertTrue(ok['success'], ok)
+                Sale.objects.filter(pk=ok['sale_id']).delete()
+        self.assertFalse(Sale.objects.filter(notes='offline:bad').exists())
+
     def test_inactive_presentation_or_product_writes_nothing(self):
         good = self.line(self.ham, quantity=1)
         ProductPresentation.objects.filter(pk=self.box.pk).update(is_active=False)

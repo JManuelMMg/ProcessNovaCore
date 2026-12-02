@@ -266,11 +266,3 @@ PresentationFormSet = forms.inlineformset_factory(
     Product, ProductPresentation, form=PresentationForm, formset=BasePresentationFormSet,
     extra=0, can_delete=False,
 )
-
-
-class QuickProductForm(forms.ModelForm):
-    quantity = forms.IntegerField(min_value=1, initial=1)
-
-    class Meta:
-        model = Product
-        fields = ['name', 'sku', 'barcode', 'price', 'cost']

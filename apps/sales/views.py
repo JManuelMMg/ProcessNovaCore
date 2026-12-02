@@ -669,6 +669,20 @@ def _read_offline_line(request, item_data, default_sale_type):
         raise CartError(f'{product.name}: {error}') from None
 
 
+def _check_offline_branch(request, branch_id):
+    """La caja anota la sucursal donde cobró: la venta no se registra en otra.
+
+    Sin sucursal anotada (ventas guardadas por la caja anterior) se registra en la activa.
+    """
+    if branch_id is None:
+        return
+    if _read_id(branch_id, 'Sucursal') != request.branch.id:
+        raise CartError(
+            'Esta venta se guardó para otra sucursal. '
+            'Cambia a esa sucursal para enviarla.'
+        )
+
+
 def _sync_offline_sale(request, sale_data):
     """Registra una venta hecha sin conexión. Debe llamarse dentro de una transacción."""
     marker = f'{OFFLINE_PREFIX}{_read_offline_id(sale_data.get("offline_id"))}'
@@ -682,6 +696,7 @@ def _sync_offline_sale(request, sale_data):
 
     if not request.branch:
         raise CartError('No hay una sucursal activa seleccionada')
+    _check_offline_branch(request, sale_data.get('branch_id'))
     items = sale_data.get('items')
     if not items:
         raise CartError('No hay productos en la venta')
