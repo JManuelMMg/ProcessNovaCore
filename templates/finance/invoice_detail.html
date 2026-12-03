@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load quantities %}
 {% block title %}Factura {{ invoice.number }}{% endblock %}
 {% block content %}
 <div class="mb-8">
@@ -32,6 +33,9 @@
         <div class="space-y-2">
             <div class="flex justify-between"><span>Subtotal</span><span>${{ invoice.subtotal }}</span></div>
             <div class="flex justify-between"><span>IVA</span><span>${{ invoice.tax }}</span></div>
+            {% if invoice.discount %}
+            <div class="flex justify-between"><span>Descuento</span><span>-${{ invoice.discount }}</span></div>
+            {% endif %}
             <div class="flex justify-between text-lg font-bold border-t pt-2"><span>Total</span><span class="text-green-600">${{ invoice.total }}</span></div>
         </div>
         <div class="mt-6 flex flex-wrap gap-2">
@@ -63,8 +67,8 @@
             {% for item in items %}
             <tr>
                 <td class="px-4 py-2">{{ item.description }}</td>
-                <td class="px-4 py-2 text-center">{{ item.quantity }}</td>
-                <td class="px-4 py-2 text-right">${{ item.unit_price }}</td>
+                <td class="px-4 py-2 text-center">{{ item.quantity|qty }} {{ item.unit_label }}</td>
+                <td class="px-4 py-2 text-right">${{ item.unit_price|unit_price }}</td>
                 <td class="px-4 py-2 text-right">${{ item.subtotal }}</td>
                 <td class="px-4 py-2 text-right">${{ item.tax_amount }}</td>
             </tr>

@@ -8,9 +8,12 @@
 <div class="bg-white rounded-xl shadow-md p-8 max-w-2xl">
     <form method="post" id="product-form">
         {% csrf_token %}
-        {% if form.errors %}
-        <div class="mb-4 p-3 bg-red-50 text-red-700 rounded-lg text-sm">
-            {% for field, errors in form.errors.items %}{% for e in errors %}<p>{{ e }}</p>{% endfor %}{% endfor %}
+        {% if form.errors or presentations.total_error_count %}
+        <div class="mb-4 p-3 bg-red-50 text-red-700 rounded-lg text-sm" role="alert">
+            {% for field in form %}{% for e in field.errors %}<p>{{ field.label }}: {{ e }}</p>{% endfor %}{% endfor %}
+            {% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}
+            {% for e in presentations.non_form_errors %}<p>{{ e }}</p>{% endfor %}
+            {% if presentations.total_error_count %}<p>Revisa las presentaciones.</p>{% endif %}
         </div>
         {% endif %}
         <div class="space-y-4">
@@ -36,15 +39,49 @@
                 <label class="block text-sm font-medium text-gray-700 mb-1">Descripción</label>
                 {{ form.description }}
             </div>
+            <div>
+                <label for="{{ form.base_unit.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">{{ form.base_unit.label }} *</label>
+                {{ form.base_unit }}
+                <p class="text-xs text-gray-500 mt-1">{% if form.base_unit_locked %}No se puede cambiar: el producto ya tiene stock o movimientos.{% else %}Precio, costo y stock se expresan en esta unidad.{% endif %}</p>
+            </div>
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Precio de venta *</label>
+                    <label for="{{ form.price.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">{{ form.price.label }} *</label>
                     {{ form.price }}
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Costo</label>
+                    <label for="{{ form.cost.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">{{ form.cost.label }}</label>
                     {{ form.cost }}
                 </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4 items-end">
+                <label class="flex items-center gap-2 text-sm font-medium text-gray-700 py-2">
+                    {{ form.is_taxable }} {{ form.is_taxable.label }}
+                </label>
+                <div>
+                    <label for="{{ form.tax_rate.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">{{ form.tax_rate.label }}</label>
+                    {{ form.tax_rate }}
+                </div>
+            </div>
+
+            <!-- Presentaciones -->
+            <div class="border border-gray-200 rounded-xl p-4 bg-gray-50">
+                <div class="flex justify-between items-center gap-2 mb-1">
+                    <span class="block text-sm font-medium text-gray-700">Presentaciones</span>
+                    <button type="button" id="add-presentation" class="px-3 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 text-sm font-semibold">+ Agregar presentación</button>
+                </div>
+                <p class="text-xs text-gray-500 mb-3">Cajas, bultos u otras formas de venta. Sin precio propio se cobra lo que contienen al precio base. Las que ya no vendas, desactívalas.</p>
+                {{ presentations.management_form }}
+                <div id="presentation-rows" class="space-y-3">
+                    {% for row in presentations %}
+                        {% include 'inventory/_presentation_row.html' %}
+                    {% endfor %}
+                </div>
+                <template id="presentation-template">
+                    {% with row=presentations.empty_form %}
+                        {% include 'inventory/_presentation_row.html' %}
+                    {% endwith %}
+                </template>
             </div>
 
             <!-- Categorías -->
@@ -151,6 +188,15 @@ async function toggleCamera(fieldId) {
         scanner = null;
     }
 }
+
+document.getElementById('add-presentation').addEventListener('click', () => {
+    const total = document.getElementById('id_presentations-TOTAL_FORMS');
+    // La plantilla la genera el servidor y no contiene datos de usuarios.
+    const html = document.getElementById('presentation-template').innerHTML
+        .replaceAll('__prefix__', total.value);
+    document.getElementById('presentation-rows').insertAdjacentHTML('beforeend', html);
+    total.value = Number(total.value) + 1;
+});
 
 document.getElementById('id_category').addEventListener('change', function() {
     if (this.value) document.getElementById('new-category-name').value = '';

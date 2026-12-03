@@ -1,10 +1,15 @@
+from decimal import ROUND_HALF_UP, Decimal
+
+from django.core.exceptions import ValidationError
 from django.db import models
 from core.models import TenantAwareModel
 from auditlog.registry import auditlog
 from apps.inventory.models import Product
+from apps.inventory.units import THOUSANDTH, QuantityError
 from apps.crm.models import Customer
 from apps.users.models import User
 from django.db.models import Sum
+from .pricing import item_amounts
 
 
 class LoyaltyProgram(TenantAwareModel):
@@ -244,7 +249,17 @@ class Sale(TenantAwareModel):
 class SaleItem(TenantAwareModel):
     sale = models.ForeignKey(Sale, on_delete=models.CASCADE, related_name='items')
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='sale_items')
-    quantity = models.IntegerField(default=1)
+    quantity = models.DecimalField(max_digits=12, decimal_places=3, default=Decimal('1'))
+    presentation = models.ForeignKey(
+        'inventory.ProductPresentation', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='sale_items',
+    )
+    # Copia de lo vendido: no cambia si después se edita la presentación.
+    unit_label = models.CharField(max_length=100, blank=True)
+    unit_factor = models.DecimalField(max_digits=12, decimal_places=3, default=Decimal('1'))
+    # Cantidad en la unidad base del producto: la que mueve stock.
+    base_quantity = models.DecimalField(max_digits=12, decimal_places=3, default=Decimal('0'))
+    requested_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
     cost_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     discount_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
@@ -252,23 +267,43 @@ class SaleItem(TenantAwareModel):
     tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=16)
     tax_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    # False solo en líneas anteriores a los precios con impuesto incluido.
+    price_includes_tax = models.BooleanField(default=True)
     is_returned = models.BooleanField(default=False)
-    returned_quantity = models.IntegerField(default=0)
+    returned_quantity = models.DecimalField(max_digits=12, decimal_places=3, default=Decimal('0'))
     notes = models.TextField(blank=True)
 
     def __str__(self):
         return f"{self.quantity}x {self.product.name}"
 
+    def _amounts(self):
+        return item_amounts(
+            self.unit_price, self.quantity, self.tax_rate, self.discount_amount,
+            self.price_includes_tax, self.requested_amount,
+        )
+
+    def clean(self):
+        super().clean()
+        if None in (self.unit_price, self.quantity, self.tax_rate, self.discount_amount):
+            return  # La validación de cada campo ya lo reporta.
+        try:
+            self._amounts()
+        except QuantityError as error:
+            raise ValidationError(str(error)) from None
+
     def save(self, *args, **kwargs):
         if self.product:
-            if not self.unit_price:
+            # Un precio en cero es válido (artículo sin costo): solo se toma si falta.
+            if self.unit_price is None:
                 self.unit_price = self.product.price
             if not self.cost_price:
                 self.cost_price = self.product.cost
-        from decimal import Decimal
-        self.subtotal = (self.unit_price * self.quantity) - self.discount_amount
-        self.tax_amount = self.subtotal * (Decimal(str(self.tax_rate)) / Decimal('100'))
-        self.total = self.subtotal + self.tax_amount
+        if not self.unit_label:
+            self.unit_label = self.presentation.name if self.presentation else self.product.base_unit
+        self.base_quantity = (
+            Decimal(str(self.quantity)) * Decimal(str(self.unit_factor))
+        ).quantize(THOUSANDTH, rounding=ROUND_HALF_UP)
+        self.subtotal, self.tax_amount, self.total = self._amounts()
         super().save(*args, **kwargs)
 
 

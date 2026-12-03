@@ -1,8 +1,14 @@
+import re
 import uuid
-from decimal import Decimal
-from datetime import datetime
+from decimal import ROUND_HALF_UP, Decimal
 from xml.etree.ElementTree import Element, SubElement, tostring
+from django.db import transaction
 from django.utils import timezone
+
+from apps.inventory.units import UNITS
+
+CENT = Decimal('0.01')
+MILLIONTH = Decimal('0.000001')
 
 
 def _fmt(value):
@@ -10,7 +16,17 @@ def _fmt(value):
 
 
 def generate_cfdi_xml(invoice, organization):
-    """Genera XML CFDI 4.0 (estructura base, listo para timbrado con PAC)."""
+    """Genera XML CFDI 4.0 (estructura base, listo para timbrado con PAC).
+
+    SubTotal es la suma de los importes antes de descuentos. Los descuentos de
+    venta (invoice.discount, con impuesto incluido) solo van en el Descuento del
+    comprobante: no se reparten entre conceptos para no cambiar el IVA vendido.
+    El SAT exige que ese Descuento sea la suma de los de los conceptos, así que
+    una factura con descuento de venta requiere revisión antes de usar un PAC.
+    """
+    items = list(invoice.items.order_by('pk'))
+    line_discounts = sum((item.discount for item in items), Decimal('0'))
+    discount = line_discounts + invoice.discount
     root = Element('cfdi:Comprobante', {
         'xmlns:cfdi': 'http://www.sat.gob.mx/cfd/4',
         'xmlns:xsi': 'http://www.w3.org/2001/XMLSchema-instance',
@@ -18,7 +34,8 @@ def generate_cfdi_xml(invoice, organization):
         'Serie': invoice.serie,
         'Folio': str(invoice.folio),
         'Fecha': invoice.date.isoformat() + 'T12:00:00',
-        'SubTotal': _fmt(invoice.subtotal),
+        'SubTotal': _fmt(invoice.subtotal + line_discounts),
+        **({'Descuento': _fmt(discount)} if discount else {}),
         'Total': _fmt(invoice.total),
         'Moneda': 'MXN',
         'TipoDeComprobante': invoice.tipo_comprobante,
@@ -46,17 +63,18 @@ def generate_cfdi_xml(invoice, organization):
     conceptos = SubElement(root, 'cfdi:Conceptos')
     # Base e importe por tasa; los conceptos sin impuesto no generan traslado.
     traslados_por_tasa = {}
-    for item in invoice.items.all():
+    for item in items:
         if item.tax_rate > 0:
             base, importe = traslados_por_tasa.get(item.tax_rate, (0, 0))
             traslados_por_tasa[item.tax_rate] = (base + item.subtotal, importe + item.tax_amount)
         SubElement(conceptos, 'cfdi:Concepto', {
             'ClaveProdServ': item.clave_prod_serv,
-            'Cantidad': _fmt(item.quantity),
+            'Cantidad': f'{item.quantity:.3f}',
             'ClaveUnidad': item.clave_unidad,
             'Descripcion': item.description[:1000],
-            'ValorUnitario': _fmt(item.unit_price),
-            'Importe': _fmt(item.subtotal),
+            'ValorUnitario': f'{item.unit_price:.6f}',
+            'Importe': _fmt(item.subtotal + item.discount),
+            **({'Descuento': _fmt(item.discount)} if item.discount else {}),
             'ObjetoImp': '02' if item.tax_rate > 0 else '01',
         })
 
@@ -103,7 +121,32 @@ def stamp_cfdi(invoice, organization):
     }
 
 
+def _unit_key(item):
+    """Clave de unidad SAT de lo vendido en una línea de venta."""
+    if item.presentation_id:
+        # El nombre es texto libre: "Caja", "Cajas con 12"...
+        return 'XBX' if re.match(r'\s*cajas?\b', item.unit_label, re.IGNORECASE) else 'H87'
+    unit = UNITS.get(item.unit_label) or UNITS.get(item.product.base_unit)
+    return unit.sat_key if unit else 'H87'
+
+
+def _amounts_without_tax(item):
+    """(precio unitario, descuento) sin impuesto que explican el subtotal de la línea."""
+    discount = item.discount_amount
+    if item.price_includes_tax and discount:
+        gross_with_tax = item.subtotal + item.tax_amount + discount
+        gross = (gross_with_tax * 100 / (100 + item.tax_rate)).quantize(CENT, rounding=ROUND_HALF_UP)
+        discount = gross - item.subtotal
+    unit_price = (item.subtotal + discount) / item.quantity
+    return unit_price.quantize(MILLIONTH, rounding=ROUND_HALF_UP), discount
+
+
+@transaction.atomic
 def create_invoice_from_sale(sale, customer, organization):
+    """Factura con los mismos importes que la venta, al centavo.
+
+    Es atómica: si algo falla no queda la factura a medias ni se gasta su folio.
+    """
     from .models import Invoice, InvoiceItem
 
     last = Invoice.objects.filter(organization=organization).order_by('-folio').first()
@@ -132,18 +175,38 @@ def create_invoice_from_sale(sale, customer, organization):
         forma_pago=forma_pago_map.get(payment.method if payment else 'cash', '01'),
         metodo_pago='PUE',
         uso_cfdi='G03',
+        discount=sale.discount + sale.coupon_discount + sale.loyalty_discount,
     )
 
-    for item in sale.items.select_related('product').all():
+    # Una línea en cero (posible en pedidos) no es un concepto facturable.
+    for item in sale.items.select_related('product').exclude(quantity=0).order_by('pk'):
+        unit_price, discount = _amounts_without_tax(item)
         InvoiceItem.objects.create(
             organization=organization,
             invoice=invoice,
             product=item.product,
             description=item.product.name,
             quantity=item.quantity,
-            unit_price=item.unit_price,
-            discount=item.discount_amount,
+            unit_label=item.unit_label or item.product.base_unit,
+            clave_unidad=_unit_key(item),
+            unit_price=unit_price,
+            discount=discount,
+            subtotal=item.subtotal,
             tax_rate=item.tax_rate,
+            tax_amount=item.tax_amount,
+            fixed_amounts=True,
+        )
+
+    if sale.shipping_cost > 0:
+        InvoiceItem.objects.create(
+            organization=organization,
+            invoice=invoice,
+            description='Envío',
+            clave_unidad='E48',  # Unidad de servicio.
+            unit_price=sale.shipping_cost,
+            subtotal=sale.shipping_cost,
+            tax_rate=Decimal('0'),
+            fixed_amounts=True,
         )
 
     invoice.calculate_totals()

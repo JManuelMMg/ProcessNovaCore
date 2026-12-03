@@ -1,3 +1,4 @@
+from decimal import Decimal
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -7,7 +8,9 @@ from django.views.decorators.http import require_GET
 from django.db.models import Sum, Count
 from core.permissions import permission_required, tenant_required
 from .models import Shipment, Route, Carrier, Order, OrderItem, Vehicle
-from apps.inventory.models import Product, Stock, StockMovement
+from apps.inventory.models import Product
+from apps.inventory.services import StockError, lock_stock, move_stock
+from apps.inventory.units import QuantityError, parse_quantity
 from apps.crm.models import Customer
 from apps.sales.models import Sale, SaleItem
 from django.utils import timezone
@@ -168,41 +171,48 @@ def order_detail(request, pk):
 @permission_required('logistics')
 def order_create(request):
     if request.method == 'POST':
-        with transaction.atomic():
-            # Crear pedido
-            customer_id = request.POST.get('customer')
-            customer = get_object_or_404(Customer.objects.for_org(request.organization), pk=customer_id)
+        try:
+            with transaction.atomic():
+                # Crear pedido
+                customer_id = request.POST.get('customer')
+                customer = get_object_or_404(Customer.objects.for_org(request.organization), pk=customer_id)
             
-            order = Order.objects.create(
-                organization=request.organization,
-                customer=customer,
-                status='pending',
-                date=timezone.now().date(),
-                created_by=request.user
-            )
+                order = Order.objects.create(
+                    organization=request.organization,
+                    customer=customer,
+                    status='pending',
+                    date=timezone.now().date(),
+                    created_by=request.user
+                )
             
-            # Generar número de pedido
-            order.number = f"ORD-{timezone.now().year}-{str(order.pk).zfill(6)}"
-            order.save()
+                # Generar número de pedido
+                order.number = f"ORD-{timezone.now().year}-{str(order.pk).zfill(6)}"
+                order.save()
             
-            # Añadir items
-            product_ids = request.POST.getlist('products')
-            quantities = request.POST.getlist('quantities')
+                # Añadir items
+                product_ids = request.POST.getlist('products')
+                quantities = request.POST.getlist('quantities')
             
-            for product_id, qty in zip(product_ids, quantities):
-                if product_id and qty:
-                    product = get_object_or_404(Product.objects.for_org(request.organization), pk=product_id)
-                    OrderItem.objects.create(
-                        organization=request.organization,
-                        order=order,
-                        product=product,
-                        quantity=int(qty),
-                        price=product.price
-                    )
+                for product_id, qty in zip(product_ids, quantities):
+                    if product_id and qty:
+                        product = get_object_or_404(Product.objects.for_org(request.organization), pk=product_id)
+                        OrderItem.objects.create(
+                            organization=request.organization,
+                            order=order,
+                            product=product,
+                            quantity=parse_quantity(qty, product.base_unit),
+                            price=product.price,
+                            tax_rate=product.effective_tax_rate,
+                        )
             
-            order.calculate_totals()
-            messages.success(request, 'Pedido creado exitosamente.')
-            return redirect('logistics:order_detail', pk=order.pk)
+                order.calculate_totals()
+                messages.success(request, 'Pedido creado exitosamente.')
+                return redirect('logistics:order_detail', pk=order.pk)
+        except QuantityError as error:
+            # No queda un pedido a medias.
+            messages.error(request, f'Revisa las cantidades del pedido. {error}')
+        except ValueError:
+            messages.error(request, 'Revisa las cantidades del pedido.')
     
     customers = Customer.objects.for_org(request.organization)
     products = Product.objects.for_org(request.organization).filter(is_active=True)
@@ -232,19 +242,15 @@ def _fulfill_order(request, pk):
         raise FulfillError('El pedido no tiene productos.')
 
     # Validar todo antes de escribir; un producto puede venir en varias líneas.
+    # Las cantidades de un pedido ya están en la unidad base. Los servicios no usan stock.
     needed = {}
     for item in items:
         if item.product.type == 'product':
             needed[item.product] = needed.get(item.product, 0) + item.quantity
-    stocks = {}
-    for product, quantity in needed.items():
-        stock = Stock.objects.for_org(request.organization).select_for_update().filter(
-            product=product, branch=request.branch,
-        ).first()
-        available = stock.quantity if stock else 0
-        if available < quantity:
-            raise FulfillError(f'Stock insuficiente para {product.name}. Disponible: {available}')
-        stocks[product] = stock
+    try:
+        stocks = lock_stock(request.organization, request.branch, needed)
+    except StockError as error:
+        raise FulfillError(str(error)) from None
 
     sale = Sale.objects.create(
         organization=request.organization,
@@ -258,31 +264,23 @@ def _fulfill_order(request, pk):
         discount=order.discount,
     )
     for item in items:
-        stock = stocks.get(item.product)
-        if stock:
-            qty_before = stock.quantity
-            stock.quantity -= item.quantity
-            stock.save()
-            StockMovement.objects.create(
-                organization=request.organization,
-                product=item.product,
-                stock=stock,
-                type='out',
-                quantity=item.quantity,
-                quantity_before=qty_before,
-                quantity_after=stock.quantity,
-                reference=f"Venta por pedido {order.number}",
-                created_by=request.user,
-            )
-        SaleItem.objects.create(
+        sale_item = SaleItem.objects.create(
             organization=request.organization,
             sale=sale,
             product=item.product,
             quantity=item.quantity,
+            unit_factor=Decimal('1'),
             unit_price=item.price,
             discount_amount=item.discount,
             tax_rate=item.tax_rate,
+            price_includes_tax=item.price_includes_tax,
         )
+        stock = stocks.get(item.product)
+        if stock:
+            move_stock(
+                stock, 'out', sale_item.base_quantity,
+                user=request.user, reference=f'Venta por pedido {order.number}',
+            )
 
     # El ingreso se genera al pasar a "pagada", ya con el total calculado.
     sale.calculate_total()
@@ -302,7 +300,7 @@ def order_fulfill(request, pk):
         try:
             with transaction.atomic():
                 sale = _fulfill_order(request, order.pk)
-        except FulfillError as error:
+        except (FulfillError, QuantityError) as error:
             messages.error(request, str(error))
             return redirect('logistics:order_detail', pk=order.pk)
         messages.success(request, f'Pedido surtido exitosamente! Venta creada: {sale.number}')

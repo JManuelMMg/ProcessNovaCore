@@ -23,3 +23,6 @@ db.sqlite3-journal
 
 # Node.js
 node_modules/
+
+# Exportación de precios de la actualización a la etapa 1: datos del negocio, no se sube
+precios*.csv

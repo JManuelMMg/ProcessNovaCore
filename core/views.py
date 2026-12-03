@@ -59,7 +59,7 @@ def dashboard(request):
         if request.organization:
             from apps.inventory.models import Product, Stock
             from apps.sales.models import Sale, SaleItem
-            from django.db.models import Sum, Count, Case, When, Value, IntegerField
+            from django.db.models import Sum, Count, Q
             from django.utils import timezone
             from datetime import timedelta
             from django.core.cache import cache
@@ -70,7 +70,8 @@ def dashboard(request):
             if cached:
                 return render(request, 'dashboard.html', cached)
 
-            today = timezone.now().date()
+            # Fecha local: created_at__date también se compara en la zona de México.
+            today = timezone.localdate()
             week_start = today - timedelta(days=today.weekday())
             month_start = today.replace(day=1)
 
@@ -79,13 +80,14 @@ def dashboard(request):
                 sales_qs = sales_qs.filter(branch=request.branch)
 
             # Una única query con agregaciones
+            periods = {
+                'today': Q(created_at__date=today),
+                'week': Q(created_at__date__gte=week_start),
+                'month': Q(created_at__date__gte=month_start),
+            }
             kpis = sales_qs.aggregate(
-                sales_today=Count(Case(When(created_at__date=today, then=Value(1)), output_field=IntegerField())),
-                revenue_today=Sum(Case(When(created_at__date=today, then='total'), output_field=IntegerField())),
-                sales_week=Count(Case(When(created_at__date__gte=week_start, then=Value(1)), output_field=IntegerField())),
-                revenue_week=Sum(Case(When(created_at__date__gte=week_start, then='total'), output_field=IntegerField())),
-                sales_month=Count(Case(When(created_at__date__gte=month_start, then=Value(1)), output_field=IntegerField())),
-                revenue_month=Sum(Case(When(created_at__date__gte=month_start, then='total'), output_field=IntegerField())),
+                **{f'sales_{name}': Count('pk', filter=when) for name, when in periods.items()},
+                **{f'revenue_{name}': Sum('total', filter=when) for name, when in periods.items()},
             )
 
             context.update(kpis)
@@ -110,8 +112,9 @@ def dashboard(request):
                 context['top_products'] = list(
                     SaleItem.objects
                     .filter(sale__in=sales_month_qs)
-                    .values('product__name')
-                    .annotate(total_qty=Sum('quantity'), total_revenue=Sum('subtotal'))
+                    # Por producto, no por nombre: dos homónimos pueden tener otra unidad.
+                    .values('product_id', 'product__name', 'product__base_unit')
+                    .annotate(total_qty=Sum('base_quantity'), total_revenue=Sum('total'))
                     .order_by('-total_qty')[:5]
                 )
             except Exception as e:

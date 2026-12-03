@@ -1,9 +1,12 @@
 import random
 import string
 from decimal import Decimal
+from django.core.validators import MinValueValidator
 from django.db import models
 from core.models import TenantAwareModel
 from auditlog.registry import auditlog
+
+from .units import UNIT_CHOICES, UNITS, Unit
 
 
 class Warehouse(TenantAwareModel):
@@ -66,6 +69,7 @@ class Product(TenantAwareModel):
     description = models.TextField(blank=True)
     type = models.CharField(max_length=20, choices=TYPE_CHOICES, default='product')
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, related_name='products')
+    base_unit = models.CharField(max_length=10, choices=UNIT_CHOICES, default='pza')
     price = models.DecimalField(max_digits=12, decimal_places=2)
     cost = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     weight = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True, help_text='Peso en kg')
@@ -87,6 +91,15 @@ class Product(TenantAwareModel):
 
     def __str__(self):
         return f"{self.name} ({self.sku})"
+
+    @property
+    def unit(self) -> Unit:
+        return UNITS[self.base_unit]
+
+    @property
+    def effective_tax_rate(self):
+        """Tasa que se cobra: cero si el producto está exento."""
+        return self.tax_rate if self.is_taxable else Decimal('0')
 
     def generate_unique_sku(self):
         """Genera un SKU único para la organización"""
@@ -115,6 +128,44 @@ class Product(TenantAwareModel):
         return self.total_stock()
 
 
+class ProductPresentation(TenantAwareModel):
+    """Forma de venta de un producto (caja, bulto...) que equivale a `factor` unidades base."""
+
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='presentations')
+    name = models.CharField(max_length=100)
+    factor = models.DecimalField(
+        max_digits=12, decimal_places=3, validators=[MinValueValidator(Decimal('0.001'))],
+        help_text='Unidades base que contiene',
+    )
+    barcode = models.CharField(max_length=255, blank=True)
+    price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['factor', 'name']
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(factor__gt=0), name='presentation_factor_positive',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.product.name} - {self.name}"
+
+
+class PriceChange(TenantAwareModel):
+    """Precio anterior y nuevo de un producto al pasar a precios con impuesto incluido."""
+
+    product = models.OneToOneField(Product, on_delete=models.CASCADE, related_name='price_change')
+    old_price = models.DecimalField(max_digits=12, decimal_places=2)
+    new_price = models.DecimalField(max_digits=12, decimal_places=2)
+    tax_rate = models.DecimalField(max_digits=5, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.product.name}: {self.old_price} -> {self.new_price}"
+
+
 class Stock(TenantAwareModel):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='stocks')
     branch = models.ForeignKey(
@@ -122,12 +173,18 @@ class Stock(TenantAwareModel):
         null=True, blank=True
     )
     location = models.ForeignKey(Location, on_delete=models.SET_NULL, null=True, blank=True, related_name='stocks')
-    quantity = models.IntegerField(default=0)
-    reserved_quantity = models.IntegerField(default=0)
-    available_quantity = models.IntegerField(default=0)
-    min_quantity = models.IntegerField(default=5, help_text='Stock mínimo para alertas')
-    max_quantity = models.IntegerField(default=100, help_text='Stock máximo deseado')
-    reorder_point = models.IntegerField(default=10, help_text='Punto de reorden')
+    quantity = models.DecimalField(max_digits=12, decimal_places=3, default=Decimal('0'))
+    reserved_quantity = models.DecimalField(max_digits=12, decimal_places=3, default=Decimal('0'))
+    available_quantity = models.DecimalField(max_digits=12, decimal_places=3, default=Decimal('0'))
+    min_quantity = models.DecimalField(
+        max_digits=12, decimal_places=3, default=Decimal('5'), help_text='Stock mínimo para alertas'
+    )
+    max_quantity = models.DecimalField(
+        max_digits=12, decimal_places=3, default=Decimal('100'), help_text='Stock máximo deseado'
+    )
+    reorder_point = models.DecimalField(
+        max_digits=12, decimal_places=3, default=Decimal('10'), help_text='Punto de reorden'
+    )
     last_restocked = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -148,7 +205,7 @@ class Batch(TenantAwareModel):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='batches')
     stock = models.ForeignKey(Stock, on_delete=models.CASCADE, related_name='batches')
     batch_number = models.CharField(max_length=100)
-    quantity = models.IntegerField()
+    quantity = models.DecimalField(max_digits=12, decimal_places=3)
     expiry_date = models.DateField(null=True, blank=True)
     manufacture_date = models.DateField(null=True, blank=True)
     purchase_price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
@@ -176,9 +233,9 @@ class StockMovement(TenantAwareModel):
     stock = models.ForeignKey(Stock, on_delete=models.CASCADE, related_name='movements')
     batch = models.ForeignKey(Batch, on_delete=models.SET_NULL, null=True, blank=True, related_name='movements')
     type = models.CharField(max_length=20, choices=MOVEMENT_TYPE_CHOICES)
-    quantity = models.IntegerField()
-    quantity_before = models.IntegerField(blank=True, null=True)
-    quantity_after = models.IntegerField(blank=True, null=True)
+    quantity = models.DecimalField(max_digits=12, decimal_places=3)
+    quantity_before = models.DecimalField(max_digits=12, decimal_places=3, blank=True, null=True)
+    quantity_after = models.DecimalField(max_digits=12, decimal_places=3, blank=True, null=True)
     reference = models.CharField(max_length=255, blank=True)
     notes = models.TextField(blank=True)
     created_by = models.ForeignKey('users.User', on_delete=models.SET_NULL, null=True, related_name='stock_movements')
@@ -300,6 +357,8 @@ auditlog.register(Warehouse)
 auditlog.register(Location)
 auditlog.register(Category)
 auditlog.register(Product)
+auditlog.register(ProductPresentation)
+auditlog.register(PriceChange)
 auditlog.register(Stock)
 auditlog.register(Batch)
 auditlog.register(StockMovement)

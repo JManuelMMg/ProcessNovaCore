@@ -6,7 +6,8 @@ from typing import List, Dict, Optional
 from .models import Conversation, Message
 from datetime import datetime, timedelta
 from django.utils import timezone
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
+from apps.inventory.units import THOUSANDTH
 
 
 # Configuración de permisos por rol
@@ -270,16 +271,15 @@ def analizar_inventario_y_sugerir_compras(organization, dias=30):
     
     productos = []
     for p in productos_db:
-        stock_total = sum(s.quantity for s in p.stocks.all())
-        stock_minimo = sum(s.min_quantity for s in p.stocks.all()) or 10
+        stock_total = sum((s.quantity for s in p.stocks.all()), Decimal('0'))
+        stock_minimo = sum(s.min_quantity for s in p.stocks.all()) or Decimal('10')
         
         ventas = SaleItem.objects.filter(
             organization=organization,
             product=p,
             sale__status='paid',
             sale__created_at__date__gte=inicio
-        ).aggregate(total=Sum('quantity'))['total'] or 0
-        ventas = int(ventas)
+        ).aggregate(total=Sum('base_quantity'))['total'] or Decimal('0')
         
         productos.append({
             "id": p.id,
@@ -288,7 +288,9 @@ def analizar_inventario_y_sugerir_compras(organization, dias=30):
             "stock_actual": stock_total,
             "stock_minimo": stock_minimo,
             "ventas_ultimos_dias": ventas,
-            "precio_costo": float(p.cost) if p.cost else 0.0
+            "precio_costo": float(p.cost) if p.cost else 0.0,
+            "admite_decimales": p.unit.decimals,
+            "unidad": p.base_unit,
         })
     
     sugerencias = []
@@ -299,7 +301,12 @@ def analizar_inventario_y_sugerir_compras(organization, dias=30):
         stock_actual = producto["stock_actual"]
         stock_minimo = producto["stock_minimo"]
         
-        nivel_reorden = int(demanda_mensual * 1.5)
+        # Las unidades sin decimales se reordenan en enteros.
+        nivel_reorden = demanda_mensual * Decimal('1.5')
+        nivel_reorden = (
+            nivel_reorden.quantize(THOUSANDTH, rounding=ROUND_HALF_UP)
+            if producto["admite_decimales"] else int(nivel_reorden)
+        )
         cantidad_a_comprar = 0
         alerta = False
         
@@ -315,12 +322,13 @@ def analizar_inventario_y_sugerir_compras(organization, dias=30):
                 "producto_id": producto["id"],
                 "producto_nombre": producto["nombre"],
                 "sku": producto["sku"],
-                "stock_actual": stock_actual,
-                "stock_minimo": stock_minimo,
-                "demanda_mensual": demanda_mensual,
-                "nivel_reorden": nivel_reorden,
-                "cantidad_sugerida": cantidad_a_comprar,
-                "costo_total": float(cantidad_a_comprar * producto["precio_costo"]),
+                "unidad": producto["unidad"],
+                "stock_actual": float(stock_actual),
+                "stock_minimo": float(stock_minimo),
+                "demanda_mensual": float(demanda_mensual),
+                "nivel_reorden": float(nivel_reorden),
+                "cantidad_sugerida": float(cantidad_a_comprar),
+                "costo_total": float(cantidad_a_comprar) * producto["precio_costo"],
                 "alerta": alerta,
                 "prioridad": "alta" if alerta else "media" if stock_actual < nivel_reorden else "baja"
             })
@@ -519,42 +527,60 @@ def recomendar_precios(organization, categoria_id=None):
             product=product,
             sale__status='paid',
             sale__created_at__date__gte=inicio,
-        ).aggregate(total=Sum('quantity'))['total'] or 0
-        ventas = int(ventas)
+        ).aggregate(total=Sum('base_quantity'))['total'] or 0
+        ventas = float(ventas)
         demanda = 'alta' if ventas >= 20 else 'media' if ventas >= 5 else 'baja'
         
         productos.append({
             "id": product.id,
             "nombre": product.name,
-            "precio_actual": float(product.price),
-            "precio_costo": float(product.cost) if product.cost else 0,
+            "precio_actual": product.price,
+            "tasa": product.effective_tax_rate,
+            "precio_costo": product.cost or Decimal('0'),
             "ventas_ultimos_30d": ventas,
             "demanda": demanda,
         })
-    
+
     recomendaciones = []
-    
+    margen_ideal = Decimal('0.5')
+    ajuste_por_demanda = {'alta': Decimal('1.1'), 'media': Decimal('1'), 'baja': Decimal('0.9')}
+    justificaciones = {
+        'alta': "Demanda alta, puede incrementar precio",
+        'media': "Demanda media, mantener margen ideal",
+        'baja': "Demanda baja, considera reducir precio",
+    }
+
+    def dinero(valor):
+        return float(valor.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
+
+    def margen(precio_sin_iva, costo):
+        if precio_sin_iva <= 0:
+            return 0.0
+        return dinero((precio_sin_iva - costo) / precio_sin_iva * 100)
+
     for producto in productos:
-        margen_ideal = 0.5
-        precio_minimo = producto["precio_costo"] * 1.2
-        precio_sugerido = producto["precio_costo"] * (1 + margen_ideal)
-        
-        if producto["demanda"] == "alta":
-            precio_sugerido *= 1.1
-        elif producto["demanda"] == "baja":
-            precio_sugerido *= 0.9
-        
+        # Los precios incluyen impuesto: contra el costo se compara el importe sin él.
+        con_iva = 1 + producto["tasa"] / 100
+        costo = producto["precio_costo"]
+        actual_sin_iva = producto["precio_actual"] / con_iva
+        sugerido_sin_iva = costo * (1 + margen_ideal) * ajuste_por_demanda[producto["demanda"]]
+        justificacion = justificaciones[producto["demanda"]]
+        if actual_sin_iva < costo:
+            justificacion = f"El precio actual sin IVA está por debajo del costo. {justificacion}"
+
         recomendaciones.append({
             "producto_id": producto["id"],
             "producto_nombre": producto["nombre"],
-            "precio_actual": float(producto["precio_actual"]),
-            "precio_costo": float(producto["precio_costo"]),
-            "precio_sugerido": float(round(precio_sugerido, 2)),
-            "precio_minimo": float(round(precio_minimo, 2)),
-            "margen_sugerido": float(round((precio_sugerido - producto["precio_costo"]) / precio_sugerido * 100, 2)) if precio_sugerido > 0 else 0,
-            "justificacion": "Demanda alta, puede incrementar precio" if producto["demanda"] == "alta" else "Demanda baja, considera reducir precio" if producto["demanda"] == "baja" else "Demanda media, mantener margen ideal"
+            "precio_actual": dinero(producto["precio_actual"]),
+            "precio_actual_sin_iva": dinero(actual_sin_iva),
+            "margen_actual": margen(actual_sin_iva, costo),
+            "precio_costo": dinero(costo),
+            "precio_sugerido": dinero(sugerido_sin_iva * con_iva),
+            "precio_minimo": dinero(costo * Decimal('1.2') * con_iva),
+            "margen_sugerido": margen(sugerido_sin_iva, costo),
+            "justificacion": justificacion,
         })
-    
+
     return {
         "total_productos": len(productos),
         "recomendaciones": recomendaciones
@@ -694,7 +720,8 @@ def obtener_ventas_recientes(organization, limite=10, estado=None):
         for item in venta.items.all():
             items.append({
                 "producto": item.product.name if item.product else "Producto eliminado",
-                "cantidad": item.quantity,
+                "cantidad": float(item.quantity),
+                "unidad": item.unit_label or item.product.base_unit,
                 "precio_unitario": float(item.unit_price),
                 "total": float(item.total)
             })
@@ -727,17 +754,18 @@ def obtener_productos_bajo_stock(organization):
     productos = Product.objects.filter(organization=organization).prefetch_related('stocks')
     
     for p in productos:
-        stock_total = sum(s.quantity for s in p.stocks.all())
-        stock_minimo = sum(s.min_quantity for s in p.stocks.all()) or 10
+        stock_total = sum((s.quantity for s in p.stocks.all()), Decimal('0'))
+        stock_minimo = sum(s.min_quantity for s in p.stocks.all()) or Decimal('10')
         
         if stock_total < stock_minimo:
             productos_bajo_stock.append({
                 "id": p.id,
                 "nombre": p.name,
                 "sku": p.sku,
-                "stock_actual": stock_total,
-                "stock_minimo": stock_minimo,
-                "diferencia": stock_minimo - stock_total
+                "unidad": p.base_unit,
+                "stock_actual": float(stock_total),
+                "stock_minimo": float(stock_minimo),
+                "diferencia": float(stock_minimo - stock_total)
             })
     
     return {
@@ -814,8 +842,8 @@ def generar_reporte_ventas(organization, periodo="monthly", fecha_inicio=None, f
     items_top = SaleItem.objects.filter(
         organization=organization,
         sale__in=ventas
-    ).values('product__id', 'product__name').annotate(
-        total_cantidad=Sum('quantity'),
+    ).values('product__id', 'product__name', 'product__base_unit').annotate(
+        total_cantidad=Sum('base_quantity'),
         total_ventas=Sum('total')
     ).order_by('-total_ventas')[:10]
     
@@ -824,7 +852,8 @@ def generar_reporte_ventas(organization, periodo="monthly", fecha_inicio=None, f
         productos_top.append({
             "producto_id": item['product__id'],
             "producto_nombre": item['product__name'],
-            "total_cantidad": item['total_cantidad'],
+            "total_cantidad": float(item['total_cantidad']),
+            "unidad": item['product__base_unit'],
             "total_ventas": float(item['total_ventas'])
         })
     
