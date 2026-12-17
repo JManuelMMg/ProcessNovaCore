@@ -1,4 +1,6 @@
-@import "tailwindcss";
+/* `source(none)`: solo se leen las carpetas de abajo. Sin esto Tailwind también escanea
+   docs/ y otros archivos, y el CSS compilado cambia según lo que haya en el repo. */
+@import "tailwindcss" source(none);
 
 @source "../templates/**/*.html";
 @source "../apps/**/*.py";

@@ -2,7 +2,7 @@
 {% block title %}Invitar por correo{% endblock %}
 {% block content %}
 <div class="mb-8">
-    <a href="{% url 'users:user_list' %}" class="text-blue-600">← Volver al equipo</a>
+    <a href="{% url 'users:user_list' %}" class="text-brand-600">← Volver al equipo</a>
     <h1 class="text-3xl font-bold text-gray-800 mt-4">Invitar por correo</h1>
     <p class="text-gray-600">Se enviará un enlace para que el usuario cree su cuenta</p>
 </div>
@@ -16,7 +16,7 @@
             {% if field.errors %}<p class="text-red-600 text-sm">{{ field.errors.0 }}</p>{% endif %}
         </div>
         {% endfor %}
-        <button type="submit" class="px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-semibold">Enviar invitación</button>
+        <button type="submit" class="px-6 py-3 bg-brand-600 text-white rounded-xl hover:bg-brand-700 font-semibold">Enviar invitación</button>
     </form>
 </div>
 <script>

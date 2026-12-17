@@ -2,7 +2,7 @@
 {% block title %}{% if editing %}Editar Producto — {{ product.name }}{% else %}Nuevo Producto{% endif %} - ProcessNova{% endblock %}
 {% block content %}
 <div class="mb-8">
-    <a href="{% url 'inventory:product_list' %}" class="text-blue-600 hover:text-blue-900 mb-4 inline-flex items-center gap-2">← Volver a productos</a>
+    <a href="{% url 'inventory:product_list' %}" class="text-brand-600 hover:text-brand-900 mb-4 inline-flex items-center gap-2">← Volver a productos</a>
     <h1 class="text-3xl font-bold text-gray-800 mt-4">{% if editing %}Editar Producto — {{ product.name }}{% else %}Nuevo Producto{% endif %}</h1>
 </div>
 <div class="bg-white rounded-xl shadow-md p-8 max-w-2xl">
@@ -68,7 +68,7 @@
             <div class="border border-gray-200 rounded-xl p-4 bg-gray-50">
                 <div class="flex justify-between items-center gap-2 mb-1">
                     <span class="block text-sm font-medium text-gray-700">Presentaciones</span>
-                    <button type="button" id="add-presentation" class="px-3 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 text-sm font-semibold">+ Agregar presentación</button>
+                    <button type="button" id="add-presentation" class="px-3 py-2 bg-brand-100 text-brand-700 rounded-lg hover:bg-brand-200 text-sm font-semibold">+ Agregar presentación</button>
                 </div>
                 <p class="text-xs text-gray-500 mb-3">Cajas, bultos u otras formas de venta. Sin precio propio se cobra lo que contienen al precio base. Las que ya no vendas, desactívalas.</p>
                 {{ presentations.management_form }}
@@ -88,13 +88,13 @@
             <div class="border border-gray-200 rounded-xl p-4 bg-gray-50">
                 <div class="flex justify-between items-center mb-3">
                     <label class="block text-sm font-medium text-gray-700">Categoría</label>
-                    <a href="{% url 'inventory:category_list' %}" class="text-xs text-blue-600 hover:underline">Gestionar categorías</a>
+                    <a href="{% url 'inventory:category_list' %}" class="text-xs text-brand-600 hover:underline">Gestionar categorías</a>
                 </div>
                 <div class="mb-3">
                     <label class="block text-xs text-gray-500 mb-1">Seleccionar existente</label>
                     <div class="flex gap-2">
                         {{ form.category }}
-                        <button type="button" onclick="openCategoryModal()" class="px-3 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 text-sm font-semibold whitespace-nowrap">+ Nueva</button>
+                        <button type="button" onclick="openCategoryModal()" class="px-3 py-2 bg-brand-100 text-brand-700 rounded-lg hover:bg-brand-200 text-sm font-semibold whitespace-nowrap">+ Nueva</button>
                     </div>
                 </div>
                 <div>
@@ -112,7 +112,7 @@
             </div>
             {% endif %}
         </div>
-        <button type="submit" class="mt-6 px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-semibold">{% if editing %}Guardar Cambios{% else %}Crear Producto{% endif %}</button>
+        <button type="submit" class="mt-6 px-6 py-3 bg-brand-600 text-white rounded-xl hover:bg-brand-700 font-semibold">{% if editing %}Guardar Cambios{% else %}Crear Producto{% endif %}</button>
     </form>
 </div>
 
@@ -123,7 +123,7 @@
         <input id="modal-cat-name" type="text" placeholder="Nombre de la categoría" class="w-full px-4 py-2 border rounded-lg mb-4">
         <div class="flex gap-2">
             <button type="button" onclick="closeCategoryModal()" class="flex-1 px-4 py-2 bg-gray-200 rounded-lg">Cancelar</button>
-            <button type="button" onclick="saveCategoryModal()" class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg">Crear y seleccionar</button>
+            <button type="button" onclick="saveCategoryModal()" class="flex-1 px-4 py-2 bg-brand-600 text-white rounded-lg">Crear y seleccionar</button>
         </div>
     </div>
 </div>

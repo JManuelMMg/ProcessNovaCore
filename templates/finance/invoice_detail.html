@@ -24,7 +24,7 @@
             <div class="flex justify-between"><dt class="text-gray-500">UUID</dt><dd class="text-xs break-all">{{ invoice.cfdi_uuid }}</dd></div>
             {% endif %}
             {% if invoice.sale %}
-            <div class="flex justify-between"><dt class="text-gray-500">Venta origen</dt><dd><a href="{% url 'sales:sale_detail' invoice.sale.pk %}" class="text-blue-600">#{{ invoice.sale.id }}</a></dd></div>
+            <div class="flex justify-between"><dt class="text-gray-500">Venta origen</dt><dd><a href="{% url 'sales:sale_detail' invoice.sale.pk %}" class="text-brand-600">#{{ invoice.sale.id }}</a></dd></div>
             {% endif %}
         </dl>
     </div>

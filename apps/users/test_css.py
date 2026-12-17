@@ -30,6 +30,24 @@ class TokensTests(SimpleTestCase):
             self.assertIn(needle, css)
 
 
+class NoLegacyBlueTests(SimpleTestCase):
+    PATTERN = re.compile(r'(?<=[a-z])-(?:blue|indigo)-\d{2,3}\b')
+
+    def test_no_blue_or_indigo_utilities_remain(self):
+        # empresa.html es la página de AxtarGet, con su propia marca (fuera del rediseño).
+        files = [
+            path for path in (settings.BASE_DIR / 'templates').rglob('*.html')
+            if path.name != 'empresa.html'
+        ]
+        files += (settings.BASE_DIR / 'apps').glob('*/forms.py')
+        offenders = {
+            str(path.relative_to(settings.BASE_DIR)): len(
+                self.PATTERN.findall(path.read_text(encoding='utf-8')))
+            for path in files
+        }
+        self.assertEqual({name: n for name, n in offenders.items() if n}, {})
+
+
 @needs_node
 @needs_cli
 class CompiledCssIsCurrentTests(SimpleTestCase):

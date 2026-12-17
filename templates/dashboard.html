@@ -29,7 +29,7 @@
         </div>
         <div class="mt-4 flex items-center justify-between text-sm text-gray-500 border-t pt-3">
             <span>{{ sales_week|default:0 }} Transacciones</span>
-            <span class="text-blue-600 font-semibold">Semana</span>
+            <span class="text-brand-600 font-semibold">Semana</span>
         </div>
     </div>
 
@@ -41,7 +41,7 @@
         </div>
         <div class="mt-4 flex items-center justify-between text-sm text-gray-500 border-t pt-3">
             <span>{{ sales_month|default:0 }} Transacciones</span>
-            <span class="text-indigo-600 font-semibold">Mes</span>
+            <span class="text-brand-600 font-semibold">Mes</span>
         </div>
     </div>
 
@@ -118,9 +118,9 @@
                 </a>
                 {% endif %}
                 {% if can.inventory_create %}
-                <a href="{% url 'inventory:product_create' %}" class="flex items-center justify-between p-4 bg-blue-50 hover:bg-blue-100 rounded-xl transition group">
-                    <span class="font-semibold text-blue-800">Nuevo Producto</span>
-                    <span class="text-blue-800 group-hover:translate-x-1 transition">→</span>
+                <a href="{% url 'inventory:product_create' %}" class="flex items-center justify-between p-4 bg-brand-50 hover:bg-brand-100 rounded-xl transition group">
+                    <span class="font-semibold text-brand-800">Nuevo Producto</span>
+                    <span class="text-brand-800 group-hover:translate-x-1 transition">→</span>
                 </a>
                 {% endif %}
             </div>

@@ -3,7 +3,7 @@
 {% block title %}Venta #{{ sale.id }}{% endblock %}
 {% block content %}
 <div class="mb-8">
-    <a href="{% url 'sales:sale_list' %}" class="text-blue-600 hover:text-blue-900">← Volver al historial</a>
+    <a href="{% url 'sales:sale_list' %}" class="text-brand-600 hover:text-brand-900">← Volver al historial</a>
     <h1 class="text-3xl font-bold text-gray-800 mt-4">Ticket de Venta #{{ sale.id }}</h1>
     <p class="text-gray-600">{{ sale.created_at|date:"d/m/Y H:i" }} — {{ sale.branch.name|default:"Sin sucursal" }}</p>
 </div>
@@ -36,7 +36,7 @@
         <p><strong>Total:</strong> <span class="text-green-600 font-bold">${{ sale.total }}</span></p>
         <p class="text-gray-600">Pagado: ${{ sale.paid_amount }}</p>
         {% if sale.change_amount > 0 %}
-        <p class="text-blue-600">Cambio: ${{ sale.change_amount }}</p>
+        <p class="text-brand-600">Cambio: ${{ sale.change_amount }}</p>
         {% endif %}
     </div>
     {% for payment in payments %}

@@ -7,7 +7,7 @@ from .models import Category, Product, ProductPresentation
 from .services import barcode_in_use
 from .units import QuantityError, parse_quantity
 
-INPUT = 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500'
+INPUT = 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500'
 
 
 def _not_negative(value):

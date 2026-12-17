@@ -31,7 +31,7 @@
                     {% if order.status == 'delivered' %}
                         <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Entregado</span>
                     {% elif order.status == 'shipped' %}
-                        <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">Enviado</span>
+                        <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-brand-100 text-brand-800">Enviado</span>
                     {% elif order.status == 'processing' %}
                         <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">En proceso</span>
                     {% elif order.status == 'cancelled' %}
@@ -44,7 +44,7 @@
                 <td class="px-6 py-4 text-sm text-gray-600">{{ order.date|date:"d/m/Y" }}</td>
                 <td class="px-6 py-4">
                     <div class="flex gap-2">
-                        <a href="{% url 'logistics:order_detail' order.pk %}" class="text-sm font-semibold text-blue-600 hover:text-blue-800 transition">Ver</a>
+                        <a href="{% url 'logistics:order_detail' order.pk %}" class="text-sm font-semibold text-brand-600 hover:text-brand-800 transition">Ver</a>
                         {% if order.status == 'pending' or order.status == 'confirmed' %}
                         <a href="{% url 'logistics:order_fulfill' order.pk %}" class="text-sm font-semibold text-green-600 hover:text-green-800 transition">Surtir</a>
                         {% endif %}

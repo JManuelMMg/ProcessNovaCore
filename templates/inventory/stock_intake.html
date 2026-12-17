@@ -2,7 +2,7 @@
 {% block title %}Entrada de Inventario{% endblock %}
 {% block content %}
 <div class="mb-8">
-    <a href="{% url 'inventory:product_list' %}" class="text-blue-600 hover:text-blue-900 mb-4 inline-flex items-center gap-2">
+    <a href="{% url 'inventory:product_list' %}" class="text-brand-600 hover:text-brand-900 mb-4 inline-flex items-center gap-2">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
         </svg>
@@ -18,7 +18,7 @@
         <!-- Método de entrada -->
         <div class="bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden">
             <div class="flex border-b border-gray-100">
-                <button id="btn-scan" onclick="switchMode('scan')" class="flex-1 px-6 py-4 font-semibold text-blue-600 bg-blue-50 border-t-4 border-t-blue-600">
+                <button id="btn-scan" onclick="switchMode('scan')" class="flex-1 px-6 py-4 font-semibold text-brand-600 bg-brand-50 border-t-4 border-t-brand-600">
                     Escanear Código
                 </button>
                 <button id="btn-manual" onclick="switchMode('manual')" class="flex-1 px-6 py-4 font-semibold text-gray-600 hover:bg-gray-50">
@@ -30,8 +30,8 @@
             <div id="mode-scan" class="p-6">
                 <div class="flex gap-2 mb-4">
                     <input id="barcode-input" type="text" placeholder="Escanea o escribe el código..."
-                        class="flex-1 px-4 py-3 border border-gray-300 rounded-xl text-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none" autofocus>
-                    <button onclick="confirmAndAddStock('scan')" class="px-6 py-3 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition">
+                        class="flex-1 px-4 py-3 border border-gray-300 rounded-xl text-lg focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 focus:outline-none" autofocus>
+                    <button onclick="confirmAndAddStock('scan')" class="px-6 py-3 bg-brand-600 text-white rounded-xl font-semibold hover:bg-brand-700 transition">
                         Agregar
                     </button>
                     <button onclick="toggleCamera()" class="px-4 py-3 bg-gray-700 text-white rounded-xl hover:bg-gray-800 transition">
@@ -46,7 +46,7 @@
                 <div class="space-y-4">
                     <div>
                         <label class="block text-sm font-semibold text-gray-700 mb-2">Producto</label>
-                        <select id="product-select" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none">
+                        <select id="product-select" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 focus:outline-none">
                             <option value="">Selecciona un producto...</option>
                             {% for product in products %}
                             <option value="{{ product.pk }}">
@@ -63,15 +63,15 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div id="presentation-group" class="hidden mb-4">
                         <label for="presentation-select" class="block text-sm font-semibold text-gray-700 mb-2">Presentación</label>
-                        <select id="presentation-select" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none"></select>
+                        <select id="presentation-select" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 focus:outline-none"></select>
                     </div>
                     <div id="capture-group" class="hidden mb-4">
                         <label for="capture-select" class="block text-sm font-semibold text-gray-700 mb-2">Capturar en</label>
-                        <select id="capture-select" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none"></select>
+                        <select id="capture-select" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 focus:outline-none"></select>
                     </div>
                 </div>
                 <label for="quantity-input" class="block text-sm font-semibold text-gray-700 mb-2">Cantidad a ingresar <span id="quantity-unit" class="font-normal text-gray-500"></span></label>
-                <input id="quantity-input" type="number" value="1" min="1" step="1" inputmode="decimal" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none">
+                <input id="quantity-input" type="number" value="1" min="1" step="1" inputmode="decimal" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 focus:outline-none">
                 <div class="flex gap-2 mt-3">
                     <button onclick="addQuantity(1)" class="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 font-medium transition">+1</button>
                     <button onclick="addQuantity(5)" class="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 font-medium transition">+5</button>
@@ -101,14 +101,14 @@
 <!-- Modal de Confirmación -->
 <div id="confirmation-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
     <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full mx-4 overflow-hidden">
-        <div class="bg-gradient-to-r from-blue-600 to-blue-700 p-6 text-white">
+        <div class="bg-gradient-to-r from-brand-600 to-brand-700 p-6 text-white">
             <h3 class="text-xl font-bold">Confirmar Reabastecimiento</h3>
         </div>
         <div class="p-6">
             <p class="text-gray-600 mb-4">Estás a punto de reabastecer el siguiente producto:</p>
             <div class="bg-gray-50 rounded-xl p-4 mb-6">
                 <p class="font-semibold text-lg text-gray-800" id="confirm-product-name">Producto</p>
-                <p class="text-2xl font-bold text-blue-600 mt-2">Cantidad: <span id="confirm-quantity">0</span></p>
+                <p class="text-2xl font-bold text-brand-600 mt-2">Cantidad: <span id="confirm-quantity">0</span></p>
             </div>
             <div class="flex gap-3">
                 <button onclick="hideConfirmationModal()" class="flex-1 px-6 py-3 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 font-semibold transition">
@@ -153,13 +153,13 @@ function switchMode(mode) {
     if (mode === 'scan') {
         scanMode.classList.remove('hidden');
         manualMode.classList.add('hidden');
-        btnScan.classList.add('text-blue-600', 'bg-blue-50', 'border-t-4', 'border-t-blue-600');
+        btnScan.classList.add('text-brand-600', 'bg-brand-50', 'border-t-4', 'border-t-brand-600');
         btnScan.classList.remove('text-gray-600', 'bg-white');
         barcodeInput.focus();
     } else {
         scanMode.classList.add('hidden');
         manualMode.classList.remove('hidden');
-        btnScan.classList.remove('text-blue-600', 'bg-blue-50', 'border-t-4', 'border-t-blue-600');
+        btnScan.classList.remove('text-brand-600', 'bg-brand-50', 'border-t-4', 'border-t-brand-600');
         productSelect.focus();
     }
     syncOptions();
@@ -406,7 +406,7 @@ function showResult(message, type) {
     } else if (type === 'error') {
         result.classList.add('bg-red-50', 'text-red-800');
     } else {
-        result.classList.add('bg-blue-50', 'text-blue-800');
+        result.classList.add('bg-brand-50', 'text-brand-800');
     }
 
     result.textContent = message;

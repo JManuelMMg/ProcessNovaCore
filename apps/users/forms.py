@@ -9,7 +9,7 @@ from django.conf import settings
 from .models import User, Membership, Branch, UserInvitation
 
 
-INPUT_CLASS = 'w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500'
+INPUT_CLASS = 'w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500'
 
 
 class UsernameRecoveryForm(forms.Form):
