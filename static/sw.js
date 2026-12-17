@@ -1,14 +1,14 @@
-const CACHE_NAME = 'processnova-pos-v2';
+const CACHE_NAME = 'processnova-pos-v3';
 const POS_URL = '/sales/pos/';
 const OFFLINE_URLS = [
   POS_URL,
-  'https://cdn.tailwindcss.com',
   'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js',
   '/static/js/barcode-scanner.js',
   '/static/js/html5-qrcode.min.js',
   '/static/js/pos-math.js',
   '/static/js/pos-cart.js',
   '/static/js/pos-offline.js',
+  '/static/js/pn-ui.js',
 ];
 // Los de otros dominios, escritos como llegan en una petición.
 const THIRD_PARTY_URLS = OFFLINE_URLS

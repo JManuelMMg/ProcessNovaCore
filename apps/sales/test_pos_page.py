@@ -1563,17 +1563,16 @@ class PosScreenTests(PageTestCase):
 
 @needs_node
 class ServiceWorkerTests(SimpleTestCase):
-    CACHE = 'processnova-pos-v2'
+    CACHE = 'processnova-pos-v3'
     LOCAL = (
         '/sales/pos/', '/static/js/barcode-scanner.js', '/static/js/html5-qrcode.min.js',
         '/static/js/pos-math.js', '/static/js/pos-cart.js', '/static/js/pos-offline.js',
+        '/static/js/pn-ui.js',
     )
-    TAILWIND = 'https://cdn.tailwindcss.com/'
     JSDELIVR = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js'
 
     def run_worker(self, body, routes=None):
         served = {ORIGIN + path: {'body': path} for path in self.LOCAL}
-        served[self.TAILWIND] = {'body': 'tailwind', 'type': 'opaque'}
         served[self.JSDELIVR] = 'fail'
         served.update(routes or {})
         setup = (
@@ -1590,13 +1589,17 @@ class ServiceWorkerTests(SimpleTestCase):
             return Object.fromEntries([...sw.stores].map(
                 ([name, rows]) => [name, [...rows.keys()].sort()]));
         ''')
-        self.assertEqual(
-            out[self.CACHE], sorted([ORIGIN + path for path in self.LOCAL] + [self.TAILWIND]),
-        )
+        self.assertEqual(out[self.CACHE], sorted(ORIGIN + path for path in self.LOCAL))
+
+    def test_worker_no_longer_depends_on_the_tailwind_cdn(self):
+        # El CSS sale compilado de /static/: precachear el CDN era peso muerto y un punto de falla.
+        source = SW_PATH.read_text(encoding='utf-8')
+        self.assertNotIn('cdn.tailwindcss.com', source)
 
     def test_old_cache_is_removed(self):
         out = self.run_worker('''
             await sw.caches.open('processnova-pos-v1');
+            await sw.caches.open('processnova-pos-v2');
             await sw.install();
             await sw.activate();
             return sw.caches.keys();
@@ -1615,13 +1618,13 @@ class ServiceWorkerTests(SimpleTestCase):
                 script: await get('/static/js/pos-cart.js', 'no-cors'),
                 missing: await get('/static/js/no-guardado.js', 'no-cors'),
                 api: await get('/sales/api/get-cart/', 'cors'),
-                tailwind: await get('https://cdn.tailwindcss.com/', 'no-cors'),
+                shell: await get('/static/js/pn-ui.js', 'no-cors'),
             };
         ''')
         for key in ('page', 'other', 'query'):
             self.assertEqual(out[key]['body'], '/sales/pos/', key)
         self.assertEqual(out['script']['body'], '/static/js/pos-cart.js')
-        self.assertEqual(out['tailwind']['body'], 'tailwind')
+        self.assertEqual(out['shell']['body'], '/static/js/pn-ui.js')
         for key in ('missing', 'api'):
             self.assertEqual(out[key]['type'], 'error', key)
 
@@ -1637,7 +1640,7 @@ class ServiceWorkerTests(SimpleTestCase):
             await sw.request('/sales/api/get-cart/', {mode: 'cors'});
             await sw.request('/sales/pos/', {mode: 'navigate'});
             return {
-                stored: [...sw.stores.get('processnova-pos-v2').keys()],
+                stored: [...sw.stores.get('processnova-pos-v3').keys()],
                 fonts: await sw.request('https://fonts.googleapis.com/css2', {}),
                 post: await sw.request('/sales/api/checkout/', {method: 'POST'}),
             };
