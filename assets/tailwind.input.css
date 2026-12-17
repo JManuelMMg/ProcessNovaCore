@@ -1,5 +1,100 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 
 @source "../templates/**/*.html";
 @source "../apps/**/*.py";
 @source "../static/**/*.js";
+
+/* Paleta 1 (turquesa y pizarra, claro). `static` hace que Tailwind emita todas las
+   variables aunque aún no haya una clase que las use. */
+@theme static {
+  --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  --color-page: #edf2f2;
+  --color-ink: #1d242c;
+  --color-mute: #5c6772;
+  --color-line: #d7e0e1;
+  --color-rail: #1d242c;
+  --color-rail-ink: #8fa0ab;
+  --color-rail-on: #2a343e;
+  --color-brand-soft: #d9f3ef;
+  /* Solo decorativo (logo, barra de progreso, brillos): nunca como color de texto. */
+  --color-vivid: #2ec4b6;
+  --color-ok: #0b7a5a;
+  --color-ok-bg: #d9f3ea;
+  --color-warn: #6b4700;
+  --color-warn-bg: #fbecc9;
+  --color-err: #a12622;
+  --color-err-bg: #fdecea;
+
+  --color-brand-50: #e8f7f5;
+  --color-brand-100: #d9f3ef;
+  --color-brand-200: #b2e6df;
+  --color-brand-300: #7dd4ca;
+  --color-brand-400: #2ec4b6;
+  --color-brand-500: #12a397;
+  --color-brand-600: #0a7d74;
+  --color-brand-700: #086660;
+  --color-brand-800: #07524e;
+  --color-brand-900: #063f3c;
+  --color-brand-950: #032826;
+
+  --color-gray-50: #f6f9f9;
+  --color-gray-100: #edf2f2;
+  --color-gray-200: #d7e0e1;
+  --color-gray-300: #bac6c9;
+  --color-gray-400: #8d9aa1;
+  --color-gray-500: #5c6772;
+  --color-gray-600: #47525c;
+  --color-gray-700: #333d46;
+  --color-gray-800: #252d35;
+  --color-gray-900: #1d242c;
+  --color-gray-950: #12181e;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+  }
+  body {
+    background-color: var(--color-page);
+    color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply bg-brand-600 text-white hover:bg-brand-700 disabled:bg-gray-300 disabled:text-gray-500;
+  }
+  .btn-secondary {
+    @apply border border-line bg-white text-ink hover:bg-gray-50 disabled:text-gray-400;
+  }
+  .btn-ghost {
+    @apply text-brand-700 hover:bg-brand-soft disabled:text-gray-400;
+  }
+  .field {
+    @apply min-h-11 w-full rounded-[10px] border border-line bg-white px-3 text-base text-ink placeholder:text-gray-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600;
+  }
+  .pill {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700;
+  }
+  .card {
+    @apply rounded-2xl border border-line bg-white;
+    box-shadow: 0 2px 8px rgb(10 20 25 / 0.07);
+  }
+  .alert {
+    @apply rounded-[10px] px-4 py-3 text-sm;
+  }
+  .alert-error {
+    @apply bg-err-bg text-err;
+  }
+  .alert-warning {
+    @apply bg-warn-bg text-warn;
+  }
+  .alert-success {
+    @apply bg-ok-bg text-ok;
+  }
+}
