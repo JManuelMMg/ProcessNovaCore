@@ -54,7 +54,7 @@ Claves estables sin acentos: `abarrotes`, `ferreteria`, `cremeria`, `fruteria`, 
 
 Cada perfil es un objeto inmutable con: `key`, `label`, `categories` (pares nombre y unidad sugerida), `featured_units` (códigos del catálogo, en orden) y `presentations` (nombres sugeridos). Funciones:
 
-- `merge(keys) -> MergedProfile`: une los perfiles **en el orden elegido**. Categorías sin repetir por nombre (sin distinguir mayúsculas ni acentos; si un nombre aparece en dos giros gana el primero); unidades destacadas sin repetir; presentaciones sin repetir.
+- `merge(keys) -> MergedProfile`: une los perfiles **en el orden del catálogo** (las casillas llegan al servidor en el orden de la página, no en el de clic). Categorías sin repetir por nombre (sin distinguir mayúsculas ni acentos; si un nombre aparece en dos giros gana el primero de la lista); unidades destacadas sin repetir; presentaciones sin repetir.
 - `ordered_unit_choices(keys)`: las `UNIT_CHOICES` con las destacadas primero y el resto en su orden de siempre. Para `general` o una lista vacía devuelve las opciones tal como están hoy.
 - `apply_profiles(organization, keys) -> list[Category]`: crea las categorías del perfil que **faltan** (comparando sin mayúsculas ni acentos), con su `default_unit`. No modifica ni borra las que existen. Es idempotente. Devuelve las creadas.
 
@@ -94,7 +94,7 @@ Todas las unidades sugeridas y destacadas deben existir en `UNITS`; una prueba l
 
 ### Pantalla «Giros del negocio» (nueva, solo administrador central)
 
-- Ruta `users:business_types` (`/company/giros/`), permiso `users_manage` (solo `admin_central`, como Equipo y Sucursales). Enlace en el panel «Más», junto a Sucursales.
+- Ruta `users:business_types` (`/users/giros/`), permiso `users_manage` (solo `admin_central`, como Equipo y Sucursales). Enlace en el panel «Más», junto a Sucursales.
 - Muestra las mismas fichas que el registro, con los giros actuales marcados, y guarda. Al guardar, `apply_profiles` agrega las categorías que falten y un aviso dice cuáles se agregaron («Se agregaron 5 categorías: …» o «No hubo categorías nuevas»).
 - Quitar un giro solo cambia la lista: no borra categorías, productos ni presentaciones.
 - Solo opera sobre la organización de quien la usa.
@@ -112,7 +112,7 @@ Todas las unidades sugeridas y destacadas deben existir en `UNITS`; una prueba l
 ## Pruebas de aceptación
 
 1. Registrar con un giro crea la organización con `business_types=['ferreteria']` y todas las categorías de ese giro con su unidad sugerida.
-2. Registrar con abarrotes y cremería crea la unión de categorías, sin repetir, y la organización guarda ambos giros en el orden elegido.
+2. Registrar con abarrotes y cremería crea la unión de categorías, sin repetir, y la organización guarda ambos giros en el orden del catálogo.
 3. Registrar sin ningún giro, con una clave inventada o con `general` más otros: lo primero y lo segundo dan error de formulario y **no crean nada**; lo tercero guarda solo los otros giros.
 4. Si `apply_profiles` falla durante el registro, no queda organización, sucursal ni usuario.
 5. `apply_profiles` es idempotente y no crea una categoría que el cliente ya tiene con otro uso de mayúsculas o acentos; tampoco cambia su `default_unit`.
@@ -132,7 +132,7 @@ El ícono del enlace en «Más» (nuevo o reutilizado); cómo se dibujan las fic
 
 1. Claves de giro sin acentos y `general` para «Otro».
 2. Categorías planas, sin jerarquía, y sin productos de ejemplo.
-3. Si un nombre de categoría aparece en dos giros, gana el del giro elegido primero.
+3. Si un nombre de categoría aparece en dos giros, gana el del giro que aparece primero en la lista de giros.
 4. `general` junto con otros giros se descarta sin error.
 5. La pantalla de giros usa el permiso `users_manage`.
 6. La unidad sugerida pertenece a la **categoría**, no al negocio, porque con varios giros no hay una unidad única.
