@@ -30,6 +30,33 @@ class TokensTests(SimpleTestCase):
             self.assertIn(needle, css)
 
 
+class ReducedMotionTests(SimpleTestCase):
+    def reduced_motion_block(self):
+        css = CSS.read_text(encoding='utf-8').replace('\r\n', '\n')
+        start = css.index('@media (prefers-reduced-motion:reduce){')
+        depth, end = 0, start
+        for index in range(css.index('{', start), len(css)):
+            depth += {'{': 1, '}': -1}.get(css[index], 0)
+            if depth == 0:
+                end = index
+                break
+        return css[start:end]
+
+    def test_progress_bar_loses_its_glow_and_smooth_movement(self):
+        # La especificación: con «reducir movimiento» la barra no lleva brillo ni movimiento fluido.
+        block = self.reduced_motion_block()
+        bar = re.search(r'#pn-bar\{([^}]*)\}', block)
+        self.assertIsNotNone(bar, 'la barra no está en el bloque de movimiento reducido')
+        self.assertIn('transition:none', bar.group(1))
+        self.assertIn('box-shadow:none', bar.group(1))
+
+    def test_shimmer_and_logo_drawing_are_switched_off(self):
+        block = self.reduced_motion_block()
+        for selector in ('.sk', '.logo-draw.go .d', '.logo-draw.go .orb'):
+            self.assertIn(selector, block)
+        self.assertIn('animation:none', block)
+
+
 class NoLegacyBlueTests(SimpleTestCase):
     PATTERN = re.compile(r'(?<=[a-z])-(?:blue|indigo)-\d{2,3}\b')
 

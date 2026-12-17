@@ -264,7 +264,7 @@
   .logo-draw.go .orb,
   .logo-draw.go .wm,
   .logo-draw.go .tg { animation: none; }
-  #pn-bar { transition: none; }
+  #pn-bar { transition: none; box-shadow: none; }
 }
 
 /* Riel de navegación y su panel «Más». */
