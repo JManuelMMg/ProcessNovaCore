@@ -100,3 +100,169 @@
     @apply bg-ok-bg text-ok;
   }
 }
+
+/* Esperas y respuesta: barra superior, esqueleto con brillo, logo dibujado y presentación. */
+@layer components {
+  #pn-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 2147483647;
+    height: 3px;
+    width: 0;
+    opacity: 0;
+    pointer-events: none;
+    border-radius: 0 3px 3px 0;
+    background-image: linear-gradient(90deg, var(--color-brand-600), var(--color-vivid));
+    box-shadow: 0 0 10px rgb(46 196 182 / 0.55);
+    transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.35s ease-out;
+  }
+
+  /* Capa que cubre `main` mientras llega la página; `hidden` la quita (el reset de Tailwind lo respeta). */
+  #pn-skeleton {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    overflow: hidden;
+    background-color: var(--color-page);
+  }
+  .sk {
+    border-radius: 8px;
+    background-image: linear-gradient(90deg, #e1e8e9 25%, #f4f7f7 50%, #e1e8e9 75%);
+    background-size: 300% 100%;
+    animation: pn-shimmer 1.4s linear infinite;
+  }
+  .sk-line {
+    height: 0.875rem;
+    border-radius: 6px;
+  }
+  .sk-block {
+    border-radius: 12px;
+  }
+  @keyframes pn-shimmer {
+    from { background-position: 100% 0; }
+    to { background-position: -100% 0; }
+  }
+
+  /* Logo: el estado por omisión es el logo completo; `.go` lo traza con animación (≈ 2.2 s). */
+  .logo-draw {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6em;
+    font-size: var(--logo-fs, 1.5rem);
+  }
+  .logo-draw svg {
+    width: 4.15em;
+    height: 4.15em;
+    flex: none;
+    overflow: visible;
+  }
+  .logo-draw .d {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+  }
+  .logo-draw .hx {
+    stroke-width: 7;
+    stroke-linecap: butt;
+  }
+  .logo-draw .tr {
+    stroke: #2ec4b6;
+    stroke-width: 4;
+  }
+  .logo-draw .orb {
+    fill: #2ec4b6;
+    transform-origin: 60px 60px;
+  }
+  .logo-draw .logo-text {
+    display: flex;
+    flex-direction: column;
+  }
+  .logo-draw .wm {
+    display: block;
+    font-size: 1em;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .logo-draw .wm i {
+    font-style: normal;
+  }
+  .logo-draw .tg {
+    display: block;
+    margin-top: 0.15em;
+    font-size: 0.39em;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .logo-on-dark .hx { stroke: #7b8794; }
+  .logo-on-dark .wm { color: #c7d2dc; }
+  .logo-on-dark .wm i { color: #2ec4b6; }
+  .logo-on-dark .tg { color: #6f858c; }
+  .logo-on-light .hx { stroke: #47525c; }
+  .logo-on-light .wm { color: var(--color-gray-900); }
+  .logo-on-light .wm i { color: var(--color-brand-600); }
+  .logo-on-light .tg { color: var(--color-gray-500); }
+
+  .logo-draw.go .hx { animation: pn-draw 0.8s cubic-bezier(0.5, 0, 0.2, 1) both; }
+  .logo-draw.go .tr {
+    animation: pn-draw 0.7s cubic-bezier(0.5, 0, 0.2, 1) both;
+    animation-delay: calc(0.45s + var(--i) * 0.06s);
+  }
+  .logo-draw.go .orb { animation: pn-orb 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) 1.15s both; }
+  .logo-draw.go .wm { animation: pn-wipe 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 1.2s both; }
+  .logo-draw.go .tg { animation: pn-fade 0.5s ease-out 1.7s both; }
+  @keyframes pn-draw {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes pn-orb {
+    from { opacity: 0; transform: scale(0.2); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes pn-wipe {
+    from { clip-path: inset(0 100% 0 0); }
+    to { clip-path: inset(0 0 0 0); }
+  }
+  @keyframes pn-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  /* Presentación a pantalla completa: queda por debajo de la barra de progreso. */
+  .pn-intro {
+    --logo-fs: 2.25rem;
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #0a0f13;
+  }
+
+  /* Iconos del sprite. */
+  .ic {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+/* Sin movimiento: el logo se ve completo (es su estado por omisión), sin brillo ni barra fluida. */
+@media (prefers-reduced-motion: reduce) {
+  .sk { animation: none; }
+  .logo-draw.go .d,
+  .logo-draw.go .orb,
+  .logo-draw.go .wm,
+  .logo-draw.go .tg { animation: none; }
+  #pn-bar { transition: none; }
+}
