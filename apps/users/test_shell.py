@@ -163,3 +163,39 @@ class ShellTests(TenantTestCase):
         self.assertNotIn('id="rail"', html)
         self.assertNotIn('id="pn-intro"', html)
         self.assertIn('id="pn-bar"', html)
+
+
+class LoginPageTests(TenantTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.logout()
+
+    def test_login_draws_the_logo_and_keeps_the_form_contract(self):
+        html = self.client.get(reverse('login')).content.decode()
+        self.assertRegex(html, r'class="[^"]*\blogo-draw\b[^"]*\bgo\b')   # el trazado arranca solo
+        for needle in ('name="username"', 'id="id_username"', 'name="password"', 'id="id_password"',
+                       'name="next"', 'csrfmiddlewaretoken', 'Iniciar sesión',
+                       reverse('password_reset'), reverse('username_recovery'), reverse('register')):
+            self.assertIn(needle, html)
+        self.assertNotIn('id="rail"', html)
+
+    def test_login_uses_the_shared_components(self):
+        html = self.client.get(reverse('login')).content.decode()
+        self.assertIn('class="field"', html)
+        self.assertRegex(html, r'class="btn btn-primary w-full"')
+        self.assertRegex(html, r'class="card[^"]*"')
+
+    def test_login_error_is_shown_next_to_the_form(self):
+        response = self.client.post(reverse('login'), {'username': 'x', 'password': 'y'})
+        self.assertContains(response, 'Tu usuario y contraseña no coinciden')
+        self.assertContains(response, 'alert-error')
+
+    def test_login_still_signs_in_and_follows_next(self):
+        user = self.make_user('entra', 'employee')
+        user.set_password('clave-de-prueba-9')
+        user.save()
+        response = self.client.post(
+            reverse('login'),
+            {'username': 'entra', 'password': 'clave-de-prueba-9', 'next': reverse('user_profile')},
+        )
+        self.assertRedirects(response, reverse('user_profile'))
