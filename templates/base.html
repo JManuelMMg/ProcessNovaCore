@@ -25,7 +25,7 @@
         {% include "partials/rail.html" %}
         <main id="main" class="relative flex-1 min-w-0 p-4 pb-24 md:p-8 md:pb-8">
     {% else %}
-    <main id="main" class="min-h-screen">
+    <main id="main" class="mx-auto min-h-screen w-full max-w-7xl p-4">
     {% endif %}
             {% include "partials/messages.html" %}
             {% block content %}{% endblock %}

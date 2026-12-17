@@ -164,6 +164,17 @@ class ShellTests(TenantTestCase):
         self.assertNotIn('id="pn-intro"', html)
         self.assertIn('id="pn-bar"', html)
 
+    def test_pages_without_session_keep_a_gutter_around_their_content(self):
+        # El armazón viejo envolvía todo en p-4 + max-w-7xl: sin eso, el registro y la
+        # recuperación de contraseña quedan con la tarjeta pegada a ambos bordes en el celular.
+        for name in ('register', 'password_reset', 'username_recovery'):
+            html = Client().get(reverse(name)).content.decode()
+            main = re.search(r'<main id="main" class="([^"]*)"', html)
+            self.assertIsNotNone(main, name)
+            classes = main.group(1).split()
+            self.assertIn('p-4', classes, name)
+            self.assertIn('max-w-7xl', classes, name)
+
 
 class LoginPageTests(TenantTestCase):
     def setUp(self):
