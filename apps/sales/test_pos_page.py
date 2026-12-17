@@ -153,11 +153,11 @@ class PosPageTests(PageTestCase):
         self.make_product('</script><img src=x onerror=alert(1)>', D('1'), '1')
         self.assertNotIn('<img src=x', self.page())
 
-    def test_cart_panel_is_not_styled_as_the_sidebar(self):
-        # base.html da a todo <aside> el aspecto y la posición de la barra lateral.
+    def test_cart_panel_lives_inside_the_new_shell(self):
+        # El armazón nuevo ya no usa <aside>: el riel es un <nav> y el carrito es una <section>.
         html = self.page()
-        self.assertEqual(re.findall(r'<aside[^>]*id="([^"]*)"', html), ['sidebar'])
-        self.assertEqual(html.count('<aside'), 1)
+        self.assertEqual(html.count('<aside'), 0)
+        self.assertEqual(html.count('id="rail"'), 1)
         self.assertRegex(html, r'<section id="cart-panel"')
 
 
