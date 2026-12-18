@@ -1,80 +1,43 @@
 {% extends 'base.html' %}
-{% block title %}Finanzas - Dashboard{% endblock %}
+{% load money %}
+{% block title %}Finanzas{% endblock %}
 {% block content %}
-<div class="mb-8">
-    <h1 class="text-3xl font-bold text-gray-800 mb-2">Dashboard Financiero</h1>
-    <p class="text-gray-600">Resumen de tu economía</p>
-</div>
-<div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-    <div class="bg-white rounded-xl shadow-md p-6">
-        <p class="text-gray-500 text-sm font-medium">Total Facturas</p>
-        <p class="text-3xl font-bold text-gray-800 mt-2">{{ total_invoices }}</p>
-    </div>
-    <div class="bg-white rounded-xl shadow-md p-6">
-        <p class="text-gray-500 text-sm font-medium">CFDI Timbradas</p>
-        <p class="text-3xl font-bold text-brand-600 mt-2">{{ stamped_invoices|default:0 }}</p>
-    </div>
-    <div class="bg-white rounded-xl shadow-md p-6">
-        <p class="text-gray-500 text-sm font-medium">Total Ingresos</p>
-        <p class="text-3xl font-bold text-green-600 mt-2">${{ total_income }}</p>
-    </div>
-    <div class="bg-white rounded-xl shadow-md p-6">
-        <p class="text-gray-500 text-sm font-medium">Total Gastos</p>
-        <p class="text-3xl font-bold text-red-600 mt-2">${{ total_expense }}</p>
-    </div>
-    <div class="bg-white rounded-xl shadow-md p-6 md:col-span-3">
-        <p class="text-gray-500 text-sm font-medium">Balance</p>
-        <p class="text-4xl font-bold {% if balance >= 0 %}text-green-600{% else %}text-red-600{% endif %} mt-2">${{ balance }}</p>
-    </div>
-</div>
-<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-    <div class="bg-white rounded-xl shadow-md p-6">
-        <h2 class="text-xl font-bold text-gray-800 mb-4">Facturas Recientes</h2>
-        {% if recent_invoices %}
-        <div class="space-y-3">
-            {% for invoice in recent_invoices %}
-            <div class="p-3 border border-gray-200 rounded-lg">
-                <p class="font-medium text-gray-900">{{ invoice.number }}</p>
-                <p class="text-sm text-gray-600">{{ invoice.customer.name }} - ${{ invoice.total }}</p>
-            </div>
+{% include 'finance/_head.html' %}
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div class="card self-start p-5">
+        <h2 class="card-title mb-3">La cuenta del mes</h2>
+        <dl class="text-sm">
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Ventas de la caja</dt><dd>{{ sales|money }}</dd></div>
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Otros ingresos</dt><dd>{{ other|money }}</dd></div>
+            <div class="mt-1 flex justify-between gap-3 border-t border-line py-2 text-base font-bold"><dt>Entró</dt><dd>{{ entered|money }}</dd></div>
+            {% for label, total in categories %}
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">{{ label }}</dt><dd>{{ total|money }}</dd></div>
+            {% empty %}
+            <div class="py-1 text-gray-500"><dt>Todavía no hay gastos anotados este mes.</dt></div>
             {% endfor %}
-        </div>
-        {% else %}
-        <p class="text-gray-500">No hay facturas recientes</p>
-        {% endif %}
-        <a href="{% url 'finance:invoice_list' %}" class="block mt-4 text-green-600 hover:text-green-900 font-medium">Ver todas las facturas</a>
+            <div class="mt-1 flex justify-between gap-3 border-t border-line py-2 text-base font-bold"><dt>Salió</dt><dd>{{ spent|money }}</dd></div>
+            <div class="mt-2 flex justify-between gap-3 rounded-[10px] px-3 py-3 text-lg font-bold {% if left < 0 %}bg-err-bg text-err{% else %}bg-brand-soft{% endif %}"><dt>Quedó</dt><dd>{{ left|money }}</dd></div>
+        </dl>
+        <p class="page-sub mt-3">Dinero que entró menos dinero que salió. No es la ganancia por producto.</p>
     </div>
-    <div class="bg-white rounded-xl shadow-md p-6">
-        <h2 class="text-xl font-bold text-gray-800 mb-4">Ingresos Recientes</h2>
-        {% if recent_incomes %}
-        <div class="space-y-3">
-            {% for income in recent_incomes %}
-            <div class="p-3 border border-gray-200 rounded-lg">
-                <p class="font-medium text-gray-900">${{ income.amount }}</p>
-                <p class="text-sm text-gray-600">{{ income.date }}</p>
-            </div>
-            {% endfor %}
-        </div>
-        {% else %}
-        <p class="text-gray-500">No hay ingresos recientes</p>
-        {% endif %}
-        <a href="{% url 'finance:income_list' %}" class="block mt-4 text-green-600 hover:text-green-900 font-medium">Ver todos los ingresos</a>
+
+    {% if by_branch %}
+    <div class="card self-start overflow-x-auto">
+        <h2 class="card-title px-4 py-3">Por sucursal</h2>
+        <table class="tabla">
+            <thead><tr><th>Sucursal</th><th class="num">Entró</th><th class="num">Salió</th><th class="num">Quedó</th></tr></thead>
+            <tbody>
+                {% for row in by_branch %}
+                <tr>
+                    <td class="font-semibold">{{ row.name }}</td>
+                    <td data-th="Entró" class="num">{{ row.entered|money }}</td>
+                    <td data-th="Salió" class="num">{{ row.spent|money }}</td>
+                    <td data-th="Quedó" class="num">{{ row.left|money }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
-    <div class="bg-white rounded-xl shadow-md p-6">
-        <h2 class="text-xl font-bold text-gray-800 mb-4">Gastos Recientes</h2>
-        {% if recent_expenses %}
-        <div class="space-y-3">
-            {% for expense in recent_expenses %}
-            <div class="p-3 border border-gray-200 rounded-lg">
-                <p class="font-medium text-gray-900">${{ expense.amount }}</p>
-                <p class="text-sm text-gray-600">{{ expense.get_category_display }} - {{ expense.date }}</p>
-            </div>
-            {% endfor %}
-        </div>
-        {% else %}
-        <p class="text-gray-500">No hay gastos recientes</p>
-        {% endif %}
-        <a href="{% url 'finance:expense_list' %}" class="block mt-4 text-red-600 hover:text-red-900 font-medium">Ver todos los gastos</a>
-    </div>
+    {% endif %}
 </div>
 {% endblock %}

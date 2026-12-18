@@ -1,0 +1,8 @@
+<nav class="tabs" aria-label="Secciones de finanzas">
+  {% with page=request.resolver_match.url_name %}
+  <a href="{% url 'finance:dashboard' %}{% if period %}?{{ period.query }}{% endif %}" class="tab" data-skeleton="tablero"{% if page == 'dashboard' %} aria-current="page"{% endif %}>Resumen</a>
+  <a href="{% url 'finance:expense_list' %}{% if period %}?{{ period.query }}{% endif %}" class="tab" data-skeleton="tabla"{% if page == 'expense_list' or page == 'expense_edit' %} aria-current="page"{% endif %}>Gastos</a>
+  <a href="{% url 'finance:income_list' %}{% if period %}?{{ period.query }}{% endif %}" class="tab" data-skeleton="tabla"{% if page == 'income_list' or page == 'income_edit' %} aria-current="page"{% endif %}>Ingresos</a>
+  <a href="{% url 'finance:invoice_list' %}" class="tab" data-skeleton="tabla"{% if page == 'invoice_list' %} aria-current="page"{% endif %}>Facturas</a>
+  {% endwith %}
+</nav>
