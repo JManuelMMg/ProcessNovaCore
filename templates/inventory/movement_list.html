@@ -2,48 +2,34 @@
 {% load quantities %}
 {% block title %}Inventario - Movimientos{% endblock %}
 {% block content %}
-<div class="mb-8">
-    <a href="{% url 'inventory:product_list' %}" class="text-brand-600 hover:text-brand-900 mb-4 inline-flex items-center gap-2">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
-        </svg>
-        Volver a productos
-    </a>
-    <h1 class="text-3xl font-bold text-gray-800 mt-4">Movimientos de Inventario</h1>
-    <p class="text-gray-600">Historial de entradas y salidas</p>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Movimientos</h1>
+        <p class="page-sub">Las últimas 100 entradas y salidas</p>
+    </div>
 </div>
-<div class="bg-white rounded-xl shadow-md overflow-hidden">
+{% include 'inventory/_tabs.html' %}
+<div class="card overflow-x-auto">
     {% if movements %}
-    <table class="w-full">
-        <thead class="bg-gray-50">
-            <tr>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Fecha</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Producto</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Tipo</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Cantidad</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Usuario</th>
-            </tr>
+    <table class="tabla">
+        <thead>
+            <tr><th>Producto</th><th>Tipo</th><th class="num">Cantidad</th><th>Sucursal</th><th>Fecha</th><th>Usuario</th></tr>
         </thead>
-        <tbody class="divide-y divide-gray-200">
+        <tbody>
             {% for movement in movements %}
-            <tr class="hover:bg-gray-50">
-                <td class="px-6 py-4 text-sm text-gray-600">{{ movement.created_at|date:"d/m/Y H:i" }}</td>
-                <td class="px-6 py-4 text-sm font-medium text-gray-900">{{ movement.product.name }}</td>
-                <td class="px-6 py-4 text-sm">
-                    <span class="px-2 py-1 text-xs rounded-full {% if movement.type == 'in' %}bg-green-100 text-green-800{% elif movement.type == 'out' %}bg-red-100 text-red-800{% else %}bg-yellow-100 text-yellow-800{% endif %}">
-                        {{ movement.get_type_display }}
-                    </span>
-                </td>
-                <td class="px-6 py-4 text-sm text-gray-600">{{ movement.quantity|qty }} {{ movement.product.base_unit }}</td>
-                <td class="px-6 py-4 text-sm text-gray-600">{% if movement.created_by %}{{ movement.created_by.username }}{% else %}-{% endif %}</td>
+            <tr>
+                <td class="font-semibold">{{ movement.product.name }}</td>
+                <td data-th="Tipo"><span class="pill {% if movement.type == 'in' %}pill-ok{% elif movement.type == 'out' %}pill-err{% else %}pill-warn{% endif %}">{{ movement.get_type_display }}</span></td>
+                <td data-th="Cantidad" class="num">{{ movement.quantity|qty }} {{ movement.product.base_unit }}</td>
+                <td data-th="Sucursal">{{ movement.stock.branch.name|default:movement.stock.location|default:"General" }}</td>
+                <td data-th="Fecha">{{ movement.created_at|date:"d/m/Y H:i" }}</td>
+                <td data-th="Usuario">{% if movement.created_by %}{{ movement.created_by.username }}{% else %}—{% endif %}</td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
     {% else %}
-    <div class="px-6 py-16 text-center">
-        <p class="text-gray-500 text-lg">No hay movimientos registrados</p>
-    </div>
+    <p class="empty">Todavía no hay movimientos.</p>
     {% endif %}
 </div>
 {% endblock %}

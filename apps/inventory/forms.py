@@ -8,7 +8,7 @@ from .profiles import ordered_unit_choices
 from .services import barcode_in_use
 from .units import UNIT_CHOICES, QuantityError, parse_quantity
 
-INPUT = 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500'
+INPUT = 'field'
 
 
 def _not_negative(value):
@@ -34,7 +34,12 @@ class CategoryForm(forms.ModelForm):
     class Meta:
         model = Category
         fields = ['name', 'description', 'parent', 'default_unit']
-        labels = {'default_unit': 'Unidad sugerida (opcional)'}
+        labels = {
+            'name': 'Nombre',
+            'description': 'Descripción',
+            'parent': 'Categoría padre',
+            'default_unit': 'Unidad sugerida (opcional)',
+        }
         widgets = {
             'name': forms.TextInput(attrs={'class': INPUT, 'placeholder': 'Ej: Bebidas, Electrónica...'}),
             'description': forms.Textarea(attrs={'class': INPUT, 'rows': 2}),
@@ -92,6 +97,11 @@ class ProductForm(forms.ModelForm):
             'is_taxable', 'tax_rate', 'category',
         ]
         labels = {
+            'name': 'Nombre',
+            'sku': 'SKU',
+            'barcode': 'Código de barras',
+            'description': 'Descripción',
+            'category': 'Categoría',
             'base_unit': 'Unidad base',
             'price': 'Precio de venta (con IVA)',
             'cost': 'Costo',
@@ -105,7 +115,7 @@ class ProductForm(forms.ModelForm):
             'description': forms.Textarea(attrs={'class': INPUT, 'rows': 3}),
             'price': forms.NumberInput(attrs={'class': INPUT, 'step': '0.01', 'min': '0'}),
             'cost': forms.NumberInput(attrs={'class': INPUT, 'step': '0.01', 'min': '0'}),
-            'is_taxable': forms.CheckboxInput(attrs={'class': 'h-4 w-4'}),
+            'is_taxable': forms.CheckboxInput(attrs={'class': 'check'}),
             'tax_rate': forms.NumberInput(attrs={
                 'class': INPUT, 'step': '0.01', 'min': '0', 'max': '100',
             }),
@@ -222,7 +232,7 @@ class PresentationForm(forms.ModelForm):
             'price': forms.NumberInput(attrs={
                 'class': INPUT, 'step': '0.01', 'min': '0', 'placeholder': 'Automático',
             }),
-            'is_active': forms.CheckboxInput(attrs={'class': 'h-4 w-4'}),
+            'is_active': forms.CheckboxInput(attrs={'class': 'check'}),
         }
 
     def clean_barcode(self):

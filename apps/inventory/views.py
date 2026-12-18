@@ -13,7 +13,7 @@ from functools import wraps
 import json
 import unicodedata
 
-from apps.sales.cart import resolve_code
+from apps.sales.cart import resolve_code, unit_price_for
 from apps.sales.pricing import CENT, MAX_MONEY
 from core.permissions import permission_required, tenant_required
 from .models import Product, ProductPresentation, Stock, StockMovement, Category
@@ -49,14 +49,21 @@ def product_list(request):
 @permission_required('inventory_view')
 def product_detail(request, pk):
     product = get_object_or_404(_products_qs(request), pk=pk)
-    stocks = product.stocks.select_related('branch').all()
+    stocks = product.stocks.select_related('branch', 'location')
+    movements = product.movements.select_related('stock__branch', 'stock__location', 'created_by')
     if request.user_role != 'admin_central' and request.branch:
         stocks = stocks.filter(branch=request.branch)
-    movements = product.movements.select_related('stock', 'created_by').all()[:50]
+        movements = movements.filter(stock__branch=request.branch)
+    presentations = ProductPresentation.objects.for_org(request.organization).filter(
+        product=product,
+    )
     return render(request, 'inventory/product_detail.html', {
         'product': product,
         'stocks': stocks,
-        'movements': movements,
+        'movements': movements[:50],
+        'presentations': [
+            (item, unit_price_for(product, item, 'retail')) for item in presentations
+        ],
     })
 
 
@@ -237,7 +244,7 @@ def _intake_data(product):
 @permission_required('inventory_view')
 def movement_list(request):
     movements = StockMovement.objects.for_org(request.organization).select_related(
-        'product', 'stock', 'created_by'
+        'product', 'stock__branch', 'stock__location', 'created_by'
     )
     if request.user_role != 'admin_central' and request.branch:
         movements = movements.filter(stock__branch=request.branch)

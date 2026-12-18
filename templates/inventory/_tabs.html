@@ -1,0 +1,10 @@
+<nav class="tabs" aria-label="Secciones de inventario">
+  {% with page=request.resolver_match.url_name %}
+  <a href="{% url 'inventory:product_list' %}" class="tab" data-skeleton="tabla"{% if page == 'product_list' %} aria-current="page"{% endif %}>Productos</a>
+  <a href="{% url 'inventory:stock_list' %}" class="tab" data-skeleton="tabla"{% if page == 'stock_list' %} aria-current="page"{% endif %}>Existencias</a>
+  <a href="{% url 'inventory:movement_list' %}" class="tab" data-skeleton="tabla"{% if page == 'movement_list' %} aria-current="page"{% endif %}>Movimientos</a>
+  {% if can.inventory_create %}
+  <a href="{% url 'inventory:category_list' %}" class="tab" data-skeleton="tabla"{% if page == 'category_list' %} aria-current="page"{% endif %}>Categorías</a>
+  {% endif %}
+  {% endwith %}
+</nav>
