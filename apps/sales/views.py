@@ -906,6 +906,8 @@ def sale_cancel(request, pk):
             organization=request.organization,
             sale=sale,
             customer=sale.customer,
+            branch=sale.branch,
+            created_by=request.user,
             type='refund',
             amount=-recorded,
             description=f'Cancelación de venta {sale.number}',

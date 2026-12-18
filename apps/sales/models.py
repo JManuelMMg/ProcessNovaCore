@@ -232,6 +232,8 @@ class Sale(TenantAwareModel):
                 organization=self.organization,
                 sale=self,
                 customer=self.customer,
+                branch=self.branch,
+                created_by=self.created_by,
                 type='sale',
                 amount=self.total,
                 description=f"Ingreso por venta {self.number}",

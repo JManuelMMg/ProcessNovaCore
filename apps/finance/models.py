@@ -221,7 +221,28 @@ class InvoiceItem(TenantAwareModel):
         super().save(*args, **kwargs)
 
 
-class Income(TenantAwareModel):
+class Movement(models.Model):
+    """Lo común de un ingreso y un gasto: de qué sucursal es, quién lo anotó y si se anuló."""
+
+    branch = models.ForeignKey(
+        'users.Branch', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='%(class)ss', verbose_name='Sucursal',
+    )
+    created_by = models.ForeignKey(
+        'users.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    # Nada se borra: lo anulado se queda a la vista y deja de contar.
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by = models.ForeignKey(
+        'users.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    cancel_reason = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        abstract = True
+
+
+class Income(Movement, TenantAwareModel):
     INCOME_TYPE_CHOICES = [
         ('sale', 'Venta'),
         ('service', 'Servicio'),
@@ -245,8 +266,9 @@ class Income(TenantAwareModel):
         return f"Ingreso: ${self.amount} ({self.date})"
 
 
-class Expense(TenantAwareModel):
+class Expense(Movement, TenantAwareModel):
     CATEGORY_CHOICES = [
+        ('merchandise', 'Mercancía'),
         ('salaries', 'Salarios'),
         ('rent', 'Renta'),
         ('utilities', 'Servicios'),
