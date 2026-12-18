@@ -11,6 +11,7 @@ from core.permissions import permission_required, tenant_required
 from apps.sales.models import Sale
 from .models import Invoice, Income, Expense, Payment
 from .forms import InvoiceFromSaleForm
+from .scope import active, limit
 from . import cfdi as cfdi_service
 
 
@@ -169,22 +170,24 @@ def api_finance_stats(request):
     week_ago = today - timedelta(days=7)
     month_ago = today - timedelta(days=30)
 
+    def total(queryset, field='amount'):
+        return queryset.aggregate(Sum(field))[f'{field}__sum'] or 0
+
+    def mine(queryset):
+        return limit(queryset, request.user, org)
+
     # Datos de facturación
     total_invoices = Invoice.objects.for_org(org).count()
     stamped = Invoice.objects.for_org(org).filter(cfdi_status='stamped').count()
 
     # Datos de ingresos y gastos
-    total_income = Income.objects.for_org(org).aggregate(Sum('amount'))['amount__sum'] or 0
-    total_expense = Expense.objects.for_org(org).aggregate(Sum('amount'))['amount__sum'] or 0
-    income_month = Income.objects.for_org(org).filter(date__gte=month_ago).aggregate(Sum('amount'))['amount__sum'] or 0
-    expense_month = Expense.objects.for_org(org).filter(date__gte=month_ago).aggregate(Sum('amount'))['amount__sum'] or 0
+    incomes = active(mine(Income.objects.for_org(org)))
+    expenses = active(mine(Expense.objects.for_org(org)))
+    total_income = total(incomes)
+    total_expense = total(expenses)
 
     # Datos de ventas
-    total_sales = Sale.objects.for_org(org).filter(status='paid').aggregate(Sum('total'))['total__sum'] or 0
-    sales_count = Sale.objects.for_org(org).filter(status='paid').count()
-    sales_today = Sale.objects.for_org(org).filter(status='paid', created_at__date=today).aggregate(Sum('total'))['total__sum'] or 0
-    sales_week = Sale.objects.for_org(org).filter(status='paid', created_at__date__gte=week_ago).aggregate(Sum('total'))['total__sum'] or 0
-    sales_month = Sale.objects.for_org(org).filter(status='paid', created_at__date__gte=month_ago).aggregate(Sum('total'))['total__sum'] or 0
+    sales = mine(Sale.objects.for_org(org).filter(status='paid'))
 
     return JsonResponse({
         'total_invoices': total_invoices,
@@ -192,11 +195,11 @@ def api_finance_stats(request):
         'total_income': float(total_income),
         'total_expense': float(total_expense),
         'balance': float(total_income - total_expense),
-        'income_month': float(income_month),
-        'expense_month': float(expense_month),
-        'total_sales': float(total_sales),
-        'sales_count': sales_count,
-        'sales_today': float(sales_today),
-        'sales_week': float(sales_week),
-        'sales_month': float(sales_month)
+        'income_month': float(total(incomes.filter(date__gte=month_ago))),
+        'expense_month': float(total(expenses.filter(date__gte=month_ago))),
+        'total_sales': float(total(sales, 'total')),
+        'sales_count': sales.count(),
+        'sales_today': float(total(sales.filter(created_at__date=today), 'total')),
+        'sales_week': float(total(sales.filter(created_at__date__gte=week_ago), 'total')),
+        'sales_month': float(total(sales.filter(created_at__date__gte=month_ago), 'total')),
     })

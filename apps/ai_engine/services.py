@@ -440,11 +440,12 @@ def analizar_cliente_crm(organization, cliente_id=None):
     }
 
 
-def analizar_finanzas(organization, periodo_inicio=None, periodo_fin=None):
+def analizar_finanzas(organization, periodo_inicio=None, periodo_fin=None, user=None):
     """
     Analiza finanzas del período.
     """
     from apps.finance.models import Income, Expense
+    from apps.finance.scope import active, limit
     from django.db.models import Sum
     
     hoy = timezone.localdate()
@@ -464,6 +465,11 @@ def analizar_finanzas(organization, periodo_inicio=None, periodo_fin=None):
         date__lte=periodo_fin
     )
     
+    ingresos_qs, gastos_qs = active(ingresos_qs), active(gastos_qs)
+    if user:
+        ingresos_qs = limit(ingresos_qs, user, organization)
+        gastos_qs = limit(gastos_qs, user, organization)
+
     total_ingresos = float(ingresos_qs.aggregate(Sum('amount'))['amount__sum'] or 0)
     total_gastos = float(gastos_qs.aggregate(Sum('amount'))['amount__sum'] or 0)
     utilidad = total_ingresos - total_gastos
@@ -936,7 +942,10 @@ def chat_with_ai(user_message, conversation_history=None, user=None, organizatio
         elif function_name == "analizar_cliente_crm":
             tool_response = analizar_cliente_crm(organization, **function_args)
         elif function_name == "analizar_finanzas":
-            tool_response = analizar_finanzas(organization, **function_args)
+            # Del modelo solo se aceptan las fechas; quién pregunta lo pone el servidor.
+            periodo = {key: value for key, value in function_args.items()
+                       if key in ('periodo_inicio', 'periodo_fin')}
+            tool_response = analizar_finanzas(organization, user=user, **periodo)
         elif function_name == "recomendar_precios":
             tool_response = recomendar_precios(organization, **function_args)
         elif function_name == "analizar_rrhh":

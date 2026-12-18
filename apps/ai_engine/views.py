@@ -155,7 +155,9 @@ def api_analizar_finanzas(request):
         data = json.loads(request.body)
         periodo_inicio = data.get('periodo_inicio')
         periodo_fin = data.get('periodo_fin')
-        resultado = analizar_finanzas(request.organization, periodo_inicio=periodo_inicio, periodo_fin=periodo_fin)
+        resultado = analizar_finanzas(
+            request.organization, periodo_inicio=periodo_inicio, periodo_fin=periodo_fin,
+            user=request.user)
         return JsonResponse(resultado)
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=500)
