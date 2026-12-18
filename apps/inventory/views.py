@@ -18,6 +18,7 @@ from apps.sales.pricing import CENT, MAX_MONEY
 from core.permissions import permission_required, tenant_required
 from .models import Product, ProductPresentation, Stock, StockMovement, Category
 from .forms import ProductForm, CategoryForm, PresentationFormSet
+from .profiles import merge
 from .services import add_stock, barcode_in_use, read_quantity
 from .units import UNITS, QuantityError, capture_units_for, format_quantity
 
@@ -165,6 +166,7 @@ def _product_page(request, product=None):
         'form': form,
         'presentations': presentations,
         'categories': Category.objects.for_org(request.organization),
+        'presentation_names': merge(request.organization.business_types).presentations,
     }
     if editing:
         context.update(product=product, editing=True)

@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block title %}{% if editing %}Editar Producto — {{ product.name }}{% else %}Nuevo Producto{% endif %} - ProcessNova{% endblock %}
 {% block content %}
 <div class="mb-8">
@@ -6,8 +7,11 @@
     <h1 class="text-3xl font-bold text-gray-800 mt-4">{% if editing %}Editar Producto — {{ product.name }}{% else %}Nuevo Producto{% endif %}</h1>
 </div>
 <div class="bg-white rounded-xl shadow-md p-8 max-w-2xl">
-    <form method="post" id="product-form">
+    <form method="post" id="product-form"{% if not editing %} data-suggest-unit{% endif %}>
         {% csrf_token %}
+        <datalist id="presentation-names">
+            {% for name in presentation_names %}<option value="{{ name }}">{% endfor %}
+        </datalist>
         {% if form.errors or presentations.total_error_count %}
         <div class="mb-4 p-3 bg-red-50 text-red-700 rounded-lg text-sm" role="alert">
             {% for field in form %}{% for e in field.errors %}<p>{{ field.label }}: {{ e }}</p>{% endfor %}{% endfor %}
@@ -130,6 +134,7 @@
 
 <script src="/static/js/html5-qrcode.min.js"></script>
 <script src="/static/js/barcode-scanner.js"></script>
+<script src="{% static 'js/pn-unit-suggest.js' %}"></script>
 <script>
 const csrfToken = '{{ csrf_token }}';
 let scanner = null;

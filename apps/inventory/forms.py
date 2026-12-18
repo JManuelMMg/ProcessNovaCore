@@ -4,6 +4,7 @@ from django import forms
 from django.db.models import Q
 
 from .models import Category, Product, ProductPresentation
+from .profiles import ordered_unit_choices
 from .services import barcode_in_use
 from .units import UNIT_CHOICES, QuantityError, parse_quantity
 
@@ -51,6 +52,22 @@ class CategoryForm(forms.ModelForm):
             self.fields['parent'].queryset = Category.objects.for_org(organization)
 
 
+class CategorySelect(forms.Select):
+    """Selector de categoría que lleva en cada opción la unidad que sugiere."""
+
+    # {id de categoría en texto: código de unidad}; lo llena cada formulario.
+    units: dict[str, str] = {}
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(
+            name, value, label, selected, index, subindex=subindex, attrs=attrs,
+        )
+        unit = self.units.get(str(getattr(value, 'value', value)))
+        if unit:
+            option['attrs']['data-unit'] = unit
+        return option
+
+
 class ProductForm(forms.ModelForm):
     # Texto: los decimales que admite dependen de la unidad base elegida.
     initial_stock = forms.CharField(
@@ -92,7 +109,7 @@ class ProductForm(forms.ModelForm):
             'tax_rate': forms.NumberInput(attrs={
                 'class': INPUT, 'step': '0.01', 'min': '0', 'max': '100',
             }),
-            'category': forms.Select(attrs={'class': INPUT, 'id': 'id_category'}),
+            'category': CategorySelect(attrs={'class': INPUT, 'id': 'id_category'}),
         }
 
     def __init__(self, *args, organization=None, **kwargs):
@@ -101,7 +118,13 @@ class ProductForm(forms.ModelForm):
         self.fields['category'].required = False
         self.fields['category'].empty_label = '— Seleccionar categoría —'
         if organization:
-            self.fields['category'].queryset = Category.objects.for_org(organization)
+            categories = Category.objects.for_org(organization)
+            self.fields['category'].queryset = categories
+            self.fields['category'].widget.units = {
+                str(pk): unit
+                for pk, unit in categories.exclude(default_unit='').values_list('pk', 'default_unit')
+            }
+            self.fields['base_unit'].choices = ordered_unit_choices(organization.business_types)
         for field in self.fields.values():
             if hasattr(field.widget, 'attrs') and 'class' not in field.widget.attrs:
                 field.widget.attrs['class'] = INPUT
@@ -190,7 +213,10 @@ class PresentationForm(forms.ModelForm):
             'is_active': 'Activa',
         }
         widgets = {
-            'name': forms.TextInput(attrs={'class': INPUT, 'placeholder': 'Ej: Caja 24, Bulto 50 kg'}),
+            'name': forms.TextInput(attrs={
+                'class': INPUT, 'placeholder': 'Ej: Caja 24, Bulto 50 kg',
+                'list': 'presentation-names',
+            }),
             'factor': forms.NumberInput(attrs={'class': INPUT, 'step': '0.001', 'min': '0.001'}),
             'barcode': forms.TextInput(attrs={'class': INPUT}),
             'price': forms.NumberInput(attrs={
