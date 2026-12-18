@@ -260,6 +260,7 @@
 /* Sin movimiento: el logo se ve completo (es su estado por omisión), sin brillo ni barra fluida. */
 @media (prefers-reduced-motion: reduce) {
   .sk { animation: none; }
+  .animate-spin { animation: none; }
   .logo-draw.go .d,
   .logo-draw.go .orb,
   .logo-draw.go .wm,

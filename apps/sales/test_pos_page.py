@@ -1271,7 +1271,8 @@ class PosScreenTests(PageTestCase):
         self.assertTrue(out['atOnce'][1])
         self.assertIn('Refresco', out['atOnce'][2])
         self.assertEqual(out['waiting'][0], 1)
-        self.assertIn('vacía', out['waiting'][1])
+        # La línea ya se ve, marcada como sin confirmar.
+        self.assertIn('Confirmando', out['waiting'][1])
         self.assertEqual(out['blocked'][0], 1)
         self.assertIn('vuelve a pulsar Cobrar', out['blocked'][1])
         for text in ('Refresco agregado', 'vuelve a pulsar Cobrar'):
@@ -1671,6 +1672,59 @@ class PosKeypadTests(PageTestCase):
             return [pos.el('amount-paid').value, pos.el('scan-quantity').value];
         ''')
         self.assertEqual([str(value) for value in out], ['5', '3'])
+
+    def test_a_line_shows_at_once_while_the_server_answers(self):
+        out = self.fresh('''
+            const release = pos.server.hold('add-to-cart');
+            await pos.scan('soda-1');
+            const waiting = [pos.cartText(), pos.text('cart-total')];
+            await pos.run('checkout()');
+            await settle();
+            const held = pos.server.sent('checkout').length;
+            release();
+            await settle();
+            return {waiting, held, cart: pos.cartText(), total: pos.text('cart-total')};
+        ''')
+        self.assertIn('Confirmando', out['waiting'][0])
+        self.assertIn(self.soda.name, out['waiting'][0])
+        self.assertEqual(out['waiting'][1], out['total'])
+        self.assertNotEqual(out['total'], '$0.00')
+        self.assertEqual(out['held'], 0)
+        self.assertNotIn('Confirmando', out['cart'])
+
+    def test_a_rejected_line_disappears_and_says_why(self):
+        out = self.fresh('''
+            const release = pos.server.hold('add-to-cart');
+            pos.server.fail('add-to-cart',
+                {status: 400, body: {error: 'Stock insuficiente. Disponible: 0'}});
+            await pos.scan('soda-1');
+            const waiting = pos.cartText();
+            release();
+            await settle();
+            return {waiting, cart: pos.cartText(), total: pos.text('cart-total'),
+                    feedback: pos.text('scan-feedback')};
+        ''')
+        self.assertIn('Confirmando', out['waiting'])
+        self.assertIn('La venta está vacía', out['cart'])
+        self.assertEqual(out['total'], '$0.00')
+        self.assertIn('Stock insuficiente', out['feedback'])
+
+    def test_a_removed_line_leaves_at_once_and_returns_if_refused(self):
+        out = self.fresh('''
+            await pos.scan('soda-1');
+            const full = pos.text('cart-total');
+            const release = pos.server.hold('remove-from-cart');
+            pos.server.fail('remove-from-cart', {status: 400, body: {error: 'No se pudo quitar.'}});
+            pos.run('removeLine(serverCart.items[0].key)');
+            await settle();
+            const waiting = [pos.cartText(), pos.text('cart-total')];
+            release();
+            await settle();
+            return {full, waiting, after: pos.text('cart-total')};
+        ''')
+        self.assertIn('La venta está vacía', out['waiting'][0])
+        self.assertEqual(out['waiting'][1], '$0.00')
+        self.assertEqual(out['after'], out['full'])
 
     def test_charging_waits_for_an_unfinished_capture(self):
         out = self.fresh('''

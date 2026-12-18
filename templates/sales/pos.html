@@ -260,6 +260,7 @@ let checkoutBusy = false;
 let paintingCart = false;
 let paintedLines = [];           // lo último pintado, para saber qué línea cambió
 let pendingChanges = [];         // lo pedido que la venta en pantalla todavía no refleja
+let optimisticChanges = [];      // agregar o quitar, pintado antes de que el servidor conteste
 let payHeld = false;             // se pulsó Cobrar con algo pendiente: avisar al terminar
 let typedChanges = 0;            // cantidades escritas sin aplicar: Cobrar las espera
 let requestQueue = Promise.resolve();
@@ -536,13 +537,18 @@ async function loadCart() {
 }
 
 // Cambia la venta del servidor. Devuelve el problema, o '' si se aplicó.
-async function sendCartChange(url, body) {
+// change: lo pintado por adelantado, que la respuesta sustituye.
+async function sendCartChange(url, body, change) {
+    const settle = () => {
+        optimisticChanges = optimisticChanges.filter((item) => item !== change);
+    };
     let problem;
     try {
         const { ok, data } = await apiRequest(url, body);
         if (ok && data.cart) {
             // El servidor aceptó un cambio: lo que muestra es la venta en curso.
             checkoutUnanswered = false;
+            settle();
             setServerCart(data.cart);
             return '';
         }
@@ -551,7 +557,8 @@ async function sendCartChange(url, body) {
         unconfirmedChange = true;
         problem = error.message;
     }
-    await loadCart();
+    settle();
+    if (!await loadCart()) render();
     showScanFeedback(problem, 'error');
     return problem;
 }
@@ -675,6 +682,43 @@ function renderPending() {
     el.classList.toggle('hidden', !pendingChanges.length);
 }
 
+// Cómo se verá la línea mientras el servidor contesta. Si no se puede calcular aquí,
+// no se pinta: el servidor dará el motivo.
+function previewLine(product, options) {
+    try {
+        return { ...PosCart.addLine([], product, options)[0], pending: true };
+    } catch (error) {
+        if (!(error instanceof PosCart.CartError)) throw error;
+        return null;
+    }
+}
+
+function showOptimistic(change) {
+    optimisticChanges.push(change);
+    render();
+    return change;
+}
+
+function hideOptimistic(change) {
+    if (!optimisticChanges.includes(change)) return;
+    optimisticChanges = optimisticChanges.filter((item) => item !== change);
+    render();
+}
+
+// La venta que se pinta: la confirmada más lo que va en camino. Las reglas usan
+// currentLines() y currentTotals(), que solo cambian cuando contesta el servidor.
+function shownLines() {
+    if (cartMode !== 'server' || !optimisticChanges.length) return currentLines();
+    const removed = new Set(optimisticChanges.map((change) => change.removed));
+    return [...serverCart.items.filter((line) => !removed.has(line.key)),
+        ...optimisticChanges.filter((change) => change.line).map((change) => change.line)];
+}
+
+function shownTotals() {
+    const lines = shownLines();
+    return lines === currentLines() ? currentTotals() : PosCart.totals(lines);
+}
+
 // saleType: el modo elegido cuando se pidió el producto.
 function addLine(product, options, saleType = currentSaleType) {
     setKeypadTarget('quantity');
@@ -683,6 +727,7 @@ function addLine(product, options, saleType = currentSaleType) {
     reviewNeeded = '';
     const done = startPending(`Agregando ${product.name}...`);
     showScanFeedback(`Agregando ${product.name}...`);
+    const change = showOptimistic({ line: previewLine(product, { ...options, saleType }) });
     return enqueue(async () => {
         await updateCartMode();
         if (cartMode === 'local') {
@@ -701,9 +746,12 @@ function addLine(product, options, saleType = currentSaleType) {
         if (presentationId !== null) body.presentation_id = presentationId;
         if (options.amount !== undefined) body.amount = options.amount;
         else body.quantity = options.quantity;
-        const problem = await sendCartChange('/sales/api/add-to-cart/', body);
+        const problem = await sendCartChange('/sales/api/add-to-cart/', body, change);
         if (!problem) showScanFeedback(added, 'ok');
-    }).finally(done);
+    }).finally(() => {
+        hideOptimistic(change);
+        done();
+    });
 }
 
 // Un cobro que ya esperaba una cantidad no sigue si esta no se aplicó.
@@ -782,6 +830,7 @@ function removeLine(key) {
     reviewNeeded = '';
     focusScanner(true);
     const done = startPending('Actualizando la venta...');
+    const change = showOptimistic({ removed: key });
     return enqueue(async () => {
         await updateCartMode();
         const index = currentLines().findIndex((line) => line.key === key);
@@ -791,13 +840,16 @@ function removeLine(key) {
         }
         if (cartMode === 'server') {
             await sendCartChange(
-                '/sales/api/remove-from-cart/', { item_id: currentLines()[index].id });
+                '/sales/api/remove-from-cart/', { item_id: currentLines()[index].id }, change);
             return;
         }
         removeLocalLine(index);
         render();
         await updateCartMode();
-    }).finally(done);
+    }).finally(() => {
+        hideOptimistic(change);
+        done();
+    });
 }
 
 function clearCart() {
@@ -834,7 +886,7 @@ function render() {
     byId('local-sale-notice').classList.toggle(
         'hidden', !(cartMode === 'local' && localCart.length && navigator.onLine));
     renderTotals();
-    paintCart(currentLines());
+    paintCart(shownLines());
 }
 
 function renderCartItems(lines) {
@@ -871,7 +923,21 @@ function paintCart(lines) {
     }
 }
 
+// La línea que el servidor todavía no confirma: sin controles, no existe allá.
+function renderPendingLine(line) {
+    const card = element('div', 'mb-3 flex items-center justify-between gap-3 rounded-lg border border-dashed border-brand-500 bg-brand-50 p-3');
+    const info = element('div', 'min-w-0');
+    const status = element('div', 'flex items-center gap-2 text-sm text-slate-600');
+    status.append(
+        element('span', 'h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-brand-500 border-t-transparent'),
+        element('span', '', `${PosCart.describeQuantity(line)} x ${money(line.unit_price)} · Confirmando…`));
+    info.append(element('div', 'truncate font-semibold', line.product_name), status);
+    card.append(info, element('div', 'shrink-0 font-bold', money(line.total)));
+    return card;
+}
+
 function renderCartLine(line) {
+    if (line.pending) return renderPendingLine(line);
     const card = element('div', 'mb-3 rounded-lg border border-slate-200 bg-white p-3 shadow-sm');
 
     const head = element('div', 'flex items-start justify-between gap-3');
@@ -919,11 +985,11 @@ function renderCartLine(line) {
 }
 
 function renderTotals() {
-    const totals = currentTotals();
+    const totals = shownTotals();
     byId('cart-subtotal').textContent = money(totals.subtotal);
     byId('cart-tax').textContent = money(totals.tax);
     byId('cart-total').textContent = money(totals.total);
-    const empty = currentLines().length === 0;
+    const empty = shownLines().length === 0;
     const button = byId('checkout-btn');
     button.disabled = checkoutBusy || empty;
     if (checkoutBusy) button.textContent = 'Procesando...';
@@ -935,7 +1001,7 @@ function renderTotals() {
 
 function updateChange() {
     const paid = parseFloat(byId('amount-paid').value) || 0;
-    const change = paid - currentTotals().total;
+    const change = paid - shownTotals().total;
     if (paid > 0 && change >= 0) {
         byId('change-display').classList.remove('hidden');
         byId('change-amount').textContent = change.toFixed(2);
@@ -945,7 +1011,7 @@ function updateChange() {
 }
 
 function fillPaidAmount() {
-    byId('amount-paid').value = currentTotals().total.toFixed(2);
+    byId('amount-paid').value = shownTotals().total.toFixed(2);
     updateChange();
 }
 
