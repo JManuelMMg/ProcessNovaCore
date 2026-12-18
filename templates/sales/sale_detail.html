@@ -51,7 +51,7 @@
     <div class="mt-6 flex gap-3 flex-wrap">
         <button onclick="window.print()" class="px-6 py-3 bg-gray-800 text-white rounded-xl hover:bg-gray-900 font-semibold transition">Imprimir</button>
         {% if can.finance %}
-        <a href="{% url 'finance:invoice_from_sale' sale.pk %}" class="px-6 py-3 bg-green-600 text-white rounded-xl hover:bg-green-700 font-semibold transition">Generar Factura CFDI</a>
+        <a href="{% url 'finance:invoice_from_sale' sale.pk %}" class="px-6 py-3 bg-green-600 text-white rounded-xl hover:bg-green-700 font-semibold transition">Generar factura</a>
         {% endif %}
         {% if can_cancel %}
         <form method="post" action="{% url 'sales:sale_cancel' sale.pk %}" onsubmit="return confirm('¿Estás seguro de que deseas cancelar esta venta? Esta acción revertirá el inventario y no se puede deshacer.')" class="inline">

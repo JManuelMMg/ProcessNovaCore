@@ -8,7 +8,8 @@ from django.utils import timezone
 from apps.users.models import Branch, Organization
 from apps.users.testing import TenantTestCase
 
-from .models import Expense, Income
+from . import cfdi
+from .models import Expense, Income, Invoice
 from .templatetags.money import money
 
 D = Decimal
@@ -280,3 +281,43 @@ class IncomeTests(MoneyCase):
         self.assertEqual((edit.status_code, void.status_code), (404, 404))
         income.refresh_from_db()
         self.assertIsNone(income.cancelled_at)
+
+
+class NoStampTests(TenantTestCase):
+    """Nada timbra de verdad todavía: ninguna pantalla puede decir lo contrario."""
+
+    def invoice(self):
+        invoice = cfdi.create_invoice_from_sale(self.paid_sale(), self.customer, self.org)
+        invoice.cfdi_status = invoice.status = 'stamped'
+        invoice.cfdi_uuid = 'ABCD-FALSO-1234'
+        invoice.xml_content = '<cfdi/>'
+        invoice.save()
+        return invoice
+
+    def test_invoices_say_they_are_not_stamped(self):
+        invoice = self.invoice()
+        detail = self.client.get(reverse('finance:invoice_detail', args=[invoice.pk]))
+        self.assertContains(detail, 'Sin timbrar · sin validez fiscal')
+        for text in ('Timbrar CFDI', 'Descargar XML', 'ABCD-FALSO-1234', 'Timbrada'):
+            self.assertNotContains(detail, text)
+        listing = self.client.get(reverse('finance:invoice_list'))
+        self.assertContains(listing, 'Sin validez fiscal')
+        self.assertContains(listing, 'Emitida')
+        self.assertNotContains(listing, 'Timbrada')
+
+    def test_stamp_and_xml_addresses_are_gone(self):
+        invoice = self.invoice()
+        for action in ('stamp', 'xml'):
+            url = f'/finance/invoices/{invoice.pk}/{action}/'
+            self.assertEqual(self.client.post(url).status_code, 404, url)
+
+    def test_a_sale_is_not_invoiced_twice(self):
+        sale = self.paid_sale()
+        url = reverse('finance:invoice_from_sale', args=[sale.pk])
+        self.client.post(url, {'customer': self.customer.pk})
+        invoice = Invoice.objects.get()
+        for response in (self.client.get(url), self.client.post(url, {'customer': self.customer.pk})):
+            self.assertRedirects(
+                response, reverse('finance:invoice_detail', args=[invoice.pk]),
+                fetch_redirect_response=False)
+        self.assertEqual(Invoice.objects.count(), 1)

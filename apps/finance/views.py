@@ -3,7 +3,7 @@ from django.urls import reverse
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db.models import Count, Q, Sum
-from django.http import HttpResponse, JsonResponse
+from django.http import JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 from django.utils import timezone
 from dataclasses import dataclass
@@ -95,44 +95,15 @@ def invoice_detail(request, pk):
 @login_required
 @tenant_required
 @permission_required('finance')
-@require_POST
-def invoice_stamp(request, pk):
-    invoice = get_object_or_404(_invoices_qs(request), pk=pk)
-    if invoice.cfdi_status == 'stamped':
-        messages.info(request, 'Esta factura ya está timbrada.')
-        return redirect('finance:invoice_detail', pk=pk)
-    try:
-        result = cfdi_service.stamp_cfdi(invoice, request.organization)
-        messages.success(request, f'CFDI timbrado. UUID: {result["uuid"]}')
-    except ValueError as e:
-        messages.error(request, str(e))
-    return redirect('finance:invoice_detail', pk=pk)
-
-
-@login_required
-@tenant_required
-@permission_required('finance')
-def invoice_download_xml(request, pk):
-    invoice = get_object_or_404(_invoices_qs(request), pk=pk)
-    if not invoice.xml_content:
-        messages.error(request, 'La factura no tiene XML generado.')
-        return redirect('finance:invoice_detail', pk=pk)
-    response = HttpResponse(invoice.xml_content, content_type='application/xml')
-    response['Content-Disposition'] = f'attachment; filename="CFDI_{invoice.number}.xml"'
-    return response
-
-
-@login_required
-@tenant_required
-@permission_required('finance')
 def invoice_from_sale(request, sale_id):
     sale = get_object_or_404(
         Sale.objects.for_org(request.organization).filter(status='paid'),
         id=sale_id,
     )
-    if sale.invoices.filter(cfdi_status='stamped').exists():
-        messages.info(request, 'Esta venta ya tiene factura timbrada.')
-        return redirect('sales:sale_detail', pk=sale_id)
+    existing = sale.invoices.exclude(status='cancelled').first()
+    if existing:
+        messages.info(request, 'Esta venta ya tiene factura.')
+        return redirect('finance:invoice_detail', pk=existing.pk)
 
     if request.method == 'POST':
         form = InvoiceFromSaleForm(request.POST, organization=request.organization)
@@ -141,7 +112,7 @@ def invoice_from_sale(request, sale_id):
             invoice = cfdi_service.create_invoice_from_sale(
                 sale, customer, request.organization
             )
-            messages.success(request, f'Factura {invoice.number} creada. Puedes timbrarla ahora.')
+            messages.success(request, f'Factura {invoice.number} creada.')
             return redirect('finance:invoice_detail', pk=invoice.pk)
     else:
         form = InvoiceFromSaleForm(organization=request.organization)

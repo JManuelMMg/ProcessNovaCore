@@ -1,5 +1,4 @@
 import re
-import uuid
 from decimal import ROUND_HALF_UP, Decimal
 from xml.etree.ElementTree import Element, SubElement, tostring
 from django.db import transaction
@@ -16,7 +15,7 @@ def _fmt(value):
 
 
 def generate_cfdi_xml(invoice, organization):
-    """Genera XML CFDI 4.0 (estructura base, listo para timbrado con PAC).
+    """Genera XML CFDI 4.0 (estructura base para un PAC; hoy nada se timbra).
 
     SubTotal es la suma de los importes antes de descuentos. Los descuentos de
     venta (invoice.discount, con impuesto incluido) solo van en el Descuento del
@@ -94,31 +93,6 @@ def generate_cfdi_xml(invoice, organization):
 
     xml_str = '<?xml version="1.0" encoding="UTF-8"?>\n' + tostring(root, encoding='unicode')
     return xml_str
-
-
-def stamp_cfdi(invoice, organization):
-    """
-    Simula timbrado CFDI generando UUID y XML.
-    En producción, enviar xml a un PAC (Finkok, SW Sapien, etc.).
-    """
-    if not invoice.items.exists():
-        raise ValueError('La factura no tiene conceptos')
-
-    xml = generate_cfdi_xml(invoice, organization)
-    cfdi_uuid = str(uuid.uuid4()).upper()
-
-    invoice.xml_content = xml
-    invoice.cfdi_uuid = cfdi_uuid
-    invoice.cfdi_status = 'stamped'
-    invoice.status = 'stamped'
-    invoice.stamped_at = timezone.now()
-    invoice.save()
-
-    return {
-        'uuid': cfdi_uuid,
-        'xml': xml,
-        'stamped_at': invoice.stamped_at.isoformat(),
-    }
 
 
 def _unit_key(item):

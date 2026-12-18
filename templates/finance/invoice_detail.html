@@ -5,11 +5,7 @@
 <div class="mb-8">
     <a href="{% url 'finance:invoice_list' %}" class="text-green-600 hover:text-green-900 mb-4 inline-flex items-center gap-2">← Volver a facturas</a>
     <h1 class="text-3xl font-bold text-gray-800 mt-4">Factura {{ invoice.number }}</h1>
-    {% if invoice.cfdi_status == 'stamped' %}
-    <span class="inline-block mt-2 px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm font-medium">CFDI Timbrada</span>
-    {% else %}
-    <span class="inline-block mt-2 px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-sm font-medium">Pendiente de timbrar</span>
-    {% endif %}
+    <span class="pill pill-warn mt-2">Sin timbrar · sin validez fiscal</span>
 </div>
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
     <div class="bg-white rounded-xl shadow-md p-6">
@@ -20,9 +16,6 @@
             <div class="flex justify-between"><dt class="text-gray-500">Fecha</dt><dd>{{ invoice.date }}</dd></div>
             <div class="flex justify-between"><dt class="text-gray-500">Uso CFDI</dt><dd>{{ invoice.uso_cfdi }}</dd></div>
             <div class="flex justify-between"><dt class="text-gray-500">Forma de pago</dt><dd>{{ invoice.forma_pago }}</dd></div>
-            {% if invoice.cfdi_uuid %}
-            <div class="flex justify-between"><dt class="text-gray-500">UUID</dt><dd class="text-xs break-all">{{ invoice.cfdi_uuid }}</dd></div>
-            {% endif %}
             {% if invoice.sale %}
             <div class="flex justify-between"><dt class="text-gray-500">Venta origen</dt><dd><a href="{% url 'sales:sale_detail' invoice.sale.pk %}" class="text-brand-600">#{{ invoice.sale.id }}</a></dd></div>
             {% endif %}
@@ -37,17 +30,6 @@
             <div class="flex justify-between"><span>Descuento</span><span>-${{ invoice.discount }}</span></div>
             {% endif %}
             <div class="flex justify-between text-lg font-bold border-t pt-2"><span>Total</span><span class="text-green-600">${{ invoice.total }}</span></div>
-        </div>
-        <div class="mt-6 flex flex-wrap gap-2">
-            {% if invoice.cfdi_status != 'stamped' %}
-            <form method="post" action="{% url 'finance:invoice_stamp' invoice.pk %}">
-                {% csrf_token %}
-                <button type="submit" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm font-semibold">Timbrar CFDI</button>
-            </form>
-            {% endif %}
-            {% if invoice.xml_content %}
-            <a href="{% url 'finance:invoice_download_xml' invoice.pk %}" class="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-800 text-sm font-semibold">Descargar XML</a>
-            {% endif %}
         </div>
     </div>
 </div>

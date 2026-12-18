@@ -3,7 +3,7 @@
 {% block content %}
 <div class="mb-8">
     <a href="{% url 'sales:sale_detail' sale.pk %}" class="text-green-600">← Volver a venta</a>
-    <h1 class="text-3xl font-bold text-gray-800 mt-4">Generar Factura CFDI</h1>
+    <h1 class="text-3xl font-bold text-gray-800 mt-4">Generar factura</h1>
     <p class="text-gray-600">Venta #{{ sale.id }} — Total: ${{ sale.total }}</p>
 </div>
 <div class="bg-white rounded-xl shadow-md p-8 max-w-lg">
