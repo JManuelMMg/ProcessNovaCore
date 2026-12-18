@@ -1,36 +1,46 @@
 {% extends 'base.html' %}
+{% load money %}
 {% block title %}Finanzas - Gastos{% endblock %}
 {% block content %}
-<div class="mb-8">
-    <h1 class="text-3xl font-bold text-gray-800 mb-2">Gastos</h1>
-    <p class="text-gray-600">Registro de gastos</p>
-</div>
-<div class="bg-white rounded-xl shadow-md overflow-hidden">
-    {% if expenses %}
-    <table class="w-full">
-        <thead class="bg-gray-50">
-            <tr>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Fecha</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Categoría</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Monto</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Descripción</th>
-            </tr>
-        </thead>
-        <tbody class="divide-y divide-gray-200">
-            {% for expense in expenses %}
-            <tr class="hover:bg-gray-50">
-                <td class="px-6 py-4 text-sm text-gray-600">{{ expense.date }}</td>
-                <td class="px-6 py-4 text-sm text-gray-600">{{ expense.get_category_display }}</td>
-                <td class="px-6 py-4 text-sm font-medium text-red-600">${{ expense.amount }}</td>
-                <td class="px-6 py-4 text-sm text-gray-600">{{ expense.description }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    {% else %}
-    <div class="px-6 py-16 text-center">
-        <p class="text-gray-500 text-lg">No hay gastos registrados</p>
+{% include 'finance/_head.html' %}
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+    {% include 'finance/_form.html' with new_title='Anotar gasto' edit_title='Corregir gasto' save_label='Guardar gasto' %}
+
+    <div class="card self-start overflow-x-auto lg:col-span-2">
+        <div class="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3">
+            <h2 class="card-title">Gastos de {{ period.month|date:"F"|lower }}</h2>
+            <p class="font-bold">{{ total|money }}</p>
+        </div>
+        {% if movements %}
+        <table class="tabla">
+            <thead><tr><th>Fecha</th><th>Categoría y nota</th><th>Sucursal</th><th class="num">Monto</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+            <tbody>
+                {% for movement in movements %}
+                <tr>
+                    <td data-th="Fecha">{{ movement.date|date:"j M"|lower }}</td>
+                    <td>
+                        {% if movement.cancelled_at %}<span class="pill pill-err">Anulado</span>{% endif %}
+                        <span class="font-semibold{% if movement.cancelled_at %} line-through{% endif %}">{{ movement.get_category_display }}</span>
+                        {% if movement.description %}<span class="block text-gray-500">{{ movement.description }}</span>{% endif %}
+                        {% if movement.cancelled_at %}<span class="block text-gray-500">{{ movement.cancel_reason }}. Lo anuló {{ movement.cancelled_by.username|default:"—" }} el {{ movement.cancelled_at|date:"j M"|lower }}.</span>{% endif %}
+                    </td>
+                    <td data-th="Sucursal">{{ movement.branch.name|default:"Sin sucursal" }}</td>
+                    <td data-th="Monto" class="num font-semibold{% if movement.cancelled_at %} text-gray-500 line-through{% endif %}">{{ movement.amount|money }}</td>
+                    <td class="num">
+                        {% if not movement.cancelled_at %}
+                        <a href="{% url 'finance:expense_edit' movement.pk %}?{{ period.query }}" class="btn btn-ghost">Corregir</a>
+                        <button type="button" class="btn btn-ghost" data-void="{% url 'finance:expense_void' movement.pk %}?{{ period.query }}" data-what="{{ movement.get_category_display }}, {{ movement.amount|money }}">Anular</button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="page-sub border-t border-line px-4 py-3">Los anulados se quedan a la vista y no cuentan en ningún total.</p>
+        {% else %}
+        <p class="empty">No hay gastos anotados este mes.</p>
+        {% endif %}
     </div>
-    {% endif %}
 </div>
+{% include 'finance/_void_dialog.html' %}
 {% endblock %}

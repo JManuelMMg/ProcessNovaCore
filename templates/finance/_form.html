@@ -1,0 +1,15 @@
+<form method="post" class="card space-y-3 self-start p-5" data-once>
+    {% csrf_token %}
+    <h2 class="card-title">{% if editing %}{{ edit_title }}{% else %}{{ new_title }}{% endif %}</h2>
+    {% if note %}<p class="page-sub">{{ note }}</p>{% endif %}
+    {% if form.non_field_errors %}<p class="alert alert-error">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+    {% for field in form %}
+    <div>
+        <label class="label" for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <span class="font-normal text-gray-500">(opcional)</span>{% endif %}</label>
+        {{ field }}
+        {% for error in field.errors %}<p class="mt-1 text-sm text-err">{{ error }}</p>{% endfor %}
+    </div>
+    {% endfor %}
+    <button type="submit" class="btn btn-primary min-h-12 w-full">{% if editing %}Guardar cambios{% else %}{{ save_label }}{% endif %}</button>
+    {% if editing %}<a href="{{ base_url }}?{{ period.query }}" class="btn btn-ghost w-full">No cambiar nada</a>{% endif %}
+</form>

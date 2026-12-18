@@ -1,17 +1,19 @@
 from django.shortcuts import render, get_object_or_404, redirect
+from django.urls import reverse
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.db.models import Q, Sum
+from django.db.models import Count, Q, Sum
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 from django.utils import timezone
+from dataclasses import dataclass
 from datetime import timedelta
 
 from core.permissions import permission_required, tenant_required
 from apps.sales.models import Sale
 from apps.users.models import Branch
 from .models import Invoice, Income, Expense, Payment
-from .forms import InvoiceFromSaleForm
+from .forms import ExpenseForm, IncomeForm, InvoiceFromSaleForm
 from .scope import Period, active, limit
 from . import cfdi as cfdi_service
 
@@ -150,20 +152,137 @@ def invoice_from_sale(request, sale_id):
     })
 
 
-@login_required
-@tenant_required
-@permission_required('finance')
+@dataclass(frozen=True)
+class Kind:
+    """Lo que cambia entre la pantalla de gastos y la de ingresos."""
+
+    model: type
+    form: type
+    name: str
+    saved: str
+    initial: dict
+
+
+EXPENSE = Kind(Expense, ExpenseForm, 'expense', 'Gasto guardado.', {})
+INCOME = Kind(Income, IncomeForm, 'income', 'Ingreso guardado.', {'type': 'service'})
+
+
+def _finance_view(view):
+    return login_required(tenant_required(permission_required('finance')(view)))
+
+
+def _editable(kind, period):
+    """Los que se pueden corregir o anular aquí; los de la caja se cancelan en Ventas."""
+    queryset = kind.model.objects.for_org(period.organization)
+    if period.restricted:
+        queryset = queryset.filter(branch=period.branch)
+    return queryset.exclude(FROM_SALES) if kind.model is Income else queryset
+
+
+def _income_rows(period, movements):
+    """Los anotados a mano y, de la caja, un renglón por día y sucursal."""
+    sales = (
+        active(period.movements(Income)).filter(FROM_SALES).order_by()
+        .values('date', 'branch_id', 'branch__name')
+        .annotate(total=Sum('amount'), count=Count('pk', filter=Q(type='sale')),
+                  cancellations=Count('pk', filter=Q(type='refund')))
+    )
+    rows = [{**day, 'branch': day['branch__name']} for day in sales]
+    rows += [
+        {'date': movement.date, 'total': movement.amount, 'movement': movement,
+         'branch': movement.branch.name if movement.branch else None}
+        for movement in movements.exclude(FROM_SALES)
+    ]
+    return sorted(rows, key=lambda row: row['date'], reverse=True)
+
+
+def _movement_page(request, kind, pk=None):
+    """Lista del mes y, al lado, el formulario para anotar o corregir."""
+    period = Period.from_request(request)
+    list_url = reverse(f'finance:{kind.name}_list')
+    instance = get_object_or_404(active(_editable(kind, period)), pk=pk) if pk else None
+    initial = None if instance else {
+        'date': period.today, 'branch': period.branch or request.branch, **kind.initial}
+    form = kind.form(
+        request.POST if request.method == 'POST' else None, instance=instance, initial=initial,
+        organization=period.organization, restricted=period.restricted)
+
+    if request.method == 'POST' and form.is_valid():
+        movement = form.save(commit=False)
+        movement.organization = period.organization
+        if period.restricted:
+            movement.branch = period.branch
+        elif period.branch:
+            period.branch = movement.branch  # que lo recién guardado quede a la vista
+        if instance is None:
+            movement.created_by = request.user
+        movement.save()
+        messages.success(request, kind.saved)
+        return redirect(f'{list_url}?{period.query(movement.date.replace(day=1))}')
+
+    movements = (period.movements(kind.model)
+                 .select_related('branch', 'cancelled_by').order_by('-date', '-pk'))
+    context = {
+        'period': period,
+        'base_url': list_url,
+        'form': form,
+        'editing': instance is not None,
+        'total': _total(active(period.movements(kind.model))),
+        'movements': movements,
+    }
+    if kind.model is Income:
+        context['rows'] = _income_rows(period, movements)
+    return render(request, f'finance/{kind.name}_list.html', context)
+
+
+def _void(request, kind, pk):
+    """Anular: el registro se queda, con quién, cuándo y por qué, y deja de contar."""
+    period = Period.from_request(request)
+    movement = get_object_or_404(_editable(kind, period), pk=pk)
+    reason = request.POST.get('reason', '').strip()[:200]
+    if movement.cancelled_at:
+        messages.info(request, 'Ya estaba anulado.')
+    elif not reason:
+        messages.error(request, 'Escribe por qué se anula.')
+    else:
+        movement.cancelled_at = timezone.now()
+        movement.cancelled_by = request.user
+        movement.cancel_reason = reason
+        movement.save(update_fields=['cancelled_at', 'cancelled_by', 'cancel_reason'])
+        messages.success(request, 'Anulado. Ya no cuenta en los totales.')
+    return redirect(f'{reverse(f"finance:{kind.name}_list")}?{period.query()}')
+
+
+@_finance_view
 def income_list(request):
-    incomes = Income.objects.for_org(request.organization).select_related('customer', 'invoice')
-    return render(request, 'finance/income_list.html', {'incomes': incomes})
+    return _movement_page(request, INCOME)
 
 
-@login_required
-@tenant_required
-@permission_required('finance')
+@_finance_view
+def income_edit(request, pk):
+    return _movement_page(request, INCOME, pk)
+
+
+@_finance_view
+@require_POST
+def income_void(request, pk):
+    return _void(request, INCOME, pk)
+
+
+@_finance_view
 def expense_list(request):
-    expenses = Expense.objects.for_org(request.organization)
-    return render(request, 'finance/expense_list.html', {'expenses': expenses})
+    return _movement_page(request, EXPENSE)
+
+
+@_finance_view
+def expense_edit(request, pk):
+    return _movement_page(request, EXPENSE, pk)
+
+
+@_finance_view
+@require_POST
+def expense_void(request, pk):
+    return _void(request, EXPENSE, pk)
 
 
 @login_required

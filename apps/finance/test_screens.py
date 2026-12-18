@@ -122,3 +122,161 @@ class SummaryTests(MoneyCase):
         self.expense('30')
         self.expense('40', cancelled_at=timezone.now())
         self.assertEqual(self.summary().context['spent'], 30)
+
+
+class ExpenseTests(MoneyCase):
+    def post_expense(self, **data):
+        data = {'amount': '120.50', 'category': 'merchandise', 'date': self.today.isoformat(),
+                'branch': self.branch.pk, 'description': 'Huevo', **data}
+        return self.client.post(reverse('finance:expense_list'), data)
+
+    def void(self, expense, reason):
+        return self.client.post(reverse('finance:expense_void', args=[expense.pk]), {'reason': reason})
+
+    def test_form_is_in_spanish(self):
+        response = self.client.get(reverse('finance:expense_list'))
+        for label in ('Monto', 'Categoría', 'Fecha', 'Sucursal', 'Nota'):
+            self.assertContains(response, f'>{label}')
+        self.assertNotContains(response, '>Category')
+
+    def test_records_an_expense(self):
+        response = self.post_expense()
+        expense = Expense.objects.get()
+        self.assertEqual(
+            (expense.amount, expense.category, expense.branch, expense.created_by),
+            (D('120.50'), 'merchandise', self.branch, self.admin))
+        self.assertRedirects(
+            response, f'{reverse("finance:expense_list")}?mes={self.today:%Y-%m}',
+            fetch_redirect_response=False)
+
+    def test_manager_always_records_in_their_branch(self):
+        self.manager_in(self.loma)
+        self.post_expense(branch=self.branch.pk)
+        self.assertEqual(Expense.objects.get().branch, self.loma)
+
+    def test_rejects_bad_amounts_and_future_dates(self):
+        tomorrow = (self.today + timedelta(days=1)).isoformat()
+        for data in ({'amount': '0'}, {'amount': '-5'}, {'amount': '1.234'}, {'date': tomorrow}):
+            response = self.post_expense(**data)
+            self.assertEqual(response.status_code, 200, data)
+            self.assertTrue(response.context['form'].errors, data)
+        self.assertEqual(Expense.objects.count(), 0)
+
+    def test_rejects_a_foreign_branch(self):
+        _, branch = self.foreign_org()
+        response = self.post_expense(branch=branch.pk)
+        self.assertTrue(response.context['form'].errors)
+        self.assertEqual(Expense.objects.count(), 0)
+
+    def test_corrects_an_expense(self):
+        expense = self.expense('30')
+        url = reverse('finance:expense_edit', args=[expense.pk])
+        page = self.client.get(url)
+        self.assertContains(page, 'Corregir gasto')
+        self.assertContains(page, 'value="30.00"')
+        self.client.post(url, {'amount': '45', 'category': 'rent', 'branch': self.loma.pk,
+                               'date': self.today.isoformat(), 'description': ''})
+        expense = Expense.objects.get()
+        self.assertEqual((expense.amount, expense.branch), (D('45'), self.loma))
+        self.assertIsNone(expense.created_by)
+
+    def test_cannot_correct_cancelled_or_foreign(self):
+        cancelled = self.expense('1', cancelled_at=timezone.now())
+        other_branch = self.expense('2')
+        org, branch = self.foreign_org()
+        foreign = Expense.objects.create(
+            organization=org, category='rent', amount=D('3'), date=self.today, branch=branch)
+        for expense in (cancelled, foreign):
+            url = reverse('finance:expense_edit', args=[expense.pk])
+            self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.void(foreign, 'x').status_code, 404)
+        self.manager_in(self.loma)
+        url = reverse('finance:expense_edit', args=[other_branch.pk])
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.void(other_branch, 'x').status_code, 404)
+
+    def test_void_keeps_who_when_and_why(self):
+        expense = self.expense('30')
+        self.void(expense, '  Capturado dos veces  ')
+        expense.refresh_from_db()
+        self.assertEqual((expense.cancel_reason, expense.cancelled_by),
+                         ('Capturado dos veces', self.admin))
+        self.assertIsNotNone(expense.cancelled_at)
+
+    def test_void_needs_a_reason(self):
+        expense = self.expense('30')
+        self.void(expense, '   ')
+        expense.refresh_from_db()
+        self.assertIsNone(expense.cancelled_at)
+
+    def test_second_void_keeps_the_first(self):
+        expense = self.expense('30')
+        self.void(expense, 'Primero')
+        expense.refresh_from_db()
+        first = expense.cancelled_at
+        self.void(expense, 'Segundo')
+        expense.refresh_from_db()
+        self.assertEqual((expense.cancel_reason, expense.cancelled_at), ('Primero', first))
+
+    def test_void_only_by_post(self):
+        expense = self.expense('30')
+        response = self.client.get(reverse('finance:expense_void', args=[expense.pk]))
+        self.assertEqual(response.status_code, 405)
+
+    def test_list_shows_cancelled_but_does_not_add_them(self):
+        self.expense('30')
+        self.expense('40', cancelled_at=timezone.now(), cancel_reason='Doble',
+                     cancelled_by=self.admin)
+        response = self.client.get(reverse('finance:expense_list'))
+        self.assertEqual(response.context['total'], 30)
+        for text in ('Anulado', 'Doble', '$40.00'):
+            self.assertContains(response, text)
+
+
+class IncomeTests(MoneyCase):
+    def post_income(self, **data):
+        data = {'amount': '50', 'type': 'service', 'date': self.today.isoformat(),
+                'branch': self.branch.pk, 'description': 'Recargas', **data}
+        return self.client.post(reverse('finance:income_list'), data)
+
+    def listing(self):
+        return self.client.get(reverse('finance:income_list'))
+
+    def test_records_other_income(self):
+        self.post_income()
+        income = Income.objects.get()
+        self.assertEqual((income.amount, income.type, income.branch, income.created_by),
+                         (50, 'service', self.branch, self.admin))
+        self.assertContains(self.listing(), 'Recargas')
+
+    def test_cannot_record_a_sale_by_hand(self):
+        response = self.post_income(type='sale')
+        self.assertTrue(response.context['form'].errors)
+        self.assertEqual(Income.objects.count(), 0)
+
+    def test_sales_are_grouped_by_day_and_branch(self):
+        self.paid_sale()
+        self.paid_sale()
+        response = self.listing()
+        [row] = response.context['rows']
+        self.assertEqual((row['total'], row['count'], row['branch']), (200, 2, 'Matriz'))
+        self.assertEqual(response.context['total'], 200)
+        self.assertContains(response, '2 ventas')
+        day = self.today.isoformat()
+        self.assertContains(response, f'{reverse("sales:sale_list")}?from={day}&amp;to={day}')
+
+    def test_cancelled_sale_shows_as_cancellation(self):
+        sale = self.paid_sale()
+        self.client.post(reverse('sales:sale_cancel', args=[sale.pk]))
+        response = self.listing()
+        [row] = response.context['rows']
+        self.assertEqual((row['total'], row['count'], row['cancellations']), (0, 1, 1))
+        self.assertContains(response, '1 venta · 1 cancelación')
+
+    def test_sale_incomes_cannot_be_changed_here(self):
+        income = self.paid_sale().incomes.get()
+        edit = self.client.get(reverse('finance:income_edit', args=[income.pk]))
+        void = self.client.post(reverse('finance:income_void', args=[income.pk]), {'reason': 'x'})
+        self.assertEqual((edit.status_code, void.status_code), (404, 404))
+        income.refresh_from_db()
+        self.assertIsNone(income.cancelled_at)
