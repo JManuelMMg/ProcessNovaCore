@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Giros del negocio - ProcessNova{% endblock %}
+{% block content %}
+<div class="mb-6">
+    <h1 class="text-3xl font-bold text-gray-800">Giros del negocio</h1>
+    <p class="text-mute mt-1">Al agregar un giro se crean las categorías que te falten.</p>
+</div>
+<div class="card p-6 max-w-2xl">
+    <form method="post">
+        {% csrf_token %}
+        {% include 'partials/giro_chips.html' with field=form.business_types %}
+        <p class="text-sm text-mute mt-4">Quitar un giro no borra nada: tus categorías, productos y presentaciones se quedan igual.</p>
+        <button type="submit" class="btn btn-primary mt-4">Guardar giros</button>
+    </form>
+</div>
+{% endblock %}

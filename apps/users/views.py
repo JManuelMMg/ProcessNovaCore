@@ -10,9 +10,10 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+from apps.inventory.profiles import apply_profiles
 from core.permissions import permission_required, tenant_required
 from .models import User, Membership, Branch, UserInvitation
-from .forms import UserInviteForm, BranchForm, EmailInviteForm, AcceptInviteForm
+from .forms import UserInviteForm, BranchForm, BusinessTypesForm, EmailInviteForm, AcceptInviteForm
 from .emails import send_user_invitation
 
 
@@ -112,6 +113,35 @@ def accept_invite(request, token):
         'form': form,
         'invitation': invitation,
     })
+
+
+def _added_message(categories) -> str:
+    if not categories:
+        return 'No hubo categorías nuevas.'
+    names = ', '.join(category.name for category in categories)
+    if len(categories) == 1:
+        return f'Se agregó 1 categoría: {names}.'
+    return f'Se agregaron {len(categories)} categorías: {names}.'
+
+
+@login_required
+@tenant_required
+@permission_required('users_manage')
+def business_types_edit(request):
+    """Cambiar los giros del negocio. Agregar crea categorías; quitar no borra nada."""
+    organization = request.organization
+    if request.method == 'POST':
+        form = BusinessTypesForm(request.POST)
+        if form.is_valid():
+            with transaction.atomic():
+                organization.business_types = form.cleaned_data['business_types']
+                organization.save(update_fields=['business_types', 'updated_at'])
+                created = apply_profiles(organization, organization.business_types)
+            messages.success(request, f'Giros guardados. {_added_message(created)}')
+            return redirect('users:business_types')
+    else:
+        form = BusinessTypesForm(initial={'business_types': organization.business_types})
+    return render(request, 'users/business_types.html', {'form': form})
 
 
 @login_required

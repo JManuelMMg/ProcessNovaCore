@@ -82,6 +82,9 @@
       <a href="{% url 'users:branch_list' %}" data-skeleton="tabla" class="menu-link"{% if view_name == 'users:branch_list' %} aria-current="page"{% endif %}>
         <svg class="ic" aria-hidden="true"><use href="#i-building"/></svg>Sucursales
       </a>
+      <a href="{% url 'users:business_types' %}" data-skeleton="formulario" class="menu-link"{% if view_name == 'users:business_types' %} aria-current="page"{% endif %}>
+        <svg class="ic" aria-hidden="true"><use href="#i-box"/></svg>Giros del negocio
+      </a>
       {% endif %}
     </div>
     <div class="my-2 border-t border-line"></div>
