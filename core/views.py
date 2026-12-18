@@ -1,3 +1,4 @@
+from decimal import Decimal
 from pathlib import Path
 import logging
 from csp.decorators import csp_update
@@ -9,17 +10,47 @@ from django.db import transaction
 from django.http import FileResponse, Http404, HttpResponseServerError
 from django.conf import settings
 
-from apps.inventory.profiles import apply_profiles
+from apps.inventory.profiles import BUSINESS_CHOICES, GENERAL, apply_profiles
+from apps.sales.pricing import quantity_for_amount
 from apps.users.forms import OrganizationRegistrationForm, UsernameRecoveryForm
 from apps.users.models import Organization, Membership, Branch
 
 logger = logging.getLogger(__name__)
 
 
+# La báscula de ejemplo de la portada: botón, nombre en la frase y precio por kilo.
+SCALE_PRODUCTS = (
+    ('Huevo', 'huevo', 42),
+    ('Jamón', 'jamón de pavo', 180),
+    ('Queso', 'queso panela', 160),
+    ('Frijol', 'frijol negro', 34),
+)
+SCALE_AMOUNTS = (10, 20, 50, 100)
+
+
+def _scale_demo():
+    """Kilos por cada monto, con la misma cuenta que hace la caja."""
+    return [
+        {
+            'label': label,
+            'name': name,
+            'price': price,
+            'kilos': {
+                str(amount): str(quantity_for_amount(Decimal(amount), Decimal(price)))
+                for amount in SCALE_AMOUNTS
+            },
+        }
+        for label, name, price in SCALE_PRODUCTS
+    ]
+
+
 @csp_update({'frame-src': ['https://www.google.com/maps/embed']})  # el mapa de Contacto
 def landing_page(request):
     try:
-        return render(request, 'landing.html')
+        return render(request, 'landing.html', {
+            'scale': _scale_demo(),
+            'giros': [label for key, label in BUSINESS_CHOICES if key != GENERAL],
+        })
     except Exception as e:
         logger.exception('Error en landing page: %s', e)
         return HttpResponseServerError('Ocurrió un error, por favor intenta más tarde.')

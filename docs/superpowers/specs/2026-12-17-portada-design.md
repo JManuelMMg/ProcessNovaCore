@@ -52,3 +52,13 @@ Rama `portada-nueva`, que sale de `rediseno-fase-1a`: la portada anuncia la caja
 ## Queda a criterio del constructor
 
 Nombres de clases, si el CSS y el script van dentro de la plantilla o en `static/`, la resolución de la captura y las pruebas concretas (como mínimo: sin errores de consola, mapa permitido, sin promesas retiradas y la cuenta de venta por monto igual a la de la caja).
+
+## Cambios durante la construcción (2026-12-17)
+
+La maqueta prometía más de lo que funciona. Se abrió cada pantalla sin parámetros y se buscaron las plantillas que faltan:
+
+- Clientes: prospectos, oportunidades y campañas dan error 500 (sin plantilla). Quedan como «Próximamente».
+- Logística: el alta y el detalle de vehículos dan 500. «Vehículos» pasa a «Próximamente».
+- Reportes: las pantallas de analítica dan 500. La caja promete las ventas del día, la semana y el mes, que sí muestra el panel.
+- Correo: se quitó de la portada. Lee una sola cuenta del servidor para todas las empresas.
+

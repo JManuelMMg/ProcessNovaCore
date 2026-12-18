@@ -1,1799 +1,346 @@
-<!DOCTYPE html>
-<html lang="es">
+{% load static %}<!doctype html>
+<html lang="es-MX">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ProcessNova — ERP con IA para PYMES mexicanas</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Caja, inventario y cuentas para tu tienda y sus sucursales: cobra por pieza, por kilo o por monto.">
+<meta name="theme-color" content="#FFFFFF">
+<title>ProcessNova — caja e inventario para tu tienda</title>
+<link rel="icon" href="{% static 'img/logo.jpeg' %}">
 <style>
   :root {
-    --navy: #0B1628;
-    --navy-mid: #112240;
-    --blue-accent: #1A6CF6;
-    --blue-light: #4D8EFF;
-    --cyan: #00D4FF;
-    --surface: #0F1E35;
-    --surface-2: #162A45;
-    --border: rgba(255,255,255,0.08);
-    --text: #E8EFF8;
-    --text-muted: #7A9BB5;
-    --text-dim: #4A6580;
-    --green: #00E5A0;
-    --amber: #FFB830;
-    --white: #fff;
+    --page:#EDF2F2; --surface:#FFFFFF; --ink:#1D242C; --mute:#5C6772; --line:#D7E0E1;
+    --action:#0A7D74; --action-strong:#086660; --vivid:#2EC4B6; --soft:#D9F3EF; --soft-ink:#24524E;
+    --slate-ink:#C4D3D7; --slate-line:#35414D; --warn:#6B4700; --warn-bg:#FBECC9;
+    --lift:0 18px 40px -18px rgba(29,36,44,.28), 0 2px 6px rgba(29,36,44,.06);
   }
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  html { scroll-behavior: smooth; }
-  body { background: var(--navy); color: var(--text); font-family: 'Inter', sans-serif; font-size: 16px; line-height: 1.6; overflow-x: hidden; }
-  a { color: inherit; text-decoration: none; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html { scroll-behavior:smooth; scroll-padding-top:76px; }
+  body { font:16px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif; color:var(--ink); background:var(--page);
+         font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased; }
+  ::selection { background:var(--vivid); color:var(--ink); }
+  a { color:var(--action); text-underline-offset:3px; }
+  :focus-visible { outline:3px solid var(--action); outline-offset:3px; border-radius:6px; }
+  .dark :focus-visible { outline-color:var(--vivid); }
+  h1,h2,h3 { text-wrap:balance; letter-spacing:-.025em; line-height:1.08; font-weight:700; }
+  h2 { font-size:clamp(1.9rem,3.6vw,2.75rem); }
+  .wrap { width:min(1160px,100% - 40px); margin-inline:auto; }
 
-  /* NAV */
-  nav {
-    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 0 5%; height: 68px;
-    background: rgba(11,22,40,0.85); backdrop-filter: blur(16px);
-    border-bottom: 1px solid var(--border);
-  }
-  .nav-logo { display: flex; align-items: center; gap: 10px; }
-  .nav-logo-icon {
-    width: 36px; height: 36px; background: var(--blue-accent);
-    border-radius: 8px; display: flex; align-items: center; justify-content: center;
-    font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 15px; color: #fff;
-  }
-  .nav-logo-text { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 18px; }
-  .nav-logo-text span { color: var(--blue-light); }
-  .nav-links { display: flex; gap: 32px; align-items: center; }
-  .nav-links a { font-size: 14px; color: var(--text-muted); transition: color .2s; }
-  .nav-links a:hover { color: var(--white); }
-  .nav-cta {
-    background: var(--blue-accent); color: #fff;
-    padding: 9px 22px; border-radius: 8px; font-size: 14px; font-weight: 500;
-    transition: background .2s, transform .15s;
-  }
-  .nav-cta:hover { background: var(--blue-light); transform: translateY(-1px); }
-  .badge-by { font-size: 11px; color: var(--text-dim); margin-left: 4px; font-weight: 400; }
-  
-  /* HAMBURGER MENU FOR MOBILE */
-  .hamburger {
-    display: none;
-    flex-direction: column;
-    gap: 5px;
-    cursor: pointer;
-    padding: 8px;
-  }
-  .hamburger span {
-    width: 24px;
-    height: 2px;
-    background: var(--text);
-    border-radius: 2px;
-    transition: all 0.3s ease;
-  }
-  .hamburger.active span:nth-child(1) { transform: rotate(45deg) translate(5px, 5px); }
-  .hamburger.active span:nth-child(2) { opacity: 0; }
-  .hamburger.active span:nth-child(3) { transform: rotate(-45deg) translate(5px, -5px); }
-  
-  @media (max-width: 768px) {
-    .hamburger { display: flex; }
-    .nav-links {
-      position: fixed;
-      top: 68px;
-      left: 0;
-      right: 0;
-      background: rgba(11, 22, 40, 0.98);
-      flex-direction: column;
-      gap: 20px;
-      padding: 24px;
-      border-bottom: 1px solid var(--border);
-      transform: translateY(-100%);
-      opacity: 0;
-      transition: transform 0.3s ease, opacity 0.3s ease;
-      pointer-events: none;
-    }
-    .nav-links.active {
-      transform: translateY(0);
-      opacity: 1;
-      pointer-events: all;
-    }
-  }
+  header { position:sticky; top:0; z-index:5; background:var(--surface); border-bottom:1px solid var(--line); }
+  .bar { display:flex; align-items:center; gap:28px; height:68px; }
+  .brand { display:flex; align-items:center; gap:10px; color:var(--ink); text-decoration:none; font-weight:700; font-size:1.15rem; line-height:1.35; min-height:44px; }
+  .brand img { width:40px; height:40px; border-radius:10px; object-fit:cover; flex-shrink:0; }
+  .brand small { display:block; font-weight:400; font-size:.75rem; color:var(--mute); letter-spacing:0; }
+  .links { display:flex; gap:22px; margin-right:auto; }
+  .links a, .login { color:var(--ink); text-decoration:none; font-size:.95rem; padding:11px 0; }
+  .links a:hover, .login:hover { color:var(--action); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:0 22px; border-radius:12px;
+         font-weight:600; font-size:1rem; text-decoration:none; border:1px solid transparent; transition:background .18s, border-color .18s; }
+  .btn-main { background:var(--action); color:#fff; }
+  .btn-main:hover { background:var(--action-strong); }
+  .btn-line { border-color:var(--line); background:var(--surface); color:var(--ink); }
+  .btn-line:hover { border-color:var(--action); }
+  .bar .btn { min-height:44px; padding:0 16px; font-size:.92rem; }
+  .menu { display:none; margin-left:auto; }
 
-  /* HERO */
-  .hero {
-    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
-    justify-content: center; text-align: center; padding: 120px 5% 80px;
-    position: relative; overflow: hidden;
-  }
-  .hero::before {
-    content: ''; position: absolute; top: -200px; left: 50%; transform: translateX(-50%);
-    width: 900px; height: 900px;
-    background: radial-gradient(circle, rgba(26,108,246,0.15) 0%, transparent 70%);
-    pointer-events: none;
-  }
-  .hero-eyebrow {
-    display: inline-flex; align-items: center; gap: 8px;
-    background: rgba(26,108,246,0.12); border: 1px solid rgba(26,108,246,0.3);
-    border-radius: 100px; padding: 6px 16px; font-size: 13px; color: var(--blue-light);
-    margin-bottom: 28px; font-weight: 500;
-  }
-  .hero-eyebrow::before { content: '●'; font-size: 8px; color: var(--cyan); }
-  .hero h1 {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: clamp(38px, 6vw, 72px);
-    font-weight: 700; line-height: 1.1; letter-spacing: -1.5px;
-    margin-bottom: 24px; max-width: 900px;
-  }
-  .hero h1 em { font-style: normal; color: var(--blue-light); }
-  .hero-sub {
-    font-size: clamp(16px, 2vw, 19px); color: var(--text-muted);
-    max-width: 620px; margin-bottom: 44px; line-height: 1.7;
-  }
-  .hero-actions { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; justify-content: center; margin-bottom: 64px; }
-  .btn-primary {
-    background: var(--blue-accent); color: #fff;
-    padding: 14px 32px; border-radius: 10px; font-size: 16px; font-weight: 600;
-    transition: all .2s; border: none; cursor: pointer; display: inline-block;
-  }
-  .btn-primary:hover { background: var(--blue-light); transform: translateY(-2px); box-shadow: 0 8px 32px rgba(26,108,246,0.35); }
-  .btn-secondary {
-    background: transparent; color: var(--text);
-    padding: 14px 28px; border-radius: 10px; font-size: 16px; font-weight: 500;
-    border: 1px solid var(--border); transition: all .2s; cursor: pointer; display: inline-block;
-  }
-  .btn-secondary:hover { border-color: rgba(255,255,255,0.25); background: rgba(255,255,255,0.04); }
+  .hero { display:grid; grid-template-columns:1.08fr .92fr; gap:56px; align-items:center; padding-block:76px 84px; }
+  .hero h1 { font-size:clamp(2.8rem,6.4vw,5.25rem); letter-spacing:-.035em; }
+  .hero p.lead { font-size:1.2rem; color:var(--mute); max-width:34ch; margin:22px 0 30px; }
+  .actions { display:flex; flex-wrap:wrap; gap:12px; }
+  .by { margin-top:28px; font-size:.9rem; color:var(--mute); }
 
-  /* STATS ROW */
-  .stats-row {
-    display: flex; gap: 0; flex-wrap: wrap; justify-content: center;
-    border: 1px solid var(--border); border-radius: 16px;
-    background: var(--surface); overflow: hidden; max-width: 860px; width: 100%;
-  }
-  .stat-item {
-    flex: 1; min-width: 160px; padding: 28px 24px; text-align: center;
-    border-right: 1px solid var(--border);
-  }
-  .stat-item:last-child { border-right: none; }
-  .stat-num { font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 700; color: var(--white); }
-  .stat-num span { color: var(--cyan); }
-  .stat-label { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+  .scale { background:var(--surface); border-radius:16px; box-shadow:var(--lift); padding:24px; min-width:0; }
+  .scale h2 { font-size:1.25rem; letter-spacing:-.01em; min-height:2.2em; }
+  .scale fieldset { border:0; margin-top:16px; }
+  .scale legend { font-size:.85rem; color:var(--mute); margin-bottom:8px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chips button { font:inherit; font-size:.95rem; min-height:44px; padding:0 14px; border-radius:10px; border:1px solid var(--line);
+                  background:var(--surface); color:var(--ink); cursor:pointer; transition:background .18s, border-color .18s; }
+  .chips button:hover { border-color:var(--action); }
+  .chips button[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .money button { flex:1; font-weight:700; font-size:1.05rem; padding:0 6px; }
+  .readout { margin-top:18px; border-radius:12px; background:var(--soft); padding:18px 20px; }
+  .readout output { display:block; font-size:clamp(2.8rem,6vw,4rem); font-weight:700; line-height:1; letter-spacing:-.03em; }
+  .readout output span { font-size:1.4rem; margin-left:6px; letter-spacing:0; }
+  .readout p { margin-top:8px; color:var(--soft-ink); }
+  .note { margin-top:12px; font-size:.82rem; color:var(--mute); }
 
-  /* SECCIONES GENERALES */
-  section { padding: 96px 5%; }
-  .section-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--blue-light); margin-bottom: 12px; }
-  .section-title {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: clamp(28px, 4vw, 44px); font-weight: 700; letter-spacing: -0.8px;
-    line-height: 1.15; margin-bottom: 16px;
-  }
-  .section-sub { color: var(--text-muted); font-size: 17px; max-width: 560px; line-height: 1.7; }
-  .text-center { text-align: center; }
-  .text-center .section-sub { margin: 0 auto; }
+  .dark { background:var(--ink); color:#fff; padding:84px 0 88px; }
+  .dark > .wrap > p { color:var(--slate-ink); max-width:62ch; margin-top:14px; }
+  .shot { margin-top:40px; }
+  .shot img { display:block; width:100%; height:auto; border-radius:16px; border:1px solid var(--slate-line); box-shadow:0 30px 60px -30px rgba(0,0,0,.7); }
+  .facts { display:grid; grid-template-columns:repeat(3,1fr); gap:36px; margin-top:40px; }
+  .facts div { border-top:1px solid var(--slate-line); padding-top:18px; }
+  .facts h3 { font-size:1.1rem; letter-spacing:-.01em; }
+  .facts p { color:var(--slate-ink); margin-top:6px; font-size:.97rem; }
 
-  /* PROBLEMA */
-  .problema { background: var(--surface); }
-  .problema-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; margin-top: 52px; }
-  .problema-card {
-    background: var(--navy); border: 1px solid var(--border); border-radius: 14px;
-    padding: 28px; position: relative; overflow: hidden;
-  }
-  .problema-card::before {
-    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
-    background: linear-gradient(90deg, #FF4D4D, #FF8C00);
-  }
-  .prob-icon { font-size: 28px; margin-bottom: 14px; }
-  .prob-title { font-weight: 600; font-size: 16px; margin-bottom: 8px; }
-  .prob-desc { color: var(--text-muted); font-size: 14px; line-height: 1.6; }
+  section { padding:84px 0; }
+  section + section { padding-top:0; }
+  .intro { color:var(--mute); max-width:62ch; margin-top:14px; }
+  .giros { list-style:none; display:flex; flex-wrap:wrap; gap:10px; margin-top:30px; }
+  .giros li { background:var(--surface); border:1px solid var(--line); border-radius:999px; padding:10px 18px; font-weight:600; }
 
-  /* MODULOS */
-  .modulos-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 52px; }
-  .mod-card {
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: 14px; padding: 28px 24px; transition: all .25s;
-  }
-  .mod-card:hover { border-color: rgba(26,108,246,0.4); transform: translateY(-3px); box-shadow: 0 12px 40px rgba(0,0,0,0.3); }
-  .mod-header { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
-  .mod-icon {
-    width: 44px; height: 44px; border-radius: 10px;
-    display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0;
-  }
-  .mod-title { font-weight: 600; font-size: 16px; }
-  .mod-sub { color: var(--text-muted); font-size: 13px; line-height: 1.55; }
-  .mod-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-  .tag { background: rgba(26,108,246,0.12); color: var(--blue-light); font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 100px; }
+  .mods { margin-top:36px; background:var(--surface); border-radius:16px; box-shadow:var(--lift); padding:4px 28px; }
+  .mods div { display:grid; grid-template-columns:210px 1fr 250px; gap:24px; padding:22px 0; border-bottom:1px solid var(--line); align-items:baseline; }
+  .mods div:last-child { border-bottom:0; }
+  .mods h3 { font-size:1.15rem; letter-spacing:-.01em; }
+  .soon { font-size:.85rem; color:var(--warn); }
+  .soon b { display:inline-block; background:var(--warn-bg); border-radius:6px; padding:1px 8px; margin-right:6px; font-weight:600; }
 
-  /* PRECIOS */
-  .precios { background: var(--surface); }
-  .precios-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-top: 52px; max-width: 1000px; margin-left: auto; margin-right: auto; }
-  .precio-card {
-    background: var(--navy); border: 1px solid var(--border);
-    border-radius: 18px; padding: 36px 30px; position: relative;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-  }
-  .precio-card.featured {
-    border-color: var(--blue-accent);
-    background: linear-gradient(145deg, rgba(26,108,246,0.08), var(--navy));
-  }
-  .precio-badge {
-    position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
-    background: var(--blue-accent); color: #fff; font-size: 11px; font-weight: 600;
-    padding: 4px 14px; border-radius: 100px; letter-spacing: 0.5px;
-  }
-  .precio-plan { font-size: 13px; color: var(--text-muted); font-weight: 500; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
-  .precio-amount { font-family: 'Space Grotesk', sans-serif; font-size: 38px; font-weight: 700; color: var(--white); margin-bottom: 4px; }
-  .precio-amount span { font-size: 16px; color: var(--text-muted); font-weight: 400; }
-  .precio-desc { color: var(--text-muted); font-size: 13px; margin-bottom: 28px; }
-  .precio-features { list-style: none; display: flex; flex-direction: column; gap: 12px; margin-bottom: 28px; }
-  .precio-features li { font-size: 14px; color: var(--text); display: flex; gap: 10px; align-items: flex-start; }
-  .precio-features li::before { content: '✓'; color: var(--green); font-weight: 700; flex-shrink: 0; margin-top: 1px; }
-  .precio-btn {
-    display: block; text-align: center;
-    padding: 12px; border-radius: 10px; font-weight: 600; font-size: 15px; transition: all .2s;
-    cursor: pointer; border: none; width: 100%;
-  }
-  .precio-btn.primary { background: var(--blue-accent); color: #fff; }
-  .precio-btn.primary:hover { background: var(--blue-light); }
-  .precio-btn.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
-  .precio-btn.secondary:hover { border-color: rgba(255,255,255,0.25); background: rgba(255,255,255,0.04); }
+  .plans { display:grid; grid-template-columns:repeat(3,1fr); margin-top:36px; background:var(--surface); border-radius:16px; box-shadow:var(--lift); overflow:hidden; }
+  .plan { display:flex; flex-direction:column; padding:30px 28px; border-left:1px solid var(--line); }
+  .plan:first-child { border-left:0; }
+  .plan.pick { background:var(--soft); }
+  .plan h3 { font-size:1.2rem; }
+  .price { font-size:2.6rem; font-weight:700; letter-spacing:-.03em; margin-top:10px; line-height:1.1; }
+  .price small { font-size:.95rem; font-weight:400; color:var(--mute); letter-spacing:0; margin-left:4px; }
+  .plan > p { color:var(--mute); font-size:.95rem; margin-top:4px; }
+  .pick > p, .pick .price small { color:var(--soft-ink); }
+  .plan ul { list-style:none; margin:22px 0 26px; font-size:.97rem; }
+  .plan li { padding:7px 0 7px 24px; position:relative; }
+  .plan li::before { content:""; position:absolute; left:2px; top:13px; width:11px; height:6px; border-left:2px solid var(--action); border-bottom:2px solid var(--action); transform:rotate(-45deg); }
+  .plan .btn { margin-top:auto; }
 
-  /* COMPETENCIA */
-  .tabla-comp {
-    width: 100%; border-collapse: collapse; margin-top: 48px;
-    font-size: 14px;
-  }
-  .tabla-comp th {
-    padding: 14px 20px; text-align: left; font-size: 12px;
-    text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted);
-    border-bottom: 1px solid var(--border);
-  }
-  .tabla-comp td {
-    padding: 16px 20px; border-bottom: 1px solid rgba(255,255,255,0.04);
-    color: var(--text);
-  }
-  .tabla-comp tr:hover td { background: rgba(255,255,255,0.02); }
-  .tabla-comp tr.pn-row td { background: rgba(26,108,246,0.06); }
-  .tabla-comp tr.pn-row td:first-child { border-left: 2px solid var(--blue-accent); padding-left: 18px; font-weight: 600; color: var(--blue-light); }
-  .check-yes { color: var(--green); font-weight: 600; }
-  .check-no { color: var(--text-dim); }
-  .check-partial { color: var(--amber); }
+  .contact { display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:start; }
+  .contact > * { min-width:0; }
+  .contact .actions { margin-top:28px; }
+  .contact dl { margin-top:28px; display:grid; grid-template-columns:auto 1fr; gap:8px 18px; }
+  .contact dt { color:var(--mute); }
+  .contact dd { overflow-wrap:anywhere; }
+  .map { display:block; width:100%; aspect-ratio:4/3; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
 
-  /* MERCADO */
-  .mercado { background: var(--surface); }
-  .mercado-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 52px; }
-  .mcard {
-    background: var(--navy); border: 1px solid var(--border);
-    border-radius: 14px; padding: 28px 22px;
-  }
-  .mcard-num { font-family: 'Space Grotesk', sans-serif; font-size: 36px; font-weight: 700; color: var(--cyan); margin-bottom: 6px; }
-  .mcard-title { font-weight: 600; font-size: 15px; margin-bottom: 8px; }
-  .mcard-desc { font-size: 13px; color: var(--text-muted); line-height: 1.55; }
+  footer { border-top:1px solid var(--line); background:var(--surface); padding:36px 0; font-size:.92rem; color:var(--mute); }
+  footer .wrap { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:20px; }
+  footer nav { display:flex; flex-wrap:wrap; gap:18px; }
+  footer nav a { display:inline-block; padding:11px 0; }
 
-  /* ROI BANNER */
-  .roi-banner {
-    margin: 0 5%; border-radius: 20px;
-    background: linear-gradient(135deg, #0F2E6A 0%, #1A3A7A 50%, #0B1E4A 100%);
-    border: 1px solid rgba(26,108,246,0.3); padding: 64px 5%; text-align: center;
-  }
-  .roi-banner h2 { font-family: 'Space Grotesk', sans-serif; font-size: clamp(28px,4vw,48px); font-weight: 700; margin-bottom: 16px; }
-  .roi-banner p { color: #A0BFDF; font-size: 17px; max-width: 560px; margin: 0 auto 40px; }
-  .roi-stats { display: flex; gap: 0; justify-content: center; flex-wrap: wrap; }
-  .roi-stat { padding: 20px 40px; text-align: center; border-right: 1px solid rgba(255,255,255,0.1); }
-  .roi-stat:last-child { border-right: none; }
-  .roi-num { font-family: 'Space Grotesk', sans-serif; font-size: 36px; font-weight: 700; color: var(--cyan); }
-  .roi-label { font-size: 13px; color: #7AA0BF; margin-top: 4px; }
-
-  /* TESTIMONIOS/ENCUESTA */
-  .encuesta-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 16px; margin-top: 52px; }
-  .enc-card {
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: 14px; padding: 24px 20px;
-  }
-  .enc-pct { font-family: 'Space Grotesk', sans-serif; font-size: 40px; font-weight: 700; color: var(--white); }
-  .enc-pct span { color: var(--blue-light); }
-  .enc-label { font-size: 13px; color: var(--text-muted); margin-top: 6px; line-height: 1.5; }
-
-  /* CONTACTO */
-  .contacto {
-    background: var(--navy);
-  }
-  .contacto-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 40px;
-    margin-top: 52px;
-  }
-  .contacto-info {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-  }
-  .contacto-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 16px;
-  }
-  .contacto-icon {
-    width: 48px;
-    height: 48px;
-    background: rgba(26,108,246,0.15);
-    color: var(--blue-light);
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 20px;
-    flex-shrink: 0;
-  }
-  .contacto-details h4 {
-    font-weight: 600;
-    font-size: 16px;
-    color: var(--white);
-    margin-bottom: 4px;
-  }
-  .contacto-details p {
-    color: var(--text-muted);
-    font-size: 14px;
-  }
-  .contacto-map {
-    margin-top: 16px;
-    border-radius: 12px;
-    overflow: hidden;
-    border: 1px solid var(--border);
-  }
-  .contacto-map iframe {
-    width: 100%;
-    height: 250px;
-    border: 0;
-    display: block;
-  }
-  .contacto-form {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 32px;
-  }
-  .contacto-form h3 {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 22px;
-    font-weight: 700;
-    margin-bottom: 24px;
-    color: var(--white);
-  }
-  .form-group {
-    margin-bottom: 20px;
-  }
-  .form-group label {
-    display: block;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-muted);
-    margin-bottom: 8px;
-  }
-  .form-control {
-    width: 100%;
-    background: var(--navy);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 12px 16px;
-    color: var(--text);
-    font-family: inherit;
-    font-size: 14px;
-    transition: border-color 0.2s, box-shadow 0.2s;
-  }
-  .form-control:focus {
-    outline: none;
-    border-color: var(--blue-accent);
-    box-shadow: 0 0 0 3px rgba(26,108,246,0.15);
-  }
-  .btn-submit {
-    width: 100%;
-    background: var(--blue-accent);
-    color: var(--white);
-    padding: 14px;
-    border-radius: 8px;
-    font-size: 15px;
-    font-weight: 600;
-    border: none;
-    cursor: pointer;
-    transition: background 0.2s, transform 0.15s;
-  }
-  .btn-submit:hover {
-    background: var(--blue-light);
-    transform: translateY(-1px);
-  }
-
-  /* FOOTER */
-  footer {
-    background: var(--navy-mid); border-top: 1px solid var(--border);
-    padding: 56px 5% 32px;
-  }
-  .footer-top { display: flex; gap: 48px; flex-wrap: wrap; justify-content: space-between; margin-bottom: 48px; }
-  .footer-brand { max-width: 280px; }
-  .footer-brand p { color: var(--text-muted); font-size: 14px; margin-top: 12px; line-height: 1.6; }
-  .footer-col h4 { font-weight: 600; font-size: 14px; margin-bottom: 16px; color: var(--white); }
-  .footer-col ul { list-style: none; display: flex; flex-direction: column; gap: 10px; }
-  .footer-col ul li a { color: var(--text-muted); font-size: 14px; transition: color .2s; }
-  .footer-col ul li a:hover { color: var(--white); }
-  .footer-bottom { border-top: 1px solid var(--border); padding-top: 28px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-  .footer-bottom p { color: var(--text-dim); font-size: 13px; }
-
-  /* PLANES CHIP */
-  .chip { display: inline-block; background: rgba(0,229,160,0.12); color: var(--green); font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 100px; }
-
-  /* Carrusel */
-  .carousel {
-    position: relative;
-    max-width: 900px;
-    margin: 48px auto;
-    overflow: hidden;
-  }
-  .carousel-track {
-    display: flex;
-    transition: transform 0.5s ease-in-out;
-  }
-  .carousel-slide {
-    min-width: 100%;
-    padding: 0 20px;
-    box-sizing: border-box;
-  }
-  .carousel-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 32px;
-  }
-  .carousel-quote {
-    font-size: 18px;
-    color: var(--text);
-    line-height: 1.6;
-    margin-bottom: 20px;
-  }
-  .carousel-author {
-    font-weight: 600;
-    color: var(--blue-light);
-  }
-  .carousel-role {
-    font-size: 14px;
-    color: var(--text-muted);
-  }
-  .carousel-nav {
-    display: flex;
-    justify-content: center;
-    gap: 12px;
-    margin-top: 24px;
-  }
-  .carousel-btn {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    color: var(--text);
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.2s;
-  }
-  .carousel-btn:hover {
-    background: var(--blue-accent);
-    border-color: var(--blue-accent);
-    color: white;
-  }
-  .carousel-dots {
-    display: flex;
-    justify-content: center;
-    gap: 8px;
-    margin-top: 20px;
-  }
-  .carousel-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--border);
-    cursor: pointer;
-    transition: all 0.2s;
-  }
-  .carousel-dot.active {
-    background: var(--blue-accent);
-    width: 30px;
-    border-radius: 5px;
-  }
-  /* Animación de contadores */
-  .counter {
-    transition: all 0.3s;
-  }
-  /* Efecto de brillo en tarjetas */
-  .glow-card {
-    position: relative;
-    overflow: hidden;
-  }
-  .glow-card::before {
-    content: '';
-    position: absolute;
-    top: -50%;
-    left: -50%;
-    width: 200%;
-    height: 200%;
-    background: linear-gradient(
-      to bottom right,
-      rgba(26, 108, 246, 0) 0%,
-      rgba(26, 108, 246, 0.1) 50%,
-      rgba(26, 108, 246, 0) 100%
-    );
-    transform: rotate(45deg);
-    transition: all 0.6s ease-out;
-    opacity: 0;
-  }
-  .glow-card:hover::before {
-    animation: glow-sweep 0.8s ease-out forwards;
-  }
-  @keyframes glow-sweep {
-    0% {
-      top: -50%;
-      left: -50%;
-      opacity: 0;
-    }
-    50% {
-      opacity: 1;
-    }
-    100% {
-      top: 150%;
-      left: 150%;
-      opacity: 0;
-    }
-  }
-  /* Efecto de underline animado para navegación */
-  .nav-links a {
-    position: relative;
-  }
-  .nav-links a::after {
-    content: '';
-    position: absolute;
-    bottom: -4px;
-    left: 50%;
-    width: 0;
-    height: 2px;
-    background: var(--blue-light);
-    transition: all 0.3s ease-out;
-    transform: translateX(-50%);
-  }
-  .nav-links a:hover::after {
-    width: 100%;
-  }
-  /* Efecto de shake en tags de módulos */
-  .tag {
-    transition: all 0.3s ease-out;
-  }
-  .tag:hover {
-    transform: scale(1.1) rotate(-2deg);
-    background: rgba(26, 108, 246, 0.3);
-  }
-  /* Efecto de pulso en botones */
-  .btn-primary,
-  .btn-secondary,
-  .precio-btn {
-    transition: all 0.3s ease-out;
-  }
-  .btn-primary:hover {
-    transform: translateY(-4px) scale(1.02);
-    box-shadow: 0 12px 40px rgba(26, 108, 246, 0.4);
-  }
-  .btn-secondary:hover {
-    transform: translateY(-4px) scale(1.02);
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
-  }
-  /* Efecto de float en módulos */
-  .mod-card {
-    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  }
-  .mod-card:hover {
-    transform: translateY(-10px) scale(1.02);
-  }
-  /* Patrón de fondo sutil */
-  body::before {
-    content: '';
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-image: 
-      radial-gradient(circle at 20% 80%, rgba(26, 108, 246, 0.03) 0%, transparent 50%),
-      radial-gradient(circle at 80% 20%, rgba(0, 212, 255, 0.03) 0%, transparent 50%);
-    pointer-events: none;
-    z-index: -1;
-  }
-  /* Efecto de brillo en el icono del hero */
-  .hero-eyebrow::before {
-    animation: pulse-dot 1.5s ease-in-out infinite;
-  }
-  @keyframes pulse-dot {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.5; transform: scale(1.3); }
-  }
-  /* Efecto en tarjetas de mercado */
-  .mcard {
-    transition: all 0.3s ease-out;
-  }
-  .mcard:hover {
-    transform: translateY(-6px);
-    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.2);
-  }
-  .mcard-num {
-    transition: all 0.3s ease-out;
-  }
-  .mcard:hover .mcard-num {
-    transform: scale(1.1);
-    color: var(--cyan);
-  }
-  /* Efecto en tarjetas de problema */
-  .problema-card {
-    transition: all 0.3s ease-out;
-  }
-  .problema-card:hover {
-    transform: translateY(-8px);
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
-  }
-  .prob-icon {
-    transition: transform 0.3s ease-out;
-  }
-  .problema-card:hover .prob-icon {
-    animation: bounce 0.6s ease-in-out;
-  }
-  @keyframes bounce {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-10px); }
-  }
-  /* Efecto en ROI banner */
-  .roi-stat {
-    transition: all 0.3s ease-out;
-  }
-  .roi-stat:hover {
-    transform: scale(1.1);
-  }
-  /* Efecto en tabla de competencia */
-  .tabla-comp tr {
-    transition: all 0.2s ease-out;
-  }
-  .tabla-comp tr:hover td {
-    background: rgba(26, 108, 246, 0.08);
-  }
-  /* Efecto en formulario */
-  .form-control {
-    transition: all 0.3s ease-out;
-  }
-  .form-control:focus {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgba(26, 108, 246, 0.2);
-  }
-  .btn-submit:hover {
-    transform: translateY(-4px) scale(1.02);
-    box-shadow: 0 12px 40px rgba(26, 108, 246, 0.4);
-  }
-  /* Efecto en tarjetas de encuesta */
-  .enc-card {
-    transition: all 0.3s ease-out;
-  }
-  .enc-card:hover {
-    transform: translateY(-6px);
-    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.2);
-  }
-  .enc-pct {
-    transition: all 0.3s ease-out;
-  }
-  .enc-card:hover .enc-pct {
-    transform: scale(1.1);
-  }
-  @media (max-width: 768px) {
-    .nav-links { display: flex; }
-    .hero { padding: 120px 5% 60px; }
-    section { padding: 60px 5%; }
-    .stat-item { min-width: 120px; padding: 20px 14px; }
-    .stat-num { font-size: 24px; }
-    .roi-stat { padding: 16px 20px; }
-    .roi-stat:nth-child(2) { border-right: none; }
-    .hero h1 { font-size: clamp(32px, 7vw, 48px); }
-  }
-
-  @media (max-width: 480px) {
-    .hero { padding: 110px 5% 50px; }
-    section { padding: 50px 5%; }
-    .stat-item { min-width: 100%; flex: 1 1 100%; }
-    .stat-num { font-size: 22px; }
-    .hero h1 { font-size: clamp(28px, 8vw, 40px); }
-    .section-title { font-size: clamp(24px, 6vw, 36px); }
-    .btn-primary, .btn-secondary { padding: 12px 20px; font-size: 14px; }
-  }
+  @media (max-width:960px) {
+    .links, .bar > .login, .bar > .btn-main { display:none; }
+    .menu { display:block; position:relative; }
+    .menu summary { list-style:none; cursor:pointer; min-height:44px; display:flex; align-items:center; padding:0 16px; border:1px solid var(--line); border-radius:10px; font-weight:600; }
+    .menu summary::-webkit-details-marker { display:none; }
+    .menu nav { position:absolute; right:0; top:52px; width:230px; max-height:calc(100vh - 80px); overflow-y:auto; background:var(--surface); border:1px solid var(--line); border-radius:12px; box-shadow:var(--lift); padding:8px; display:grid; }
+    .menu nav a { padding:12px; color:var(--ink); text-decoration:none; border-radius:8px; }
+    .hero { grid-template-columns:1fr; gap:36px; padding-block:44px 56px; }
+    .facts, .contact { grid-template-columns:1fr; gap:24px; }
+    section, .dark { padding:60px 0; }
+    section + section { padding-top:0; }
+    .mods { padding:4px 20px; }
+    .mods div { grid-template-columns:1fr; gap:6px; }
+    .plans { grid-template-columns:1fr; }
+    .plan { border-left:0; border-top:1px solid var(--line); }
+    .plan:first-child { border-top:0; }
+  }
+  @media (max-width:360px) {
+    .money { display:grid; grid-template-columns:repeat(2,1fr); }
+    .scale { padding:18px; }
+  }
+  @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } * { transition:none !important; } }
 </style>
 </head>
 <body>
-  <!-- SPLASH SCREEN AVANZADO -->
-  <div id="splash-screen" style="
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: radial-gradient(ellipse at center, #1a2a4a 0%, #0B1628 50%, #060a12 100%);
-    z-index: 9999;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    transition: opacity 1.2s cubic-bezier(0.19, 1, 0.22, 1), visibility 1.2s ease-out;
-  ">
-    <!-- Canvas para partículas -->
-    <canvas id="splash-particles" style="
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-    "></canvas>
-    
-    <!-- Contenedor central -->
-    <div style="position: relative; z-index: 10; text-align: center;">
-      <!-- Círculo de glow pulsante -->
-      <div id="splash-glow" style="
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        width: clamp(150px, 30vw, 400px);
-        height: clamp(150px, 30vw, 400px);
-        border-radius: 50%;
-        background: radial-gradient(circle, rgba(26,108,246,0.4) 0%, rgba(0,212,255,0.2) 40%, transparent 70%);
-        filter: blur(60px);
-        opacity: 0;
-        animation: pulse-glow 2s ease-in-out infinite;
-      "></div>
-      
-      <!-- Logo con animación de escritura -->
-      <div id="splash-logo" style="
-        position: relative;
-        z-index: 20;
-        font-family: 'Space Grotesk', sans-serif;
-        font-size: clamp(36px, 10vw, 120px);
-        font-weight: 700;
-        line-height: 1;
-        letter-spacing: -3px;
-        opacity: 0;
-        transform: translateY(40px) scale(0.8);
-      ">
-        <span id="logo-axtar" style="
-          background: linear-gradient(135deg, #1A6CF6 0%, #00D4FF 50%, #9b6cf6 100%);
-          background-size: 200% 200%;
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-          animation: gradient-flow 3s ease infinite;
-          text-shadow: 0 0 80px rgba(26,108,246,0.5);
-        ">Axtar</span><span id="logo-get" style="color: #E8EFF8; text-shadow: 0 0 40px rgba(232,239,248,0.3);">Get</span>
-      </div>
-      
-      <!-- Subtítulo con animación de escritura -->
-      <div id="splash-subtitle" style="
-        position: relative;
-        z-index: 20;
-        margin-top: 24px;
-        font-family: 'Inter', sans-serif;
-        font-size: clamp(14px, 3vw, 20px);
-        font-weight: 500;
-        color: rgba(232, 239, 248, 0.9);
-        opacity: 0;
-        transform: translateY(20px);
-        letter-spacing: 2px;
-      ">
-        <span id="subtitle-text"></span><span style="
-          display: inline-block;
-          width: 2px;
-          height: 20px;
-          background: #00D4FF;
-          margin-left: 4px;
-          animation: blink 1s step-end infinite;
-        "></span>
-      </div>
-      
-      <!-- Barra de progreso elegante -->
-      <div id="splash-progress" style="
-        margin-top: 48px;
-        width: clamp(200px, 40vw, 400px);
-        height: 2px;
-        background: rgba(255, 255, 255, 0.08);
-        border-radius: 1px;
-        overflow: hidden;
-        opacity: 0;
-      ">
-        <div id="progress-bar" style="
-          height: 100%;
-          width: 0%;
-          background: linear-gradient(90deg, #1A6CF6, #00D4FF, #9b6cf6);
-          background-size: 200% 100%;
-          animation: progress-gradient 2s linear infinite;
-          border-radius: 1px;
-        "></div>
-      </div>
-    </div>
+
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="#inicio"><img src="{% static 'img/logo.jpeg' %}" alt="" width="40" height="40"><span>ProcessNova<small>by AxtarGet</small></span></a>
+    <nav class="links" aria-label="Secciones">
+      <a href="#caja">La caja</a><a href="#modulos">Módulos</a><a href="#precios">Precios</a><a href="#contacto">Contacto</a><a href="{% url 'empresa' %}">Empresa</a>
+    </nav>
+    <a class="login" href="{% url 'login' %}">Iniciar sesión</a>
+    <a class="btn btn-main" href="{% url 'register' %}">Regístrate gratis</a>
+    <details class="menu" id="menu">
+      <summary>Menú</summary>
+      <nav aria-label="Menú">
+        <a href="#caja">La caja</a><a href="#modulos">Módulos</a><a href="#precios">Precios</a><a href="#contacto">Contacto</a>
+        <a href="{% url 'empresa' %}">Empresa</a><a href="{% url 'login' %}">Iniciar sesión</a><a href="{% url 'register' %}">Regístrate gratis</a>
+      </nav>
+    </details>
   </div>
+</header>
 
-  <!-- Estilos avanzados para el splash y contenido -->
-  <style>
-    @keyframes pulse-glow {
-      0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
-      50% { transform: translate(-50%, -50%) scale(1.3); opacity: 1; }
-    }
-    @keyframes gradient-flow {
-      0%, 100% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
-    }
-    @keyframes progress-gradient {
-      0% { background-position: 0% 50%; }
-      100% { background-position: 200% 50%; }
-    }
-    @keyframes blink {
-      0%, 50% { opacity: 1; }
-      51%, 100% { opacity: 0; }
-    }
-    
-    /* Animaciones scroll-triggered */
-    .scroll-reveal {
-      opacity: 0;
-      transform: translateY(60px);
-      transition: all 0.9s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    }
-    .scroll-reveal.visible {
-      opacity: 1;
-      transform: translateY(0);
-    }
-    .scroll-reveal-left {
-      opacity: 0;
-      transform: translateX(-60px);
-      transition: all 0.9s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    }
-    .scroll-reveal-left.visible {
-      opacity: 1;
-      transform: translateX(0);
-    }
-    .scroll-reveal-right {
-      opacity: 0;
-      transform: translateX(60px);
-      transition: all 0.9s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    }
-    .scroll-reveal-right.visible {
-      opacity: 1;
-      transform: translateX(0);
-    }
-    .scroll-scale {
-      opacity: 0;
-      transform: scale(0.8);
-      transition: all 0.9s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    }
-    .scroll-scale.visible {
-      opacity: 1;
-      transform: scale(1);
-    }
-    
-    /* Efecto 3D tilt para tarjetas */
-    .tilt-card {
-      transform-style: preserve-3d;
-      transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    }
-    .tilt-card:hover {
-      transform: perspective(1000px) rotateX(5deg) rotateY(-5deg) translateZ(20px);
-    }
-    
-    /* Contador animado */
-    .counter-value {
-      font-variant-numeric: tabular-nums;
-    }
-    
-    /* Floating background orbs adicionales */
-    .orb {
-      position: fixed;
-      border-radius: 50%;
-      filter: blur(80px);
-      opacity: 0.18;
-      z-index: -1;
-      pointer-events: none;
-      animation: float-orb 20s ease-in-out infinite;
-    }
-    .orb-1 {
-      width: 500px;
-      height: 500px;
-      background: linear-gradient(135deg, #1A6CF6, #00D4FF);
-      top: -150px;
-      right: -150px;
-      animation-delay: 0s;
-    }
-    .orb-2 {
-      width: 400px;
-      height: 400px;
-      background: linear-gradient(135deg, #9B6CF6, #1A6CF6);
-      bottom: -100px;
-      left: -100px;
-      animation-delay: -7s;
-    }
-    .orb-3 {
-      width: 350px;
-      height: 350px;
-      background: linear-gradient(135deg, #00E5A0, #00D4FF);
-      top: 40%;
-      left: 50%;
-      transform: translateX(-50%);
-      animation-delay: -14s;
-    }
-    @keyframes float-orb {
-      0%, 100% { transform: translate(0, 0) scale(1); }
-      33% { transform: translate(40px, -40px) scale(1.15); }
-      66% { transform: translate(-30px, 30px) scale(0.9); }
-    }
-    
-    /* Button ripple effect */
-    .btn-primary, .btn-secondary, .nav-cta {
-      position: relative;
-      overflow: hidden;
-    }
-    .btn-primary::after, .btn-secondary::after, .nav-cta::after {
-      content: '';
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 0;
-      height: 0;
-      border-radius: 50%;
-      background: rgba(255,255,255,0.3);
-      transform: translate(-50%, -50%);
-      transition: width 0.6s, height 0.6s;
-    }
-    .btn-primary:active::after, .btn-secondary:active::after, .nav-cta:active::after {
-      width: 300px;
-      height: 300px;
-    }
-    
-    /* Glow text effect */
-    .glow-text {
-      text-shadow: 0 0 20px rgba(26,108,246,0.4), 0 0 40px rgba(26,108,246,0.2);
-    }
-  </style>
-
-  <!-- Floating gradient orbs -->
-  <div class="orb orb-1"></div>
-  <div class="orb orb-2"></div>
-  <div class="orb orb-3"></div>
-
-  <!-- Script avanzado del splash y contenido -->
-  <script>
-    document.addEventListener('DOMContentLoaded', function() {
-      const splashScreen = document.getElementById('splash-screen');
-      const splashLogo = document.getElementById('splash-logo');
-      const splashSubtitle = document.getElementById('splash-subtitle');
-      const splashProgress = document.getElementById('splash-progress');
-      const progressBar = document.getElementById('progress-bar');
-      const splashGlow = document.getElementById('splash-glow');
-      const subtitleText = document.getElementById('subtitle-text');
-      const canvas = document.getElementById('splash-particles');
-      const ctx = canvas.getContext('2d');
-      
-      // Configurar canvas
-      function resizeCanvas() {
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
-      }
-      resizeCanvas();
-      window.addEventListener('resize', resizeCanvas);
-      
-      // Partículas
-      class Particle {
-        constructor() {
-          this.reset();
-        }
-        reset() {
-          this.x = Math.random() * canvas.width;
-          this.y = Math.random() * canvas.height;
-          this.size = Math.random() * 3 + 0.5;
-          this.speedX = (Math.random() - 0.5) * 0.8;
-          this.speedY = (Math.random() - 0.5) * 0.8;
-          this.opacity = Math.random() * 0.5 + 0.1;
-          this.color = Math.random() > 0.5 ? '26, 108, 246' : '0, 212, 255';
-        }
-        update() {
-          this.x += this.speedX;
-          this.y += this.speedY;
-          if (this.x < 0 || this.x > canvas.width || this.y < 0 || this.y > canvas.height) {
-            this.reset();
-          }
-        }
-        draw() {
-          ctx.beginPath();
-          ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(' + this.color + ',' + this.opacity + ')';
-          ctx.fill();
-        }
-      }
-      
-      const particles = [];
-      for (let i = 0; i < 120; i++) {
-        particles.push(new Particle());
-      }
-      
-      function animateParticles() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        
-        // Conectar partículas
-        for (let i = 0; i < particles.length; i++) {
-          for (let j = i + 1; j < particles.length; j++) {
-            const dx = particles[i].x - particles[j].x;
-            const dy = particles[i].y - particles[j].y;
-            const distance = Math.sqrt(dx * dx + dy * dy);
-            if (distance < 120) {
-              ctx.beginPath();
-              ctx.strokeStyle = 'rgba(26, 108, 246,' + (0.15 - distance / 800) + ')';
-              ctx.lineWidth = 0.5;
-              ctx.moveTo(particles[i].x, particles[i].y);
-              ctx.lineTo(particles[j].x, particles[j].y);
-              ctx.stroke();
-            }
-          }
-        }
-        
-        particles.forEach(p => {
-          p.update();
-          p.draw();
-        });
-        
-        if (!splashScreen.classList.contains('hidden')) {
-          requestAnimationFrame(animateParticles);
-        }
-      }
-      animateParticles();
-      
-      // Texto del subtítulo para escritura
-      const fullSubtitle = 'Inteligencia en Soluciones Digitales';
-      let charIndex = 0;
-      
-      function typeSubtitle() {
-        if (charIndex < fullSubtitle.length) {
-          subtitleText.textContent += fullSubtitle.charAt(charIndex);
-          charIndex++;
-          setTimeout(typeSubtitle, 50);
-        }
-      }
-      
-      // Secuencia de animación splash
-      setTimeout(() => { splashGlow.style.opacity = '1'; }, 200);
-      
-      setTimeout(() => {
-        splashLogo.style.transition = 'all 0.8s cubic-bezier(0.19, 1, 0.22, 1)';
-        splashLogo.style.opacity = '1';
-        splashLogo.style.transform = 'translateY(0) scale(1)';
-      }, 400);
-      
-      setTimeout(() => {
-        splashSubtitle.style.transition = 'all 0.6s ease-out';
-        splashSubtitle.style.opacity = '1';
-        splashSubtitle.style.transform = 'translateY(0)';
-        typeSubtitle();
-      }, 1000);
-      
-      setTimeout(() => {
-        splashProgress.style.transition = 'opacity 0.5s ease-out';
-        splashProgress.style.opacity = '1';
-        
-        // Animar barra de progreso
-        let progress = 0;
-        const interval = setInterval(() => {
-          progress += Math.random() * 8 + 2;
-          if (progress >= 100) {
-            progress = 100;
-            clearInterval(interval);
-            setTimeout(() => {
-              splashScreen.style.opacity = '0';
-              splashScreen.style.visibility = 'hidden';
-              splashScreen.classList.add('hidden');
-              // Iniciar animaciones de contenido después del splash
-              initScrollAnimations();
-            }, 600);
-          }
-          progressBar.style.width = progress + '%';
-        }, 60);
-      }, 1800);
-      
-      // Función para animaciones de scroll
-      function initScrollAnimations() {
-        const observerOptions = {
-          threshold: 0.15,
-          rootMargin: '0px 0px -100px 0px'
-        };
-        
-        const observer = new IntersectionObserver((entries) => {
-          entries.forEach(entry => {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('visible');
-              // Si es un contador, animarlo
-              if (entry.target.classList.contains('counter-value')) {
-                animateCounter(entry.target);
-              }
-            }
-          });
-        }, observerOptions);
-        
-        // Observar todos los elementos con clases de scroll
-        document.querySelectorAll('.scroll-reveal, .scroll-reveal-left, .scroll-reveal-right, .scroll-scale, .counter-value').forEach(el => {
-          observer.observe(el);
-        });
-      }
-      
-      // Función para animar contadores
-      const countersAnimated = new Set();
-      function animateCounter(element) {
-        if (countersAnimated.has(element)) return;
-        countersAnimated.add(element);
-        
-        const target = parseInt(element.getAttribute('data-target') || element.textContent);
-        const duration = 2000;
-        const start = 0;
-        const startTime = performance.now();
-        
-        function updateCounter(currentTime) {
-          const elapsed = currentTime - startTime;
-          const progress = Math.min(elapsed / duration, 1);
-          const easeOutQuart = 1 - Math.pow(1 - progress, 4);
-          const current = Math.floor(easeOutQuart * target);
-          element.textContent = current;
-          
-          if (progress < 1) {
-            requestAnimationFrame(updateCounter);
-          } else {
-            element.textContent = target;
-          }
-        }
-        requestAnimationFrame(updateCounter);
-      }
-      
-      // HAMBURGER MENU FUNCTIONALITY
-      const hamburger = document.getElementById('hamburger');
-      const navLinks = document.querySelector('.nav-links');
-      
-      if (hamburger && navLinks) {
-        hamburger.addEventListener('click', () => {
-          hamburger.classList.toggle('active');
-          navLinks.classList.toggle('active');
-        });
-        
-        // Cerrar menú cuando se haga clic en un enlace
-        navLinks.querySelectorAll('a').forEach(link => {
-          link.addEventListener('click', () => {
-            hamburger.classList.remove('active');
-            navLinks.classList.remove('active');
-          });
-        });
-        
-        // Cerrar menú cuando se haga clic fuera
-        document.addEventListener('click', (e) => {
-          if (!hamburger.contains(e.target) && !navLinks.contains(e.target)) {
-            hamburger.classList.remove('active');
-            navLinks.classList.remove('active');
-          }
-        });
-      }
-    });
-  </script>
-
-<!-- NAV -->
-<nav class="scroll-reveal">
-  <div class="nav-logo">
-    <div class="nav-logo-icon">PN</div>
+<main id="inicio">
+  <div class="wrap hero">
     <div>
-      <div class="nav-logo-text">Process<span>Nova</span></div>
-      <div class="badge-by">by AxtarGet</div>
-    </div>
-  </div>
-  <div class="nav-links">
-    <a href="#modulos">Módulos</a>
-    <a href="#precios">Precios</a>
-    <a href="#mercado">Impacto</a>
-    <a href="#contacto">Contacto</a>
-    <a href="{% url 'empresa' %}">Empresa</a>
-    <a href="{% url 'login' %}">Iniciar sesión</a>
-    <a href="{% url 'register' %}" class="nav-cta">Regístrate gratis</a>
-  </div>
-  <div class="hamburger" id="hamburger">
-    <span></span>
-    <span></span>
-    <span></span>
-  </div>
-</nav>
-
-<!-- HERO -->
-<section class="hero">
-  <!-- Título grande de Process Nova -->
-  <div style="margin-bottom: 20px; font-family: 'Space Grotesk', sans-serif; font-size: clamp(48px, 8vw, 96px); font-weight: 700; line-height: 1; letter-spacing: -2px;">
-    <span style="background: linear-gradient(135deg, #1A6CF6 0%, #00D4FF 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">Process</span><span style="color: var(--text);">Nova</span>
-  </div>
-  
-  <!-- Subtítulo de Axtarget -->
-  <div class="hero-eyebrow">AxtarGet — Inteligencia en Soluciones Digitales</div>
-  
-  <h1 style="margin-top: 24px;">Automatiza tu empresa.<br>Compite con <em>tecnología real.</em></h1>
-  <p class="hero-sub">ProcessNova es el sistema de gestión empresarial que une finanzas, inventario, logística, CRM y RRHH en una sola plataforma inteligente — disponible 24/7 desde la nube.</p>
-  <div class="hero-actions">
-    <a href="{% url 'register' %}" class="btn-primary">Iniciar prueba gratuita →</a>
-    <a href="#modulos" class="btn-secondary">Ver qué incluye</a>
-  </div>
-  <div class="stats-row">
-    <div class="stat-item">
-      <div class="stat-num">~<span>0</span>%</div>
-      <div class="stat-label">errores humanos eliminados</div>
-    </div>
-    <div class="stat-item">
-      <div class="stat-num"><span>48</span>h</div>
-      <div class="stat-label">implementación garantizada</div>
-    </div>
-    <div class="stat-item">
-      <div class="stat-num"><span>100</span>%</div>
-      <div class="stat-label">ROI anual proyectado</div>
-    </div>
-    <div class="stat-item">
-      <div class="stat-num">24/<span>7</span></div>
-      <div class="stat-label">disponibilidad del sistema</div>
-    </div>
-    <div class="stat-item">
-      <div class="stat-num">$<span>949</span></div>
-      <div class="stat-label">MXN/mes desde</div>
-    </div>
-  </div>
-</section>
-
-<!-- PROBLEMA -->
-<section class="problema" id="problema">
-  <div class="section-eyebrow">El problema que resolvemos</div>
-  <div class="section-title">Las PYMES pierden tiempo y dinero<br>con procesos manuales</div>
-  <div class="section-sub">El 21% de las empresas en nuestra región no usa ningún software de gestión. La mayoría opera con Excel, papel o WhatsApp.</div>
-  <div class="problema-grid">
-    <div class="problema-card glow-card">
-      <div class="prob-icon">📊</div>
-      <div class="prob-title">Inventario fuera de control</div>
-      <div class="prob-desc">No saber qué tienes en stock en tiempo real genera pérdidas por sobrestock o desabasto. ProcessNova automatiza el reabasto cuando los niveles caen al mínimo.</div>
-    </div>
-    <div class="problema-card glow-card">
-      <div class="prob-icon">📁</div>
-      <div class="prob-title">Finanzas en hojas de cálculo</div>
-      <div class="prob-desc">Llevar la contabilidad en Excel produce errores costosos y dificulta el cumplimiento fiscal con el SAT. Nuestro módulo financiero incluye CFDI 4.0 y reportes automáticos.</div>
-    </div>
-    <div class="problema-card glow-card">
-      <div class="prob-icon">🚚</div>
-      <div class="prob-title">Logística sin visibilidad</div>
-      <div class="prob-desc">Sin tracking en tiempo real, los envíos se pierden y los clientes quedan insatisfechos. Monitorea la salida y llegada de productos desde tu panel.</div>
-    </div>
-    <div class="problema-card glow-card">
-      <div class="prob-icon">💬</div>
-      <div class="prob-title">Clientes sin seguimiento</div>
-      <div class="prob-desc">Perder clientes por falta de seguimiento es más común de lo que parece. El módulo CRM con chatbot de IA atiende y da seguimiento sin que tú lo hagas manualmente.</div>
-    </div>
-  </div>
-</section>
-
-<!-- MÓDULOS -->
-<section id="modulos">
-  <div class="text-center">
-    <div class="section-eyebrow">Qué incluye ProcessNova</div>
-    <div class="section-title">Todos los módulos que tu empresa necesita</div>
-    <div class="section-sub">Cada módulo trabaja de forma independiente y también integrado con el resto — tú decides qué activas primero.</div>
-  </div>
-  <div class="modulos-grid">
-    <div class="mod-card glow-card">
-      <div class="mod-header">
-        <div class="mod-icon" style="background:rgba(26,108,246,0.15)">💰</div>
-        <div class="mod-title">Finanzas & CFDI 4.0</div>
+      <h1>Automatiza tu empresa.</h1>
+      <p class="lead">Caja, inventario y cuentas de tu tienda y sus sucursales, para vender como se vende en el mostrador: por pieza, por kilo o por monto.</p>
+      <div class="actions">
+        <a class="btn btn-main" href="{% url 'register' %}">Regístrate gratis</a>
+        <a class="btn btn-line" href="#caja">Ver la caja</a>
       </div>
-      <div class="mod-sub">Control contable, facturación electrónica con timbrado fiscal, cálculo de impuestos y generación automática de reportes financieros para el SAT.</div>
-      <div class="mod-tags"><span class="tag">CFDI 4.0</span><span class="tag">SAT</span><span class="tag">Estados financieros</span></div>
+      <p class="by">AxtarGet — Inteligencia en Soluciones Digitales</p>
     </div>
-    <div class="mod-card glow-card">
-      <div class="mod-header">
-        <div class="mod-icon" style="background:rgba(0,229,160,0.12)">📦</div>
-        <div class="mod-title">Gestión de Inventario</div>
-      </div>
-      <div class="mod-sub">Monitorea entradas y salidas en tiempo real. Define mínimos de stock y recibe alertas automáticas para reabastecimiento inteligente basado en IA.</div>
-      <div class="mod-tags"><span class="tag">Tiempo real</span><span class="tag">Reabasto IA</span><span class="tag">Reportes</span></div>
-    </div>
-    <div class="mod-card glow-card">
-      <div class="mod-header">
-        <div class="mod-icon" style="background:rgba(0,212,255,0.1)">🚚</div>
-        <div class="mod-title">Logística Inteligente</div>
-      </div>
-      <div class="mod-sub">Seguimiento GPS de envíos con hora de salida y hora de llegada estimada. Categoriza transportes por capacidad y modalidad de entrega.</div>
-      <div class="mod-tags"><span class="tag">Tracking</span><span class="tag">GPS</span><span class="tag">Estimaciones</span></div>
-    </div>
-    <div class="mod-card glow-card">
-      <div class="mod-header">
-        <div class="mod-icon" style="background:rgba(255,184,48,0.1)">🤖</div>
-        <div class="mod-title">CRM con Chatbot IA</div>
-      </div>
-      <div class="mod-sub">Gestiona relaciones con clientes y activa chatbots que responden consultas, calificación de prospectos y seguimiento automático — sin intervención humana.</div>
-      <div class="mod-tags"><span class="tag">Chatbot</span><span class="tag">IA generativa</span><span class="tag">Seguimiento</span></div>
-    </div>
-    <div class="mod-card glow-card">
-      <div class="mod-header">
-        <div class="mod-icon" style="background:rgba(153,100,246,0.12)">📈</div>
-        <div class="mod-title">Análisis Predictivo</div>
-      </div>
-      <div class="mod-sub">Aprende del historial de tu empresa y genera proyecciones de ventas, pérdidas y oportunidades para los próximos meses con modelos de machine learning.</div>
-      <div class="mod-tags"><span class="tag">ML</span><span class="tag">Pronósticos</span><span class="tag">Decisiones</span></div>
-    </div>
-    <div class="mod-card glow-card">
-      <div class="mod-header">
-        <div class="mod-icon" style="background:rgba(255,99,99,0.1)">👥</div>
-        <div class="mod-title">Recursos Humanos</div>
-      </div>
-      <div class="mod-sub">Nómina, control de asistencia, vacaciones y roles del equipo en un solo lugar. Integrado con el módulo financiero para cálculo automático de pagos.</div>
-      <div class="mod-tags"><span class="tag">Nómina</span><span class="tag">Asistencia</span><span class="tag">IMSS</span></div>
-    </div>
-  </div>
-</section>
 
-<!-- DATOS DE MERCADO -->
-<section class="mercado" id="mercado">
-  <div class="text-center">
-    <div class="section-eyebrow">Estudio de mercado — Estado de México 2026</div>
-    <div class="section-title">Los números que respaldan ProcessNova</div>
-    <div class="section-sub">Encuesta aplicada a 211 empresas en San Felipe del Progreso, Atlacomulco, Temascalcingo, Ixtlahuaca y Morelos.</div>
-  </div>
-  <div class="mercado-cards">
-    <div class="mcard glow-card">
-      <div class="mcard-num">79<span style="font-size:20px">%</span></div>
-      <div class="mcard-title">Empresas interesadas en IA</div>
-      <div class="mcard-desc">Del total encuestado, el 79% ya experimenta con automatización o planea adoptarla en los próximos 12 meses.</div>
-    </div>
-    <div class="mcard glow-card">
-      <div class="mcard-num">100<span style="font-size:20px">%</span></div>
-      <div class="mcard-title">Conectividad digital</div>
-      <div class="mcard-desc">El 100% de los encuestados usa internet para actividades diarias del negocio. La barrera de entrada está superada.</div>
-    </div>
-    <div class="mcard glow-card">
-      <div class="mcard-num">68<span style="font-size:20px">%</span></div>
-      <div class="mcard-title">Interés en ProcessNova</div>
-      <div class="mcard-desc">El 31% dijo "sí" y el 37% dijo "quizás" al recibir información sobre el sistema — un mercado potencial del 68%.</div>
-    </div>
-    <div class="mcard glow-card">
-      <div class="mcard-num">3,978</div>
-      <div class="mcard-title">PYMES en la región</div>
-      <div class="mcard-desc">El mercado objetivo regional representa casi 4,000 empresas con interés real o potencial en ProcessNova.</div>
-    </div>
-    <div class="mcard glow-card">
-      <div class="mcard-num">21<span style="font-size:20px">%</span></div>
-      <div class="mcard-title">Sin ningún software</div>
-      <div class="mcard-desc">El 21% de las empresas no usa ningún software de gestión — un segmento de entrada sin competencia interna.</div>
-    </div>
-    <div class="mcard glow-card">
-      <div class="mcard-num">69<span style="font-size:20px">%</span></div>
-      <div class="mcard-title">Venden por internet</div>
-      <div class="mcard-desc">Más de dos tercios ya operan en entornos digitales — ProcessNova se integra de inmediato a su operación actual.</div>
-    </div>
-  </div>
-</section>
-
-<!-- ROI BANNER -->
-<div class="roi-banner">
-  <div class="section-eyebrow" style="text-align:center">Retorno de inversión proyectado</div>
-  <h2>Tu inversión de regresa en <span style="color:var(--cyan)">menos de 14 meses</span></h2>
-  <p>Según nuestras proyecciones financieras validadas con el estudio de mercado regional — 40-50% más rápido que el promedio del sector SaaS.</p>
-  <div class="roi-stats">
-    <div class="roi-stat">
-      <div class="roi-num">68.5%</div>
-      <div class="roi-label">ROI al cierre del Año 1</div>
-    </div>
-    <div class="roi-stat">
-      <div class="roi-num">252%</div>
-      <div class="roi-label">ROI al cierre del Año 2</div>
-    </div>
-    <div class="roi-stat">
-      <div class="roi-num">1,134%</div>
-      <div class="roi-label">ROI proyectado Año 5</div>
-    </div>
-    <div class="roi-stat">
-      <div class="roi-num">87%</div>
-      <div class="roi-label">TIR anual estimada</div>
-    </div>
-  </div>
-</div>
-
-<!-- VS COMPETENCIA -->
-<section id="competencia" style="padding-top: 96px; padding-bottom: 96px;">
-  <div class="text-center" style="margin-bottom:0">
-    <div class="section-eyebrow">Comparativa con la competencia</div>
-    <div class="section-title">ProcessNova vs. otros sistemas ERP</div>
-    <div class="section-sub" style="margin:0 auto">Más completo que Odoo básico, más económico que SAP, y el único especializado al 100% en PYMES mexicanas con IA generativa.</div>
-  </div>
-  <div style="overflow-x:auto; margin-top: 48px;">
-    <table class="tabla-comp">
-      <thead>
-        <tr>
-          <th>Sistema</th>
-          <th>IA Generativa</th>
-          <th>Agentes autónomos</th>
-          <th>CFDI 4.0 México</th>
-          <th>Orientado PYMES MX</th>
-          <th>Precio accesible</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr class="pn-row">
-          <td>ProcessNova ✦</td>
-          <td class="check-yes">✓ Nativo</td>
-          <td class="check-yes">✓ Completo</td>
-          <td class="check-yes">✓ Integrado</td>
-          <td class="check-yes">✓ Especializado</td>
-          <td class="check-yes">✓ $949/mes</td>
-        </tr>
-        <tr>
-          <td>Odoo</td>
-          <td class="check-partial">~ Básico</td>
-          <td class="check-partial">~ Parcial</td>
-          <td class="check-partial">~ Módulo extra</td>
-          <td class="check-no">✗ Genérico</td>
-          <td class="check-partial">~ Variable</td>
-        </tr>
-        <tr>
-          <td>SAP Business One</td>
-          <td class="check-yes">✓ Sí</td>
-          <td class="check-yes">✓ Sí</td>
-          <td class="check-yes">✓ Sí</td>
-          <td class="check-no">✗ Enterprise</td>
-          <td class="check-no">✗ Muy alto</td>
-        </tr>
-        <tr>
-          <td>Bind ERP</td>
-          <td class="check-no">✗ No</td>
-          <td class="check-no">✗ No</td>
-          <td class="check-yes">✓ Sí</td>
-          <td class="check-partial">~ Parcial</td>
-          <td class="check-yes">✓ Sí</td>
-        </tr>
-        <tr>
-          <td>MS Dynamics 365</td>
-          <td class="check-yes">✓ Copilot</td>
-          <td class="check-yes">✓ Sí</td>
-          <td class="check-partial">~ Configuración</td>
-          <td class="check-no">✗ Enterprise</td>
-          <td class="check-no">✗ Alto</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-</section>
-
-<!-- DATOS ENCUESTA -->
-<section style="background: var(--surface); padding: 96px 5%;">
-  <div class="text-center">
-    <div class="section-eyebrow">Lo que dijeron las PYMES de tu región</div>
-    <div class="section-title">¿Por qué considerarían ProcessNova?</div>
-    <div class="section-sub">Resultados de la encuesta aplicada en municipios del Estado de México, 2026.</div>
-  </div>
-  <div class="encuesta-cards">
-    <div class="enc-card glow-card">
-      <div class="enc-pct">32<span>%</span></div>
-      <div class="enc-label">quieren mejorar el seguimiento y atención a sus clientes</div>
-    </div>
-    <div class="enc-card glow-card">
-      <div class="enc-pct">30<span>%</span></div>
-      <div class="enc-label">buscan reducir errores humanos prácticamente a cero</div>
-    </div>
-    <div class="enc-card glow-card">
-      <div class="enc-pct">28<span>%</span></div>
-      <div class="enc-label">necesitan recomendaciones estratégicas basadas en datos</div>
-    </div>
-    <div class="enc-card glow-card">
-      <div class="enc-pct">27<span>%</span></div>
-      <div class="enc-label">quieren disminuir sus costos operativos mensuales</div>
-    </div>
-  </div>
-</section>
-
-<!-- TESTIMONIOS CARRUSEL -->
-<section style="padding: 96px 5%;">
-  <div class="text-center">
-    <div class="section-eyebrow">Lo que dicen nuestros clientes</div>
-    <div class="section-title">Testimonios de PYMES como la tuya</div>
-  </div>
-  <div class="carousel fade-in">
-    <div class="carousel-track" id="carouselTrack">
-      <div class="carousel-slide">
-        <div class="carousel-card glow-card">
-          <div class="carousel-quote">"ProcessNos va revolucionando la manera en que gestionamos nuestro inventario. Ahora sabemos exactamente qué tenemos y cuándo reabastecer."</div>
-          <div class="carousel-author">María González</div>
-          <div class="carousel-role">Propietaria, Tienda de Ropa "Moda Local"</div>
+    <div class="scale">
+      <h2 id="ask">«Me da $20 de huevo»</h2>
+      <fieldset>
+        <legend>Producto</legend>
+        <div class="chips" id="products">
+          {% for product in scale %}<button type="button" data-product="{{ forloop.counter0 }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">{{ product.label }} ${{ product.price }}/kg</button>
+          {% endfor %}
         </div>
-      </div>
-      <div class="carousel-slide">
-        <div class="carousel-card glow-card">
-          <div class="carousel-quote">"La facturación electrónica con CFDI 4.0 nos ahorró horas de trabajo semanales. El sistema es intuitivo y fácil de usar."</div>
-          <div class="carousel-author">Carlos Ramírez</div>
-          <div class="carousel-role">Contador, Distribuidora de Alimentos</div>
+      </fieldset>
+      <fieldset>
+        <legend>Monto</legend>
+        <div class="chips money" id="amounts">
+          <button type="button" data-amount="10" aria-pressed="false">$10</button>
+          <button type="button" data-amount="20" aria-pressed="true">$20</button>
+          <button type="button" data-amount="50" aria-pressed="false">$50</button>
+          <button type="button" data-amount="100" aria-pressed="false">$100</button>
         </div>
+      </fieldset>
+      <div class="readout" aria-live="polite" aria-atomic="true">
+        <output id="kg">0.476<span>kg</span></output>
+        <p id="detail">de huevo. Se cobran $20.00.</p>
       </div>
-      <div class="carousel-slide">
-        <div class="carousel-card glow-card">
-          <div class="carousel-quote">"El chatbot de IA responde a nuestros clientes 24/7. Hemos aumentado las ventas sin contratar personal adicional."</div>
-          <div class="carousel-author">Ana Martínez</div>
-          <div class="carousel-role">Gerenta, Café & Repostería</div>
+      <p class="note">La caja hace esta cuenta sola y descuenta los kilos de tu inventario.</p>
+    </div>
+  </div>
+
+  <div class="dark" id="caja">
+    <div class="wrap">
+      <h2>El ticket, los productos y el teclado, a la vista</h2>
+      <p>Pantalla real de la caja con productos de ejemplo. Funciona en computadora y en tableta.</p>
+      <div class="shot"><img src="{% static 'img/portada-caja.webp' %}" width="1600" height="1000" loading="lazy" alt="Caja de ProcessNova: ticket con total de 64 pesos, lista de productos y teclado con una venta de huevo por 20 pesos"></div>
+      <div class="facts">
+        <div><h3>Cajas y bultos</h3><p>Vende la caja de refresco y el inventario descuenta sus 24 piezas.</p></div>
+        <div><h3>Se cae el internet y sigues</h3><p>La venta se guarda en el equipo y se sincroniza cuando vuelve la conexión.</p></div>
+        <div><h3>Varias sucursales</h3><p>Cada una con sus existencias y sus ventas, desde la misma cuenta.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <section id="giros">
+    <div class="wrap">
+      <h2>Eliges tu giro y empiezas con todo acomodado</h2>
+      <p class="intro">Al registrarte marcas uno o varios giros. El sistema deja listas las categorías y sugiere la unidad de cada una.</p>
+      <ul class="giros">
+        {% for giro in giros %}<li>{{ giro }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+
+  <section id="modulos">
+    <div class="wrap">
+      <h2>Lo que hace hoy, sin letras chiquitas</h2>
+      <p class="intro">Lo que todavía no existe está marcado como próximamente.</p>
+      <div class="mods">
+        <div><h3>Caja y ventas</h3><p>Cobro por pieza, kilo o monto, menudeo y mayoreo, historial, cancelaciones y ventas del día, la semana y el mes.</p><span></span></div>
+        <div><h3>Inventario</h3><p>Productos con unidad y presentaciones, existencias por sucursal, entradas, movimientos y aviso de existencias bajas.</p><p class="soon"><b>Próximamente</b>proveedores y compras</p></div>
+        <div><h3>Finanzas</h3><p>Prepara la factura a partir de una venta y muestra tus ingresos y gastos.</p><p class="soon"><b>Próximamente</b>captura de gastos y timbrado fiscal</p></div>
+        <div><h3>Clientes</h3><p>Alta de clientes y la ficha de cada uno.</p><p class="soon"><b>Próximamente</b>prospectos, oportunidades y campañas</p></div>
+        <div><h3>Logística</h3><p>Pedidos, su surtido y los envíos con su estado.</p><p class="soon"><b>Próximamente</b>vehículos, rutas y paqueterías</p></div>
+        <div><h3>Recursos humanos</h3><p>Expedientes de tu equipo y permisos por puesto dentro del sistema.</p><p class="soon"><b>Próximamente</b>asistencia, vacaciones y nómina</p></div>
+        <div><h3>Asistente IA</h3><p>Le preguntas por tu inventario, tus ventas o tus clientes y te responde con un análisis.</p><span></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="precios">
+    <div class="wrap">
+      <h2>Precios por mes, sin contratos largos</h2>
+      <p class="intro">Cancela cuando quieras y cambia de plan en cualquier momento.</p>
+      <div class="plans">
+        <div class="plan">
+          <h3>Básico</h3>
+          <div class="price">$949<small>MXN al mes</small></div>
+          <p>Hasta 5 usuarios</p>
+          <ul><li>Caja e inventario</li><li>Finanzas y facturas</li><li>Clientes</li><li>Resumen de ventas</li><li>Soporte por chat y tutoriales</li><li>Implementación en menos de 48 h</li></ul>
+          <a class="btn btn-line" href="{% url 'register' %}">Comenzar</a>
+        </div>
+        <div class="plan pick">
+          <h3>Profesional</h3>
+          <div class="price">$1,499<small>MXN al mes</small></div>
+          <p>Usuarios ilimitados. Pensado para varias sucursales.</p>
+          <ul><li>Todo lo del plan Básico</li><li>Logística</li><li>Recursos humanos</li><li>Asistente IA</li><li>Soporte prioritario por llamada</li></ul>
+          <a class="btn btn-main" href="{% url 'register' %}">Comenzar</a>
+        </div>
+        <div class="plan">
+          <h3>A la medida</h3>
+          <div class="price">$2,500<small>MXN, desde</small></div>
+          <p>Por proyecto, para necesidades especiales</p>
+          <ul><li>Implementación presencial o asistida</li><li>Capacitación de tu equipo</li><li>Módulos a medida</li><li>Integración con lo que ya usas</li></ul>
+          <a class="btn btn-line" href="#contacto">Contactar ventas</a>
         </div>
       </div>
     </div>
-    <div class="carousel-nav">
-      <button class="carousel-btn" id="prevBtn">←</button>
-      <button class="carousel-btn" id="nextBtn">→</button>
-    </div>
-    <div class="carousel-dots" id="carouselDots"></div>
-  </div>
-</section>
+  </section>
 
-<!-- PRECIOS -->
-<section class="precios" id="precios">
-  <div class="text-center">
-    <div class="section-eyebrow">Planes de suscripción</div>
-    <div class="section-title">Sin sorpresas. Sin contratos largos.</div>
-    <div class="section-sub">Elige el plan que se ajuste al tamaño de tu empresa. Cancela cuando quieras. Actualiza en cualquier momento.</div>
-  </div>
-  <div class="precios-grid">
-    <div class="precio-card glow-card">
+  <section id="contacto">
+    <div class="wrap contact">
       <div>
-        <div class="precio-plan">Plan Básico</div>
-        <div class="precio-amount">$949<span> MXN/mes</span></div>
-        <div class="precio-desc">Hasta 5 usuarios — Ideal para microempresas</div>
-        <ul class="precio-features">
-          <li>Módulo de inventario en tiempo real</li>
-          <li>Módulo de finanzas + CFDI 4.0</li>
-          <li>CRM básico con chatbot IA</li>
-          <li>Reportes automáticos</li>
-          <li>Soporte por chat y tutoriales</li>
-          <li>Implementación en menos de 48h</li>
-        </ul>
+        <h2>¿Dudas? Escríbenos</h2>
+        <p class="intro">Te contestamos y, si quieres, te enseñamos el sistema con productos de tu giro.</p>
+        <div class="actions">
+          <a class="btn btn-main" href="https://wa.me/527226842434" target="_blank" rel="noopener">Mandar WhatsApp</a>
+          <a class="btn btn-line" href="mailto:contactoisfaj@gmail.com">Mandar correo</a>
+        </div>
+        <dl><dt>Correo</dt><dd>contactoisfaj@gmail.com</dd><dt>Teléfono</dt><dd>+52 722 684 2434</dd><dt>Ubicación</dt><dd>San Felipe del Progreso, Estado de México</dd></dl>
       </div>
-      <a href="{% url 'register' %}" class="precio-btn secondary">Comenzar ahora</a>
+      <iframe class="map" title="Mapa de nuestra ubicación" src="https://www.google.com/maps/embed?pb=!4v1781111863898!6m8!1m7!1suFl5NejbfaxW3sT8vg9biQ!2m2!1d19.71526722827203!2d-99.95289409484064!3f326.35286771209536!4f-1.4037387593650834!5f1.1924812503605782" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
     </div>
-    <div class="precio-card featured">
-      <div>
-        <div class="precio-badge">MÁS POPULAR</div>
-        <div class="precio-plan">Plan Profesional</div>
-        <div class="precio-amount">$1,499<span> MXN/mes</span></div>
-        <div class="precio-desc">Usuarios ilimitados + IA avanzada</div>
-        <ul class="precio-features">
-          <li>Todo lo del Plan Básico</li>
-          <li>Módulo de logística con tracking</li>
-          <li>Módulo de Recursos Humanos</li>
-          <li>IA generativa avanzada y agentes autónomos</li>
-          <li>Análisis predictivo y pronósticos</li>
-          <li>Usuarios ilimitados</li>
-          <li>Soporte prioritario por llamada</li>
-        </ul>
-      </div>
-      <a href="{% url 'register' %}" class="precio-btn primary">Comenzar ahora →</a>
-    </div>
-    <div class="precio-card glow-card">
-      <div>
-        <div class="precio-plan">Plan Enterprise</div>
-        <div class="precio-amount">Desde $2,500<span> MXN/proyecto</span></div>
-        <div class="precio-desc">Solución personalizada para tu empresa</div>
-        <ul class="precio-features">
-          <li>Implementación presencial o asistida</li>
-          <li>Capacitación personalizada del equipo</li>
-          <li>Módulos a medida según necesidades</li>
-          <li>Integraciones con sistemas existentes</li>
-        </ul>
-      </div>
-      <a href="#contacto" class="precio-btn secondary">Contactar ventas</a>
-    </div>
-  </div>
-  <p style="text-align:center; margin-top:28px; color:var(--text-muted); font-size:14px;">¿Necesitas implementación o módulos personalizados? <a href="#contacto" style="color:var(--blue-light)">Contáctanos para un plan Enterprise</a></p>
-</section>
+  </section>
+</main>
 
-<!-- CONTACTO -->
-<section class="contacto" id="contacto">
-  <div class="text-center">
-    <div class="section-eyebrow">Contáctanos</div>
-    <h2 class="section-title">¿Tienes preguntas? Estamos aquí para ayudarte.</h2>
-    <div class="section-sub" style="margin: 0 auto 40px;">Ponte en contacto con nuestro equipo de atención y soporte.</div>
-  </div>
-  <div class="contacto-grid">
-    <div class="contacto-info">
-      <div class="contacto-item">
-        <div class="contacto-icon">✉</div>
-        <div class="contacto-details">
-          <h4>Correo electrónico</h4>
-          <p>contactoisfaj@gmail.com</p>
-        </div>
-      </div>
-      <div class="contacto-item">
-        <div class="contacto-icon">📞</div>
-        <div class="contacto-details">
-          <h4>Teléfono</h4>
-          <p>+52 7226842434</p>
-        </div>
-      </div>
-      <div class="contacto-item">
-        <div class="contacto-icon">📍</div>
-        <div class="contacto-details">
-          <h4>Ubicación</h4>
-          <div class="contacto-map">
-            <iframe src="https://www.google.com/maps/embed?pb=!4v1781111863898!6m8!1m7!1suFl5NejbfaxW3sT8vg9biQ!2m2!1d19.71526722827203!2d-99.95289409484064!3f326.35286771209536!4f-1.4037387593650834!5f1.1924812503605782" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-          </div>
-        </div>
-      </div>
-    </div>
-    
-    <div class="contacto-form">
-      <h3>Envíanos un mensaje</h3>
-      <form class="space-y-4">
-        <div class="form-group">
-          <label for="name">Nombre completo</label>
-          <input type="text" id="name" class="form-control" placeholder="Tu nombre">
-        </div>
-        <div class="form-group">
-          <label for="email">Correo electrónico</label>
-          <input type="email" id="email" class="form-control" placeholder="tu@correo.com">
-        </div>
-        <div class="form-group">
-          <label for="message">Mensaje</label>
-          <textarea id="message" rows="4" class="form-control" placeholder="¿Cómo podemos ayudarte?"></textarea>
-        </div>
-        <button type="submit" class="btn-submit">Enviar mensaje</button>
-      </form>
-    </div>
-  </div>
-</section>
-
-<!-- FOOTER -->
 <footer>
-  <div class="footer-top">
-    <div class="footer-brand">
-      <div class="nav-logo">
-        <div class="nav-logo-icon">PN</div>
-        <div class="nav-logo-text" style="font-family: 'Space Grotesk', sans-serif; font-weight:600">Process<span style="color:var(--blue-light)">Nova</span></div>
-      </div>
-      <p style="margin-top:12px">Sistema ERP con inteligencia artificial para pequeñas y medianas empresas mexicanas. Un producto de AxtarGet.</p>
-    </div>
-    <div class="footer-col">
-      <h4>Producto</h4>
-      <ul>
-        <li><a href="#modulos">Módulos</a></li>
-        <li><a href="#precios">Precios</a></li>
-        <li><a href="#">Demo interactiva</a></li>
-        <li><a href="#">Integraciones</a></li>
-      </ul>
-    </div>
-    <div class="footer-col">
-      <h4>Empresa</h4>
-      <ul>
-        <li><a href="{% url 'empresa' %}">Sobre AxtarGet</a></li>
-        <li><a href="#">Misión y Visión</a></li>
-        <li><a href="#">Equipo</a></li>
-        <li><a href="#contacto">Contacto</a></li>
-      </ul>
-    </div>
-    <div class="footer-col">
-      <h4>Legal</h4>
-      <ul>
-        <li><a href="#">Aviso de Privacidad</a></li>
-        <li><a href="#">Términos de Servicio</a></li>
-        <li><a href="#">LFPDPPP</a></li>
-        <li><a href="#">CFDI Compliance</a></li>
-      </ul>
-    </div>
-  </div>
-  <div class="footer-bottom">
-    <p>© 2026 AxtarGet S.A.S. — San Felipe del Progreso, Estado de México</p>
-    <p>ProcessNova está registrado ante el IMPI y el INDAUTOR.</p>
+  <div class="wrap">
+    <p>© 2026 AxtarGet S.A.S. ProcessNova está registrado ante el IMPI y el INDAUTOR.</p>
+    <nav aria-label="Pie"><a href="#modulos">Módulos</a><a href="#precios">Precios</a><a href="{% url 'empresa' %}">Empresa</a><a href="{% url 'login' %}">Iniciar sesión</a></nav>
   </div>
 </footer>
 
-    <script>
-      // Carrusel
-      const track = document.getElementById('carouselTrack');
-      const slides = document.querySelectorAll('.carousel-slide');
-      const prevBtn = document.getElementById('prevBtn');
-      const nextBtn = document.getElementById('nextBtn');
-      const dotsContainer = document.getElementById('carouselDots');
-      let currentSlide = 0;
-      const totalSlides = slides.length;
+{{ scale|json_script:"bascula" }}
+<script>
+  const products = JSON.parse(document.getElementById('bascula').textContent);
+  const state = { product: 0, amount: '20' };
+  const kg = document.getElementById('kg');
+  const detail = document.getElementById('detail');
+  const ask = document.getElementById('ask');
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let shown = Number(products[0].kilos['20']), frame;
 
-      // Crear dots
-      slides.forEach((_, index) => {
-        const dot = document.createElement('div');
-        dot.classList.add('carousel-dot');
-        if (index === 0) dot.classList.add('active');
-        dot.addEventListener('click', () => goToSlide(index));
-        dotsContainer.appendChild(dot);
-      });
-      const dots = document.querySelectorAll('.carousel-dot');
+  function paint(value) { kg.firstChild.nodeValue = value.toFixed(3); }
 
-      function updateCarousel() {
-        track.style.transform = `translateX(-${currentSlide * 100}%)`;
-        dots.forEach((dot, index) => {
-          dot.classList.toggle('active', index === currentSlide);
-        });
-      }
+  // Como una báscula: el número corre hasta el peso nuevo y se asienta.
+  function weigh() {
+    const product = products[state.product];
+    const target = Number(product.kilos[state.amount]);
+    ask.textContent = `«Me da $${state.amount} de ${product.name}»`;
+    detail.textContent = `de ${product.name}. Se cobran $${state.amount}.00.`;
+    cancelAnimationFrame(frame);
+    if (still) { shown = target; paint(target); return; }
+    const from = shown;
+    let start;
+    frame = requestAnimationFrame(function step(now) {
+      start = start || now;
+      const t = Math.min((now - start) / 420, 1);
+      shown = from + (target - from) * (1 - Math.pow(1 - t, 4));
+      paint(shown);
+      if (t < 1) frame = requestAnimationFrame(step);
+    });
+  }
 
-      function goToSlide(index) {
-        currentSlide = index;
-        if (currentSlide < 0) currentSlide = totalSlides - 1;
-        if (currentSlide >= totalSlides) currentSlide = 0;
-        updateCarousel();
-      }
+  // Cada grupo guarda en el estado lo que diga el botón tocado.
+  function choose(group, key) {
+    group.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      group.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === button));
+      state[key] = button.dataset[key];
+      weigh();
+    });
+  }
+  choose(document.getElementById('products'), 'product');
+  choose(document.getElementById('amounts'), 'amount');
 
-      prevBtn.addEventListener('click', () => goToSlide(currentSlide - 1));
-      nextBtn.addEventListener('click', () => goToSlide(currentSlide + 1));
-
-      // Auto-avance
-      setInterval(() => goToSlide(currentSlide + 1), 5000);
-
-      // Contadores animados
-      function animateCounter(element, target, suffix = '') {
-        let current = 0;
-        const increment = target / 50;
-        const timer = setInterval(() => {
-          current += increment;
-          if (current >= target) {
-            current = target;
-            clearInterval(timer);
-          }
-          element.textContent = Math.floor(current) + suffix;
-        }, 30);
-      }
-
-      // Observador para contadores
-      const counterObserver = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-          if (entry.isIntersecting) {
-            const counters = entry.target.querySelectorAll('.stat-num span, .mcard-num, .roi-num');
-            counters.forEach(counter => {
-              if (!counter.dataset.animated) {
-                counter.dataset.animated = 'true';
-                const text = counter.textContent;
-                const match = text.match(/(\d+(\.\d+)?)/);
-                if (match) {
-                  const target = parseFloat(match[0]);
-                  const suffix = text.replace(match[0], '');
-                  animateCounter(counter, target, suffix);
-                }
-              }
-            });
-            counterObserver.unobserve(entry.target);
-          }
-        });
-      }, { threshold: 0.5 });
-
-      // Observar secciones con contadores
-      document.addEventListener('DOMContentLoaded', () => {
-        const statsSection = document.querySelector('.stats-row').parentElement;
-        if (statsSection) counterObserver.observe(statsSection);
-        
-        const mercadoSection = document.querySelector('.mercado-cards').parentElement;
-        if (mercadoSection) counterObserver.observe(mercadoSection);
-        
-        const roiSection = document.querySelector('.roi-stats').parentElement;
-        if (roiSection) counterObserver.observe(roiSection);
-
-        // Agregar fade-in a secciones
-        const sections = document.querySelectorAll('section, .roi-banner');
-        sections.forEach(section => {
-          section.classList.add('fade-in');
-        });
-
-        // Fade-in observer (copiado de base.html para landing independiente)
-        const fadeObserver = new IntersectionObserver((entries) => {
-          entries.forEach(entry => {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('visible');
-            }
-          });
-        }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
-
-        document.querySelectorAll('.fade-in').forEach(el => fadeObserver.observe(el));
-      });
-    </script>
+  // En el teléfono, el menú se cierra al elegir, al tocar fuera o con Escape.
+  const menu = document.getElementById('menu');
+  document.addEventListener('click', event => {
+    if (event.target.closest('#menu a') || !menu.contains(event.target)) menu.open = false;
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') menu.open = false;
+  });
+</script>
 </body>
 </html>

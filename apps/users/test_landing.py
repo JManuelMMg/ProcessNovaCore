@@ -1,8 +1,14 @@
-"""La landing pública carga sin errores de consola y muestra el mapa."""
+"""La portada carga sin errores, muestra el mapa y solo promete lo que existe."""
+import json
 import re
+from decimal import Decimal
 
+from django.contrib.staticfiles import finders
 from django.test import SimpleTestCase
 from django.urls import reverse
+
+from apps.inventory.profiles import BUSINESS_CHOICES, GENERAL
+from apps.sales.pricing import quantity_for_amount
 
 # Cadenas y comentarios, para que 'rgba(' o 'translateY(' no cuenten como llamadas.
 JS_NOISE = r"//[^\n]*|/\*.*?\*/|'(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"|`(?:\\.|[^`\\])*`"
@@ -12,8 +18,7 @@ JS_DEFINITIONS = (
 )
 JS_KEYWORDS = {'if', 'for', 'while', 'switch', 'catch', 'function'}
 JS_BROWSER = {
-    'setTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame',
-    'parseInt', 'parseFloat', 'Set', 'IntersectionObserver',
+    'Number', 'requestAnimationFrame', 'cancelAnimationFrame',
 }
 
 
@@ -45,5 +50,63 @@ class LandingTests(SimpleTestCase):
         js = re.sub(JS_NOISE, ' ', js, flags=re.S)
         defined = {name for pattern in JS_DEFINITIONS for name in re.findall(pattern, js)}
         called = set(re.findall(r'(?<![.\w$])([A-Za-z_$][\w$]*)\s*\(', js))
-        self.assertIn('initScrollAnimations', called, 'no se leyeron los scripts')
+        self.assertIn('weigh', called, 'no se leyeron los scripts')
         self.assertEqual(called - defined - JS_KEYWORDS - JS_BROWSER, set())
+
+    def test_la_bascula_hace_la_misma_cuenta_que_la_caja(self):
+        data = re.search(r'<script id="bascula" type="application/json">(.*?)</script>', self.html, re.S)
+        self.assertIsNotNone(data, 'la portada no trae las cuentas de la báscula')
+        products = {product['name']: product for product in json.loads(data.group(1))}
+        self.assertEqual(products['huevo']['kilos']['20'], '0.476')
+        for product in products.values():
+            self.assertEqual(sorted(product['kilos'], key=int), ['10', '20', '50', '100'])
+            for amount, kilos in product['kilos'].items():
+                expected = quantity_for_amount(Decimal(amount), Decimal(product['price']))
+                self.assertEqual(kilos, str(expected), f"{product['name']} ${amount}")
+
+    def test_los_giros_son_los_del_registro(self):
+        for key, label in BUSINESS_CHOICES:
+            if key != GENERAL:
+                self.assertIn(label, self.html)
+
+    def test_no_promete_lo_que_no_existe(self):
+        for claim in (r'CFDI 4\.0', r'\bGPS\b', r'(?i)chatbot', r'(?i)predictivo', r'\bROI\b', r'\bTIR\b',
+                      r'~0', r'\bOdoo\b', r'\bSAP\b', 'María González', 'Carlos Ramírez', 'Ana Martínez',
+                      r'(?i)splash',
+                      # «Correo» lee una sola cuenta para todas las empresas; reportes: pantallas sin plantilla.
+                      r'<h3>Correo</h3>', r'(?i)bandeja', r'(?i)reportes'):
+            self.assertIsNone(re.search(claim, self.html), claim)
+
+    def test_lo_pendiente_sale_como_proximamente(self):
+        pending = re.findall(r'<p class="soon">(.*?)</p>', self.html, re.S)
+        self.assertTrue(pending, 'la portada no marca lo pendiente')
+        for text in pending:
+            self.assertIn('Próximamente', text)
+        rest = re.sub(r'<p class="soon">.*?</p>', '', self.html, flags=re.S).lower()
+        for word in ('timbrado', 'nómina', 'asistencia', 'proveedores', 'paqueterías',
+                     'prospectos', 'oportunidades', 'campañas', 'vehículos'):
+            self.assertNotIn(word, rest)
+
+    def test_no_carga_nada_de_otros_dominios(self):
+        external = re.findall(r'<(?:link|script|img)\b[^>]*?\s(?:href|src)="(https?:[^"]+)"', self.html)
+        self.assertEqual(external, [])
+
+    def test_no_hay_formulario_que_no_envie(self):
+        self.assertNotIn('<form', self.html)
+        self.assertIn('href="https://wa.me/527226842434"', self.html)
+        self.assertIn('href="mailto:contactoisfaj@gmail.com"', self.html)
+
+    def test_cada_enlace_llega_a_algo(self):
+        ids = set(re.findall(r'\sid="([^"]+)"', self.html))
+        self.assertNotIn('href="#"', self.html)
+        local = re.findall(r'href="#([^"]+)"', self.html)
+        company = self.client.get(reverse('empresa')).content.decode()
+        from_company = re.findall(rf'href="{reverse("landing")}#([^"]+)"', company)
+        self.assertTrue(local and from_company, 'no se leyeron los enlaces')
+        self.assertEqual(set(local + from_company) - ids, set())
+
+    def test_las_imagenes_existen(self):
+        sources = re.findall(r'<img[^>]*\ssrc="/static/([^"]+)"', self.html)
+        self.assertIn('img/portada-caja.webp', sources)
+        for path in sources:
+            self.assertIsNotNone(finders.find(path), path)
