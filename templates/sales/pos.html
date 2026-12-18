@@ -6,177 +6,196 @@
 <input type="hidden" id="branch-id" value="{{ current_branch.id }}">
 <input type="hidden" id="branch-name" value="{{ current_branch.name }}">
 <input type="hidden" id="branch-choices" value="{{ branches|length }}">
-<div class="lg:h-[calc(100vh-4rem)] -m-4 lg:-m-8 bg-slate-100 text-slate-900">
-    <div class="flex flex-col lg:flex-row lg:h-full min-h-0">
-        {# En pantallas angostas los productos se acotan para que la venta quede cerca. #}
-        <section class="w-full lg:w-2/3 min-w-0 max-h-[60vh] lg:max-h-none p-3 lg:p-6 overflow-y-auto order-1">
-            <div class="mb-5 flex items-start justify-between gap-4">
-                <div>
-                    <h1 class="text-2xl font-bold tracking-tight">Punto de Venta</h1>
-                    {% if current_branch %}<p class="mt-1 text-sm text-slate-500">{{ current_branch.name }}</p>{% endif %}
-                    <div class="mt-2 flex flex-wrap gap-2">
-                        <span id="offline-status" class="text-xs px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">En linea</span>
-                        <span id="pending-badge" class="hidden text-xs px-2.5 py-1 rounded-full bg-amber-100 text-amber-700"></span>
-                        <span id="scan-feedback" class="hidden text-xs px-2.5 py-1 rounded-full bg-brand-100 text-brand-700" role="status"></span>
-                    </div>
-                </div>
-                <div class="flex flex-wrap items-center justify-end gap-2">
-                    <div class="inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
-                        <button id="btn-retail" type="button" onclick="setSaleType('pos')" class="rounded-md px-4 py-2 text-sm font-semibold bg-brand-600 text-white">Menudeo</button>
-                        <button id="btn-wholesale" type="button" onclick="setSaleType('wholesale')" class="rounded-md px-4 py-2 text-sm font-semibold text-slate-600">Mayoreo</button>
-                    </div>
-                    {% if branches %}
-                    <select id="branch-select" onchange="switchBranch(this.value)" class="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm shadow-sm">
-                        {% for b in branches %}
-                        <option value="{{ b.id }}" {% if current_branch.id == b.id %}selected{% endif %}>{{ b.name }}</option>
-                        {% endfor %}
-                    </select>
-                    {% endif %}
-                </div>
-            </div>
+{# Ticket, lista y teclado a la vista. Por debajo de 1100 px la lista y el teclado se turnan; #}
+{# por debajo de 720 px el ticket es una hoja que se abre desde la barra de abajo. #}
+<div id="pos-root" class="-m-4 -mb-24 flex h-[calc(100dvh-4rem)] flex-col overflow-hidden bg-slate-100 text-slate-900 md:-m-8 md:h-dvh min-[720px]:grid min-[720px]:grid-cols-[minmax(300px,352px)_minmax(0,1fr)] min-[720px]:grid-rows-[auto_auto_minmax(0,1fr)] min-[1100px]:grid-cols-[392px_minmax(260px,1fr)_340px] min-[1100px]:grid-rows-[auto_minmax(0,1fr)]">
+    <h1 class="sr-only">Punto de Venta</h1>
 
-            <div id="sync-errors" class="hidden mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
-                <div class="flex items-center justify-between gap-3">
-                    <strong>Ventas sin sincronizar</strong>
-                    <button type="button" onclick="retrySync()" class="rounded-md border border-red-300 bg-white px-3 py-1.5 font-semibold hover:bg-red-100">Reintentar</button>
-                </div>
-                <ul id="sync-errors-list" class="mt-2 list-disc space-y-1 pl-5"></ul>
-                <p class="mt-2 text-xs">Las ventas siguen guardadas en este equipo. Corrige la causa y pulsa Reintentar.</p>
+    {# No es un <aside>: base.html da a esa etiqueta el aspecto de la barra lateral. #}
+    <section id="cart-panel" aria-label="Venta actual" class="flex min-h-0 flex-col border-slate-200 bg-white max-[720px]:invisible max-[720px]:fixed max-[720px]:inset-x-0 max-[720px]:top-0 max-[720px]:bottom-32 max-[720px]:z-30 max-[720px]:overflow-y-auto min-[720px]:col-start-1 min-[720px]:row-span-3 min-[720px]:row-start-1 min-[720px]:border-r min-[1100px]:row-span-2">
+        <div class="border-b border-slate-200 px-4 py-2">
+            <div class="flex items-center justify-between gap-3">
+                <h2 class="text-lg font-bold">Venta actual</h2>
+                <button type="button" onclick="clearCart()" class="min-h-11 rounded-lg px-3 text-sm font-semibold text-red-700 hover:bg-red-50">Limpiar</button>
             </div>
-
-            <div class="mb-5 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-                <div class="grid grid-cols-[1fr_112px_auto_auto] gap-2">
-                    <input id="barcode-scan" type="text" inputmode="text" autocomplete="off" placeholder="Escanea codigo de barras o SKU"
-                        class="h-12 rounded-lg border-2 border-slate-300 px-4 text-lg outline-none transition focus:border-brand-500" autofocus>
-                    <input id="scan-quantity" type="number" min="1" step="1" value="1" class="h-12 rounded-lg border border-slate-300 px-3 text-center text-lg font-semibold outline-none focus:border-brand-500" title="Cantidad">
-                    <button type="button" onclick="scanBarcode()" class="h-12 rounded-lg bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700">Agregar</button>
-                    <button type="button" onclick="toggleCamera()" class="h-12 rounded-lg bg-slate-800 px-4 text-sm font-semibold text-white hover:bg-slate-900" title="Escanear con camara">Camara</button>
-                </div>
-                <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
-                    <span class="text-slate-500">Cantidad rapida:</span>
-                    <button type="button" onclick="setScanQuantity(1)" class="rounded-md border border-slate-200 px-3 py-1.5 font-semibold hover:bg-slate-50">1</button>
-                    <button type="button" onclick="setScanQuantity(5)" class="rounded-md border border-slate-200 px-3 py-1.5 font-semibold hover:bg-slate-50">5</button>
-                    <button type="button" onclick="setScanQuantity(10)" class="rounded-md border border-slate-200 px-3 py-1.5 font-semibold hover:bg-slate-50">10</button>
-                    <button type="button" onclick="focusScanner()" class="ml-auto rounded-md border border-brand-200 px-3 py-1.5 font-semibold text-brand-700 hover:bg-brand-50">Enfocar lector</button>
-                </div>
-                <div id="camera-reader" class="hidden mt-4 overflow-hidden rounded-lg border border-slate-200"></div>
-            </div>
-
-            {% if categories %}
-            <div class="mb-4 flex flex-wrap gap-2">
-                <button type="button" onclick="filterProducts(null, this)" class="category-chip rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Todos</button>
-                {% for cat in categories %}
-                <button type="button" onclick="filterProducts({{ cat.id }}, this)" class="category-chip rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-brand-50">{{ cat.name }}</button>
+            <p id="local-sale-notice" class="hidden mb-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">Venta capturada sin conexion: al cobrarla se envia al servidor. El cliente seleccionado no se incluye.</p>
+            <p id="pending-changes" class="hidden mb-2 break-words rounded-md bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-700" role="status"></p>
+            <label for="customer-select" class="sr-only">Cliente</label>
+            <select id="customer-select" class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-brand-500">
+                <option value="">Cliente general</option>
+                {% for customer in customers %}
+                <option value="{{ customer.id }}">{{ customer.name }}</option>
                 {% endfor %}
+            </select>
+        </div>
+
+        <div class="min-h-[7rem] flex-1 overflow-y-auto p-4" id="cart-items"></div>
+
+        <div class="border-t border-slate-200 bg-slate-50 px-4 py-3">
+            <div class="flex justify-between gap-3 text-sm text-slate-500">
+                <span>Subtotal <span id="cart-subtotal" class="tabular-nums">$0.00</span></span>
+                <span>Impuestos incluidos <span id="cart-tax" class="tabular-nums">$0.00</span></span>
             </div>
+            <div class="flex items-baseline justify-between gap-3">
+                <span class="text-lg font-bold">Total</span>
+                <span id="cart-total" class="text-[44px] font-bold leading-tight tabular-nums">$0.00</span>
+            </div>
+            <div class="mt-1 grid grid-cols-4 gap-1" role="group" aria-label="Método de pago">
+                    <button id="pay-cash" type="button" onclick="setPaymentMethod('cash')" class="min-h-11 rounded-lg border text-sm font-semibold border-brand-700 bg-brand-600 text-white">Efectivo</button>
+                    <button id="pay-card_debit" type="button" onclick="setPaymentMethod('card_debit')" class="min-h-11 rounded-lg border text-sm font-semibold border-slate-300 bg-white text-slate-700">Débito</button>
+                    <button id="pay-card_credit" type="button" onclick="setPaymentMethod('card_credit')" class="min-h-11 rounded-lg border text-sm font-semibold border-slate-300 bg-white text-slate-700">Crédito</button>
+                    <button id="pay-transfer" type="button" onclick="setPaymentMethod('transfer')" class="min-h-11 rounded-lg border text-sm font-semibold border-slate-300 bg-white text-slate-700">Transfer.</button>
+            </div>
+            <select id="payment-method" class="sr-only" tabindex="-1" aria-hidden="true">
+                <option value="cash">Efectivo</option>
+                <option value="card_debit">Tarjeta debito</option>
+                <option value="card_credit">Tarjeta credito</option>
+                <option value="transfer">Transferencia</option>
+            </select>
+            <div class="mt-2 flex items-center gap-2">
+                <label for="amount-paid" class="text-sm font-medium text-slate-600">Recibido</label>
+                <input id="amount-paid" type="text" inputmode="none" autocomplete="off" value="0" onfocus="setKeypadTarget('paid')" oninput="updateChange()" class="h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-right text-lg font-semibold tabular-nums outline-none focus:border-brand-500">
+            </div>
+            <div class="mt-2 grid grid-cols-3 gap-1">
+                <button type="button" onclick="fillPaidAmount()" class="min-h-11 rounded-lg border border-slate-200 bg-white text-sm font-semibold hover:bg-slate-100">Exacto</button>
+                <button type="button" onclick="addPaidAmount(100)" class="min-h-11 rounded-lg border border-slate-200 bg-white text-sm font-semibold hover:bg-slate-100">+$100</button>
+                <button type="button" onclick="addPaidAmount(500)" class="min-h-11 rounded-lg border border-slate-200 bg-white text-sm font-semibold hover:bg-slate-100">+$500</button>
+            </div>
+            <div id="change-display" class="hidden mt-2 rounded-lg bg-brand-50 px-3 py-2 font-bold text-brand-700">Cambio: $<span id="change-amount">0.00</span></div>
+            {# En el teléfono la hoja está oculta, pero los avisos deben verse. #}
+            <p id="scan-feedback" class="hidden" role="status"></p>
+            <p id="checkout-reason" class="mt-1 min-h-5 text-sm text-slate-500" role="status">Agrega un producto para cobrar.</p>
+            <button type="button" onclick="if (event.detail < 2) checkout()" id="checkout-btn" class="mt-1 h-14 w-full rounded-lg bg-brand-600 text-lg font-bold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300">Cobrar</button>
+        </div>
+    </section>
+
+    <div id="pos-top" class="border-b border-slate-200 bg-white p-3 min-[720px]:col-start-2 min-[720px]:row-start-1 min-[1100px]:col-span-2">
+        <div class="flex gap-2">
+            <input id="barcode-scan" type="text" inputmode="text" autocomplete="off" placeholder="Escanea codigo de barras o SKU"
+                class="h-12 min-w-0 flex-1 rounded-lg border-2 border-slate-300 px-4 text-lg outline-none focus:border-brand-500" autofocus>
+            <button type="button" onclick="scanBarcode()" class="h-12 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700">Agregar</button>
+            <button type="button" onclick="toggleCamera()" class="h-12 rounded-lg bg-slate-800 px-4 text-sm font-semibold text-white hover:bg-slate-900" title="Escanear con camara">Camara</button>
+        </div>
+        <div class="mt-2 flex flex-wrap items-center gap-2">
+            <span id="offline-status" class="text-xs px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">En linea</span>
+            <span id="pending-badge" class="hidden text-xs px-2.5 py-1 rounded-full bg-amber-100 text-amber-700"></span>
+            {% if branches %}
+            <select id="branch-select" onchange="switchBranch(this.value)" aria-label="Sucursal" class="h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm">
+                {% for b in branches %}
+                <option value="{{ b.id }}" {% if current_branch.id == b.id %}selected{% endif %}>{{ b.name }}</option>
+                {% endfor %}
+            </select>
+            {% elif current_branch %}
+            <span class="text-sm text-slate-500">{{ current_branch.name }}</span>
             {% endif %}
-
-            <div id="products-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-2 lg:gap-3">
-                {% for product in products %}
-                <article class="group rounded-lg border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-300 hover:shadow-md"
-                    data-category="{% if product.category %}{{ product.category.id }}{% else %}none{% endif %}">
-                    <button type="button" onclick="addProduct({{ product.id }})" class="block w-full text-left">
-                        <h3 class="line-clamp-2 min-h-[2.5rem] font-bold text-slate-900">{{ product.name }}</h3>
-                        <p class="mt-1 truncate text-xs text-slate-500">SKU: {{ product.sku }}</p>
-                        {% if product.barcode %}<p class="truncate text-xs text-slate-400">{{ product.barcode }}</p>{% endif %}
-                        <p class="mt-3 text-2xl font-bold text-emerald-600">${{ product.price }}{% if product.base_unit != 'pza' %} <span class="text-sm font-semibold text-slate-500">/ {% if product.base_unit == 'm3' %}m³{% else %}{{ product.base_unit }}{% endif %}</span>{% endif %}</p>
-                    </button>
-                    {% if product.unit.decimals %}
-                    <button type="button" onclick="addProduct({{ product.id }})" class="mt-3 w-full rounded-md bg-brand-50 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100">Peso / $ Monto</button>
-                    {% else %}
-                    <div class="mt-3 grid grid-cols-3 gap-1">
-                        <button type="button" onclick="addProduct({{ product.id }}, 1)" class="rounded-md bg-slate-100 py-2 text-sm font-semibold hover:bg-slate-200">+1</button>
-                        <button type="button" onclick="addProduct({{ product.id }}, 5)" class="rounded-md bg-slate-100 py-2 text-sm font-semibold hover:bg-slate-200">+5</button>
-                        <button type="button" onclick="addProduct({{ product.id }}, 10)" class="rounded-md bg-slate-100 py-2 text-sm font-semibold hover:bg-slate-200">+10</button>
-                    </div>
-                    {% if product.active_presentations %}
-                    <button type="button" onclick="openPresentations({{ product.id }})" class="mt-1 w-full rounded-md border border-brand-200 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">Presentaciones</button>
-                    {% endif %}
-                    {% endif %}
-                </article>
-                {% empty %}
-                <p class="col-span-4 rounded-lg border border-dashed border-slate-300 bg-white p-6 text-slate-500">No hay productos. <a href="{% url 'inventory:product_create' %}" class="font-semibold text-brand-600">Crear uno</a></p>
-                {% endfor %}
+            <div class="ml-auto inline-flex rounded-lg border border-slate-200 bg-white p-1">
+                <button id="btn-retail" type="button" onclick="setSaleType('pos')" class="min-h-9 rounded-md px-3 text-sm font-semibold bg-brand-600 text-white">Menudeo</button>
+                <button id="btn-wholesale" type="button" onclick="setSaleType('wholesale')" class="min-h-9 rounded-md px-3 text-sm font-semibold text-slate-600">Mayoreo</button>
             </div>
-        </section>
-
-        {# No es un <aside>: base.html da a esa etiqueta el aspecto de la barra lateral. #}
-        <section id="cart-panel" aria-label="Venta actual" class="flex w-full lg:w-1/3 min-w-0 lg:min-w-[360px] flex-col lg:overflow-y-auto border-t lg:border-t-0 lg:border-l border-slate-200 bg-white order-2">
-            <div class="border-b border-slate-200 p-4">
-                <div class="flex items-center justify-between gap-3">
-                    <h2 class="text-lg font-bold">Venta actual</h2>
-                    <button type="button" onclick="clearCart()" class="rounded-md bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-100">Limpiar</button>
-                </div>
-                <p id="local-sale-notice" class="hidden mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">Venta capturada sin conexion: al cobrarla se envia al servidor. El cliente seleccionado no se incluye.</p>
-                <p id="pending-changes" class="hidden mt-2 break-words rounded-md bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-700" role="status"></p>
-                <div class="mt-3">
-                    <label class="mb-1 block text-sm font-medium text-slate-600">Cliente</label>
-                    <select id="customer-select" class="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-brand-500">
-                        <option value="">Cliente general</option>
-                        {% for customer in customers %}
-                        <option value="{{ customer.id }}">{{ customer.name }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
+            <button type="button" onclick="focusScanner()" class="min-h-11 rounded-lg border border-brand-200 px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50">Enfocar lector</button>
+        </div>
+        <div id="sync-errors" class="hidden mt-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
+            <div class="flex items-center justify-between gap-3">
+                <strong>Ventas sin sincronizar</strong>
+                <button type="button" onclick="retrySync()" class="min-h-11 rounded-md border border-red-300 bg-white px-3 font-semibold hover:bg-red-100">Reintentar</button>
             </div>
-
-            <div class="min-h-[8rem] max-h-[50vh] lg:max-h-none flex-1 overflow-y-auto p-4" id="cart-items"></div>
-
-            <div class="border-t border-slate-200 bg-slate-50 p-4">
-                <div class="space-y-1 text-sm">
-                    <div class="flex justify-between text-slate-500"><span>Subtotal</span><span id="cart-subtotal">$0.00</span></div>
-                    <div class="flex justify-between text-slate-500"><span>Impuestos incluidos</span><span id="cart-tax">$0.00</span></div>
-                    <div class="flex justify-between text-2xl font-bold"><span>Total</span><span id="cart-total" class="text-emerald-600">$0.00</span></div>
-                    <div id="change-display" class="hidden rounded-lg bg-brand-50 px-3 py-2 text-brand-700">Cambio: $<span id="change-amount">0.00</span></div>
-                </div>
-                <div class="mt-4 grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="mb-1 block text-sm font-medium text-slate-600">Metodo de pago</label>
-                        <select id="payment-method" class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 outline-none focus:border-brand-500">
-                            <option value="cash">Efectivo</option>
-                            <option value="card_debit">Tarjeta debito</option>
-                            <option value="card_credit">Tarjeta credito</option>
-                            <option value="transfer">Transferencia</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="mb-1 block text-sm font-medium text-slate-600">Monto recibido</label>
-                        <input id="amount-paid" type="number" step="0.01" min="0" value="0" class="h-11 w-full rounded-lg border border-slate-300 px-3 text-right text-lg font-semibold outline-none focus:border-brand-500" oninput="updateChange()">
-                    </div>
-                </div>
-                <div class="mt-3 grid grid-cols-3 gap-2">
-                    <button type="button" onclick="fillPaidAmount()" class="rounded-lg border border-slate-200 bg-white py-2 text-sm font-semibold hover:bg-slate-100">Exacto</button>
-                    <button type="button" onclick="addPaidAmount(100)" class="rounded-lg border border-slate-200 bg-white py-2 text-sm font-semibold hover:bg-slate-100">+$100</button>
-                    <button type="button" onclick="addPaidAmount(500)" class="rounded-lg border border-slate-200 bg-white py-2 text-sm font-semibold hover:bg-slate-100">+$500</button>
-                </div>
-                <button type="button" onclick="if (event.detail < 2) checkout()" id="checkout-btn" class="mt-4 h-12 w-full rounded-lg bg-emerald-600 text-base font-bold text-white shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300">Pagar venta</button>
-            </div>
-        </section>
+            <ul id="sync-errors-list" class="mt-2 max-h-24 list-disc space-y-1 overflow-y-auto pl-5"></ul>
+            <p class="mt-2 text-xs">Las ventas siguen guardadas en este equipo. Corrige la causa y pulsa Reintentar.</p>
+        </div>
+        <div id="camera-reader" class="hidden mt-2 max-h-64 overflow-hidden rounded-lg border border-slate-200"></div>
     </div>
-</div>
 
-<div id="line-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-    <form id="line-form" class="mx-4 w-full max-w-md rounded-lg bg-white p-6 shadow-xl" novalidate autocomplete="off">
-        <h3 id="line-title" class="text-xl font-bold"></h3>
-        <p id="line-price" class="mt-1 text-sm text-slate-500"></p>
-        <div id="line-options" class="mt-3 flex flex-wrap gap-2"></div>
-        <div id="line-tabs" class="hidden mt-4 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
-            <button type="button" id="line-tab-measure" onclick="setLineTab('measure')" class="rounded-md py-2 text-sm font-semibold">Peso / Medida</button>
-            <button type="button" id="line-tab-amount" onclick="setLineTab('amount')" class="rounded-md py-2 text-sm font-semibold">$ Monto</button>
+    <div class="grid grid-cols-2 gap-1 border-b border-slate-200 bg-white p-2 min-[720px]:col-start-2 min-[720px]:row-start-2 min-[1100px]:hidden">
+        <button id="tab-list" type="button" onclick="showZone('list')" class="min-h-11 rounded-lg text-sm font-semibold bg-slate-900 text-white">Productos</button>
+        <button id="tab-keypad" type="button" onclick="showZone('keypad')" class="min-h-11 rounded-lg text-sm font-semibold text-slate-600">Teclado</button>
+    </div>
+
+    <section id="zone-list" aria-label="Productos" class="min-h-0 flex-1 overflow-y-auto p-3 min-[720px]:col-start-2 min-[720px]:row-start-3 min-[1100px]:row-start-2">
+        {% if categories %}
+        <div class="mb-3 flex gap-2 overflow-x-auto pb-1">
+            <button type="button" onclick="filterProducts(null, this)" class="category-chip min-h-11 shrink-0 rounded-full bg-slate-900 px-4 text-sm font-semibold text-white">Todos</button>
+            {% for cat in categories %}
+            <button type="button" onclick="filterProducts({{ cat.id }}, this)" class="category-chip min-h-11 shrink-0 rounded-full bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm hover:bg-brand-50">{{ cat.name }}</button>
+            {% endfor %}
         </div>
-        <label id="line-input-label" for="line-input" class="mt-4 block text-sm font-medium text-slate-600">Cantidad</label>
-        <div class="mt-1 flex gap-2">
-            <input id="line-input" type="text" inputmode="decimal" autocomplete="off" class="h-12 min-w-0 flex-1 rounded-lg border-2 border-slate-300 px-4 text-right text-2xl font-semibold outline-none focus:border-brand-500">
-            <div id="line-units" class="flex gap-1"></div>
+        {% endif %}
+        <div id="products-grid" class="grid content-start gap-2 min-[1500px]:grid-cols-2">
+            {% for product in products %}
+            <article class="overflow-hidden rounded-lg border border-slate-200 bg-white" data-category="{% if product.category %}{{ product.category.id }}{% else %}none{% endif %}">
+                <button type="button" onclick="addProduct({{ product.id }})" class="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left hover:bg-brand-50">
+                    <span class="min-w-0 flex-1">
+                        <span class="block truncate font-semibold">{{ product.name }}</span>
+                        <span class="block truncate text-xs text-slate-500">{{ product.sku }}{% if product.barcode %} · {{ product.barcode }}{% endif %}</span>
+                    </span>
+                    <span class="shrink-0 text-right text-lg font-bold tabular-nums">${{ product.price }}{% if product.base_unit != 'pza' %} <span class="text-sm font-semibold text-slate-500">/ {% if product.base_unit == 'm3' %}m³{% else %}{{ product.base_unit }}{% endif %}</span>{% endif %}</span>
+                </button>
+                {% if not product.unit.decimals and product.active_presentations %}
+                <button type="button" onclick="openPresentations({{ product.id }})" class="min-h-11 w-full border-t border-slate-200 text-sm font-semibold text-brand-700 hover:bg-brand-50">Presentaciones</button>
+                {% endif %}
+            </article>
+            {% empty %}
+            <p class="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-slate-500">No hay productos. <a href="{% url 'inventory:product_create' %}" class="font-semibold text-brand-600">Crear uno</a></p>
+            {% endfor %}
         </div>
-        <p id="line-preview" class="mt-3 text-lg text-slate-600"></p>
-        <p id="line-total" class="text-2xl font-bold text-emerald-600"></p>
-        <p id="line-error" class="mt-1 text-sm text-red-600" role="alert"></p>
-        <div class="mt-4 grid grid-cols-2 gap-2">
-            <button type="button" onclick="closeLineWindow()" class="rounded-lg bg-slate-100 px-4 py-2 font-semibold hover:bg-slate-200">Cancelar</button>
-            <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700">Agregar</button>
+    </section>
+
+    <section id="zone-keypad" aria-label="Teclado" class="max-[1100px]:hidden min-h-0 flex-1 overflow-y-auto border-slate-200 bg-white p-3 min-[720px]:col-start-2 min-[720px]:row-start-3 min-[1100px]:col-start-3 min-[1100px]:row-start-2 min-[1100px]:border-l">
+        <div id="keypad-idle">
+            <p id="keypad-target" class="text-sm font-medium text-slate-600">Cantidad para el próximo producto</p>
+            <div class="mt-1 flex gap-1">
+                <input id="scan-quantity" type="number" min="1" step="1" value="1" inputmode="none" onfocus="setKeypadTarget('quantity')" aria-label="Cantidad" class="h-12 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-right text-2xl font-semibold outline-none focus:border-brand-500">
+                    <button type="button" onclick="setScanQuantity(1)" class="h-12 min-w-11 rounded-lg border border-slate-200 px-3 font-semibold hover:bg-slate-50">1</button>
+                    <button type="button" onclick="setScanQuantity(5)" class="h-12 min-w-11 rounded-lg border border-slate-200 px-3 font-semibold hover:bg-slate-50">5</button>
+                    <button type="button" onclick="setScanQuantity(10)" class="h-12 min-w-11 rounded-lg border border-slate-200 px-3 font-semibold hover:bg-slate-50">10</button>
+            </div>
+            <p class="mt-2 text-sm text-slate-500">Toca un producto por peso para capturar kilos o un monto.</p>
         </div>
-    </form>
+        <div id="line-modal" class="hidden">
+            <form id="line-form" novalidate autocomplete="off">
+                <h3 id="line-title" class="text-lg font-bold"></h3>
+                <p id="line-price" class="text-sm text-slate-500"></p>
+                <div id="line-options" class="mt-2 flex flex-wrap gap-1"></div>
+                <div id="line-tabs" class="hidden mt-2 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
+                    <button type="button" id="line-tab-measure" onclick="setLineTab('measure')" class="min-h-11 rounded-md text-sm font-semibold">Peso / Medida</button>
+                    <button type="button" id="line-tab-amount" onclick="setLineTab('amount')" class="min-h-11 rounded-md text-sm font-semibold">$ Monto</button>
+                </div>
+                <label id="line-input-label" for="line-input" class="mt-2 block text-sm font-medium text-slate-600">Cantidad</label>
+                <div class="mt-1 flex gap-1">
+                    <input id="line-input" type="text" inputmode="none" autocomplete="off" class="h-14 min-w-0 flex-1 rounded-lg border-2 border-slate-300 px-3 text-right text-3xl font-semibold tabular-nums outline-none focus:border-brand-500">
+                    <div id="line-units" class="flex gap-1"></div>
+                </div>
+                <div id="line-shortcuts" class="mt-2 flex gap-1"></div>
+                <div class="mt-2 min-h-16" aria-live="polite">
+                    <p id="line-preview" class="text-slate-600"></p>
+                    <p id="line-total" class="text-xl font-bold text-emerald-700"></p>
+                    <p id="line-error" class="text-sm text-red-600" role="alert"></p>
+                </div>
+            </form>
+        </div>
+        <div class="mt-2 grid grid-cols-3 gap-2">
+                <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('7')" class="h-14 rounded-lg border border-slate-200 bg-slate-50 text-xl font-bold hover:bg-slate-100 active:bg-brand-100">7</button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('8')" class="h-14 rounded-lg border border-slate-200 bg-slate-50 text-xl font-bold hover:bg-slate-100 active:bg-brand-100">8</button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('9')" class="h-14 rounded-lg border border-slate-200 bg-slate-50 text-xl font-bold hover:bg-slate-100 active:bg-brand-100">9</button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('4')" class="h-14 rounded-lg border border-slate-200 bg-slate-50 text-xl font-bold hover:bg-slate-100 active:bg-brand-100">4</button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('5')" class="h-14 rounded-lg border border-slate-200 bg-slate-50 text-xl font-bold hover:bg-slate-100 active:bg-brand-100">5</button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('6')" class="h-14 rounded-lg border border-slate-200 bg-slate-50 text-xl font-bold hover:bg-slate-100 active:bg-brand-100">6</button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('1')" class="h-14 rounded-lg border border-slate-200 bg-slate-50 text-xl font-bold hover:bg-slate-100 active:bg-brand-100">1</button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('2')" class="h-14 rounded-lg border border-slate-200 bg-slate-50 text-xl font-bold hover:bg-slate-100 active:bg-brand-100">2</button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('3')" class="h-14 rounded-lg border border-slate-200 bg-slate-50 text-xl font-bold hover:bg-slate-100 active:bg-brand-100">3</button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('0')" class="h-14 rounded-lg border border-slate-200 bg-slate-50 text-xl font-bold hover:bg-slate-100 active:bg-brand-100">0</button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('.')" class="h-14 rounded-lg border border-slate-200 bg-slate-50 text-xl font-bold hover:bg-slate-100 active:bg-brand-100">.</button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('back')" aria-label="Borrar" class="h-14 rounded-lg border border-slate-200 bg-slate-50 text-xl font-bold hover:bg-slate-100 active:bg-brand-100">⌫</button>
+        </div>
+        <div id="line-actions" class="hidden mt-2 grid grid-cols-2 gap-2">
+            <button type="button" onclick="closeLineWindow()" class="h-14 rounded-lg bg-slate-100 font-semibold hover:bg-slate-200">Cancelar</button>
+            <button type="submit" form="line-form" class="h-14 rounded-lg bg-brand-600 font-bold text-white hover:bg-brand-700">Agregar</button>
+        </div>
+    </section>
+
+    <button type="button" id="ticket-bar" onclick="toggleTicket()" aria-expanded="false" class="flex h-16 shrink-0 items-center justify-between bg-slate-900 px-4 text-white min-[720px]:hidden">
+        <span class="font-semibold">Ver venta</span>
+        <span id="ticket-bar-total" class="text-xl font-bold tabular-nums">$0.00</span>
+    </button>
 </div>
 
 <div id="quick-create-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50">
@@ -213,14 +232,19 @@
 <script src="/static/js/pos-math.js"></script>
 <script src="/static/js/pos-cart.js"></script>
 <script src="/static/js/pos-offline.js"></script>
+<script src="/static/js/pos-keypad.js"></script>
 <script src="/static/js/html5-qrcode.min.js"></script>
 <script src="/static/js/barcode-scanner.js"></script>
 <script>
 // La venta se muestra desde el servidor ('server') o, sin conexión, desde la caja ('local').
 const DISCARD_KEY = 'pos-discard-server-cart';
 const REQUEST_TIMEOUT = 20000;
-const PAY_AGAIN = 'Revisa la venta y vuelve a pulsar Pagar.';
-const PAY_WAIT = 'La venta todavía está cambiando. Espera y vuelve a pulsar Pagar.';
+const PAY_AGAIN = 'Revisa la venta y vuelve a pulsar Cobrar.';
+const PAY_WAIT = 'La venta todavía está cambiando. Espera y vuelve a pulsar Cobrar.';
+const LINE_TAB_KEY = 'pos-line-tab';
+const PAYMENT_METHODS = ['cash', 'card_debit', 'card_credit', 'transfer'];
+// En el teléfono el aviso flota sobre la barra: la hoja del ticket está oculta.
+const FEEDBACK_CLASS = 'mt-2 rounded-lg px-3 py-2 text-sm font-semibold max-[720px]:visible max-[720px]:fixed max-[720px]:inset-x-3 max-[720px]:bottom-36 max-[720px]:z-40 ';
 
 let cachedProducts = [];
 let currentSaleType = 'pos';
@@ -236,12 +260,14 @@ let checkoutBusy = false;
 let paintingCart = false;
 let paintedLines = [];           // lo último pintado, para saber qué línea cambió
 let pendingChanges = [];         // lo pedido que la venta en pantalla todavía no refleja
-let payHeld = false;             // se pulsó Pagar con algo pendiente: avisar al terminar
-let typedChanges = 0;            // cantidades escritas sin aplicar: Pagar las espera
+let payHeld = false;             // se pulsó Cobrar con algo pendiente: avisar al terminar
+let typedChanges = 0;            // cantidades escritas sin aplicar: Cobrar las espera
 let requestQueue = Promise.resolve();
 let syncProblem = '';
 let serverBranchId = null;       // sucursal activa según el último envío de pendientes
 let lineWindow = null;
+let keypadTarget = 'quantity';   // qué escribe el teclado sin captura abierta
+let keypadFresh = true;          // la siguiente tecla sustituye lo que venía escrito
 let pendingBarcode = '';
 let quickCreating = false;
 let scanner = null;
@@ -262,7 +288,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     scannerInput.addEventListener('input', clearScanFeedback);
     byId('line-form').addEventListener('submit', submitLine);
-    byId('line-input').addEventListener('input', updateLinePreview);
+    byId('line-input').addEventListener('input', () => {
+        keypadFresh = false;
+        updateLinePreview();
+    });
+    for (const id of ['scan-quantity', 'amount-paid']) {
+        byId(id).addEventListener('input', () => { keypadFresh = false; });
+    }
+    // En el teléfono el teclado en pantalla queda tapado por el ticket: se usa el del sistema.
+    if (window.matchMedia?.('(max-width: 719px)').matches) {
+        byId('amount-paid').setAttribute('inputmode', 'decimal');
+    }
     document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') return;
         if (lineWindow) closeLineWindow();
@@ -359,7 +395,7 @@ function actionButton(label, className, action) {
 function showScanFeedback(message, type = 'info') {
     const el = byId('scan-feedback');
     el.textContent = message;
-    el.className = 'text-xs px-2.5 py-1 rounded-full ' + (
+    el.className = FEEDBACK_CLASS + (
         type === 'ok' ? 'bg-emerald-100 text-emerald-700' :
         type === 'error' ? 'bg-red-100 text-red-700' :
         'bg-brand-100 text-brand-700'
@@ -380,6 +416,11 @@ function windowOpen() {
 // Con una ventana abierta, el lector no le quita el foco. keepView: sin desplazar la
 // página, para no alejar al cajero de la línea que está cambiando.
 function focusScanner(keepView = false) {
+    // Con una captura abierta, lo que se teclee o escanee debe caer en ella.
+    if (lineWindow) {
+        byId('line-input').focus({ preventScroll: true });
+        return;
+    }
     if (windowOpen()) return;
     const input = byId('barcode-scan');
     input.focus({ preventScroll: keepView });
@@ -610,7 +651,7 @@ function describeAdded(product, { presentationId = null, quantity, amount }) {
 }
 
 // Anota, antes de cualquier consulta, algo que la venta en pantalla todavía no refleja:
-// se muestra y Pagar se detiene. Devuelve la función que lo da por terminado.
+// se muestra y Cobrar se detiene. Devuelve la función que lo da por terminado.
 function startPending(label) {
     const entry = { label };
     pendingChanges.push(entry);
@@ -619,7 +660,7 @@ function startPending(label) {
         pendingChanges = pendingChanges.filter((item) => item !== entry);
         renderPending();
         if (pendingChanges.length || !payHeld) return;
-        // El resultado reemplazó al aviso de Pagar: se repite junto a él.
+        // El resultado reemplazó al aviso de Cobrar: se repite junto a él.
         payHeld = false;
         const result = byId('scan-feedback').textContent;
         const prefix = result && result !== PAY_WAIT
@@ -636,6 +677,7 @@ function renderPending() {
 
 // saleType: el modo elegido cuando se pidió el producto.
 function addLine(product, options, saleType = currentSaleType) {
+    setKeypadTarget('quantity');
     const presentationId = options.presentationId ?? null;
     const added = `${product.name} agregado: ${describeAdded(product, { ...options, presentationId })}`;
     reviewNeeded = '';
@@ -673,7 +715,7 @@ function rejectQuantity(message) {
 // change: {quantity} fija la cantidad; {delta} la suma o resta.
 function changeLine(key, change) {
     reviewNeeded = '';
-    // Pagar espera la cantidad que se acaba de escribir; un botón, en cambio, lo detiene.
+    // Cobrar espera la cantidad que se acaba de escribir; un botón, en cambio, lo detiene.
     let done;
     if (change.delta === undefined) {
         typedChanges += 1;
@@ -881,7 +923,13 @@ function renderTotals() {
     byId('cart-subtotal').textContent = money(totals.subtotal);
     byId('cart-tax').textContent = money(totals.tax);
     byId('cart-total').textContent = money(totals.total);
-    byId('checkout-btn').disabled = checkoutBusy || currentLines().length === 0;
+    const empty = currentLines().length === 0;
+    const button = byId('checkout-btn');
+    button.disabled = checkoutBusy || empty;
+    if (checkoutBusy) button.textContent = 'Procesando...';
+    else button.textContent = empty ? 'Cobrar' : `Cobrar ${money(totals.total)}`;
+    byId('checkout-reason').textContent = empty && !checkoutBusy ? 'Agrega un producto para cobrar.' : '';
+    byId('ticket-bar-total').textContent = money(totals.total);
     updateChange();
 }
 
@@ -911,6 +959,7 @@ function resetPaymentForm() {
     byId('amount-paid').value = '0';
     byId('customer-select').value = '';
     byId('change-display').classList.add('hidden');
+    setKeypadTarget('quantity');
 }
 </script>
 <script>
@@ -930,6 +979,14 @@ function readPaymentForm() {
 async function checkout() {
     // Un doble clic o un Enter repetido no deben cobrar ni guardar dos veces.
     if (checkoutBusy) return;
+    // Lo que se está capturando todavía no está en la venta.
+    if (lineWindow) {
+        if (byId('line-input').value.trim()) {
+            showScanFeedback('Agrega o cancela lo que estás capturando.', 'error');
+            return;
+        }
+        closeLineWindow();
+    }
     // Cobrar ahora dejaría fuera un producto o cobraría un total que no está en pantalla.
     if (pendingChanges.length) {
         payHeld = true;
@@ -957,7 +1014,7 @@ async function checkout() {
         } else if (!currentLines().length) {
             showScanFeedback('No hay productos en la venta', 'error');
         } else if (currentTotals().total !== expected) {
-            showScanFeedback('El total cambió. Revísalo y vuelve a pulsar Pagar.', 'error');
+            showScanFeedback('El total cambió. Revísalo y vuelve a pulsar Cobrar.', 'error');
         } else if (payment.amount_paid === null) {
             showScanFeedback('El monto recibido no es válido.', 'error');
         } else if (cartMode === 'local') {
@@ -967,7 +1024,6 @@ async function checkout() {
         }
     });
     checkoutBusy = false;
-    button.textContent = 'Pagar venta';
     renderTotals();
     focusScanner();
 }
@@ -975,7 +1031,7 @@ async function checkout() {
 async function chargeServer(payment) {
     if (unconfirmedChange) {
         if (await loadCart()) {
-            showScanFeedback('La venta se actualizó. Revisa el total y vuelve a pulsar Pagar.', 'error');
+            showScanFeedback('La venta se actualizó. Revisa el total y vuelve a pulsar Cobrar.', 'error');
         }
         return;
     }
@@ -1204,6 +1260,7 @@ function getScanQuantity() {
 
 function setScanQuantity(quantity) {
     byId('scan-quantity').value = quantity;
+    keypadFresh = true;
     focusScanner();
 }
 
@@ -1248,7 +1305,7 @@ async function scanBarcode() {
     const saleType = currentSaleType;
     focusScanner();
 
-    // Pendiente desde ya: mientras se consulta el código, Pagar no debe adelantarse.
+    // Pendiente desde ya: mientras se consulta el código, Cobrar no debe adelantarse.
     const done = startPending(`Buscando el código ${barcode}...`);
     try {
         const found = PosCart.findByCode(cachedProducts, barcode);
@@ -1327,12 +1384,28 @@ function openLineWindow(product, openedWith = '') {
     lineWindow = {
         product,
         presentationId: null,
-        tab: 'measure',
+        tab: PosKeypad.initialTab(storedLineTab()),
         unit: PosCart.captureUnitFor(product.base_unit) || product.base_unit,
         openedWith,
     };
-    byId('line-modal').classList.remove('hidden');
+    showCapture(true);
     resetLineInput();
+}
+
+function storedLineTab() {
+    try {
+        return localStorage.getItem(LINE_TAB_KEY);
+    } catch (error) {
+        console.warn('No se pudo leer el modo de captura:', error);
+        return null;
+    }
+}
+
+function showCapture(open) {
+    byId('line-modal').classList.toggle('hidden', !open);
+    byId('line-actions').classList.toggle('hidden', !open);
+    byId('keypad-idle').classList.toggle('hidden', open);
+    showZone(open ? 'keypad' : 'list');
 }
 
 function lineUsesDecimals() {
@@ -1342,6 +1415,7 @@ function lineUsesDecimals() {
 // Una presentación o una pieza empieza con la cantidad rápida; peso y monto, vacíos.
 function resetLineInput() {
     byId('line-input').value = lineUsesDecimals() ? '' : String(getScanQuantity());
+    keypadFresh = true;
     renderLineWindow();
     byId('line-input').focus();
     byId('line-input').select();
@@ -1349,6 +1423,11 @@ function resetLineInput() {
 
 function setLineTab(tab) {
     lineWindow.tab = tab;
+    try {
+        localStorage.setItem(LINE_TAB_KEY, tab);
+    } catch (error) {
+        console.warn('No se pudo recordar el modo de captura:', error);
+    }
     resetLineInput();
 }
 
@@ -1371,7 +1450,7 @@ function renderLineWindow() {
     const byAmount = decimals && tab === 'amount';
     const priceOf = (source) => (currentSaleType === 'wholesale'
         ? source.wholesale_price ?? source.price : source.price);
-    const choice = (active) => 'rounded-lg border px-3 py-2 text-sm font-semibold ' + (
+    const choice = (active) => 'min-h-11 rounded-lg border px-3 text-sm font-semibold ' + (
         active ? 'border-brand-700 bg-brand-600 text-white' : 'border-slate-300 bg-white');
 
     byId('line-title').textContent = product.name;
@@ -1386,8 +1465,12 @@ function renderLineWindow() {
         option.label, choice(option.id === presentationId), () => selectPresentation(option.id))));
 
     byId('line-tabs').classList.toggle('hidden', !decimals);
-    byId('line-tab-measure').className = 'rounded-md py-2 text-sm font-semibold ' + (byAmount ? '' : 'bg-white shadow-sm');
-    byId('line-tab-amount').className = 'rounded-md py-2 text-sm font-semibold ' + (byAmount ? 'bg-white shadow-sm' : '');
+    byId('line-tab-measure').className = 'min-h-11 rounded-md text-sm font-semibold ' + (byAmount ? '' : 'bg-white shadow-sm');
+    byId('line-tab-amount').className = 'min-h-11 rounded-md text-sm font-semibold ' + (byAmount ? 'bg-white shadow-sm' : '');
+    const shortcuts = decimals ? PosKeypad.shortcuts(byAmount ? 'amount' : 'measure', unit) : [];
+    byId('line-shortcuts').replaceChildren(...shortcuts.map((item) => actionButton(
+        item.label, 'min-h-11 flex-1 rounded-lg border border-slate-300 bg-white text-sm font-semibold',
+        () => useShortcut(item.value))));
 
     const captureUnit = PosCart.captureUnitFor(baseUnit);
     const units = decimals && !byAmount && captureUnit ? [captureUnit, baseUnit] : [];
@@ -1465,8 +1548,69 @@ function submitLine(event) {
 
 function closeLineWindow() {
     lineWindow = null;
-    byId('line-modal').classList.add('hidden');
     byId('line-input').value = '';
+    setKeypadTarget('quantity');
+    showCapture(false);
+    focusScanner();
+}
+
+// ---- Teclado en pantalla ----
+
+// Escribe en la captura abierta; sin ella, en la cantidad rápida o en lo recibido.
+function keypadPress(key) {
+    let id = keypadTarget === 'paid' ? 'amount-paid' : 'scan-quantity';
+    let decimals = keypadTarget === 'paid';
+    if (lineWindow) {
+        id = 'line-input';
+        decimals = lineUsesDecimals();
+    }
+    if (key === '.' && !decimals) return;
+    const input = byId(id);
+    input.value = PosKeypad.press(keypadFresh ? '' : String(input.value), key, { decimals });
+    keypadFresh = false;
+    if (lineWindow) updateLinePreview();
+    else if (keypadTarget === 'paid') updateChange();
+}
+
+function useShortcut(value) {
+    if (!lineWindow) return;
+    byId('line-input').value = value;
+    keypadFresh = true;
+    updateLinePreview();
+}
+
+function setKeypadTarget(target) {
+    keypadTarget = target;
+    keypadFresh = true;
+    byId('keypad-target').textContent = target === 'paid' ? 'Recibido' : 'Cantidad para el próximo producto';
+    if (target === 'paid') showZone('keypad');
+}
+
+// ---- Pantallas angostas ----
+
+function showZone(zone) {
+    for (const name of ['list', 'keypad']) {
+        const active = name === zone;
+        byId(`zone-${name}`).classList.toggle('max-[1100px]:hidden', !active);
+        byId(`tab-${name}`).classList.toggle('bg-slate-900', active);
+        byId(`tab-${name}`).classList.toggle('text-white', active);
+        byId(`tab-${name}`).classList.toggle('text-slate-600', !active);
+    }
+}
+
+function toggleTicket() {
+    const closed = byId('cart-panel').classList.toggle('max-[720px]:invisible');
+    byId('ticket-bar').setAttribute('aria-expanded', String(!closed));
+}
+
+// ---- Método de pago ----
+
+function setPaymentMethod(value) {
+    byId('payment-method').value = value;
+    for (const method of PAYMENT_METHODS) {
+        byId(`pay-${method}`).className = 'min-h-11 rounded-lg border text-sm font-semibold ' + (
+            method === value ? 'border-brand-700 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-700');
+    }
     focusScanner();
 }
 
@@ -1542,10 +1686,10 @@ function filterProducts(categoryId, button) {
         element.style.display = (categoryId === null || element.getAttribute('data-category') === String(categoryId)) ? 'block' : 'none';
     });
     document.querySelectorAll('.category-chip').forEach((chip) => {
-        chip.className = 'category-chip rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-brand-50';
+        chip.className = 'category-chip min-h-11 shrink-0 rounded-full bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm hover:bg-brand-50';
     });
     if (button) {
-        button.className = 'category-chip rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white';
+        button.className = 'category-chip min-h-11 shrink-0 rounded-full bg-slate-900 px-4 text-sm font-semibold text-white';
     }
     focusScanner();
 }
@@ -1588,6 +1732,7 @@ function setSaleType(type) {
     wholesale.classList.remove(...active, ...inactive);
     (type === 'pos' ? retail : wholesale).classList.add(...active);
     (type === 'pos' ? wholesale : retail).classList.add(...inactive);
+    if (lineWindow) renderLineWindow();  // La captura muestra el precio del modo nuevo.
     const name = type === 'pos' ? 'menudeo' : 'mayoreo';
     focusScanner();
     // Con o sin conexión, lo que ya está en la venta conserva su precio.

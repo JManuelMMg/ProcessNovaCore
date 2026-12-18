@@ -131,15 +131,21 @@ class PosPageTests(PageTestCase):
         for code, label in UNIT_CHOICES:
             self.assertInHTML(f'<option value="{code}">{label}</option>', html)
 
-    def test_cards_show_unit_measure_button_and_presentations(self):
+    def test_screen_is_ticket_then_list_then_keypad(self):
+        html = self.page()
+        order = [html.index(f'id="{name}"') for name in ('cart-panel', 'products-grid', 'line-modal')]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(html.count('onclick="keypadPress('), 12)
+        self.assertNotIn('Peso / $ Monto', html)
+
+    def test_each_product_is_one_row_with_its_price_and_unit(self):
         html = self.page()
         self.assertIn('/ kg', html)
-        self.assertEqual(html.count('Peso / $ Monto'), 1)
+        for product in (self.soda, self.ham):
+            self.assertEqual(html.count(f'onclick="addProduct({product.id})"'), 1)
+        self.assertNotIn(f'addProduct({self.soda.id}, 5)', html)
         self.assertIn(f'openPresentations({self.soda.id})', html)
         self.assertNotIn(f'openPresentations({self.ham.id})', html)
-        # Una pieza conserva sus botones rápidos; un producto por peso no suma 5 kg.
-        self.assertIn(f'addProduct({self.soda.id}, 5)', html)
-        self.assertNotIn(f'addProduct({self.ham.id}, 5)', html)
 
     def test_inactive_presentation_has_no_button(self):
         self.box.is_active = False
@@ -180,6 +186,7 @@ class PosScreenTests(PageTestCase):
             'products': self.client.get(reverse('sales:api_products_cache')).json()['products'],
             'data': {**ids, **(data or {})},
             'branchId': self.branch.id,
+            'storage': {'pos-line-tab': 'measure'},
             **options,
         }
         return node(
@@ -570,7 +577,7 @@ class PosScreenTests(PageTestCase):
         ''')
         self.assertEqual(out['rejected'][0], 0)
         self.assertIn('Stock insuficiente', out['rejected'][1])
-        self.assertIn('vuelve a pulsar Pagar', out['rejected'][1])
+        self.assertIn('vuelve a pulsar Cobrar', out['rejected'][1])
         self.assertEqual(out['rejected'][2], '1')
         self.assertEqual(out['invalid'][0], 0)
         self.assertIn('válida', out['invalid'][1])
@@ -594,7 +601,7 @@ class PosScreenTests(PageTestCase):
         ''')
         self.assertEqual(out['blocked'][0], 0)
         self.assertIn('Stock insuficiente', out['blocked'][1])
-        self.assertIn('vuelve a pulsar Pagar', out['blocked'][1])
+        self.assertIn('vuelve a pulsar Cobrar', out['blocked'][1])
         self.assertEqual(out['sent'], 1)
 
     def test_every_inline_handler_exists(self):
@@ -1228,10 +1235,10 @@ class PosScreenTests(PageTestCase):
         self.assertIn('NUEVO-1', out['atOnce'][1])
         self.assertIn('NUEVO-1', out['atOnce'][2])
         self.assertEqual(out['looking'][0], 0)
-        self.assertIn('vuelve a pulsar Pagar', out['looking'][1])
+        self.assertIn('vuelve a pulsar Cobrar', out['looking'][1])
         self.assertEqual(out['refreshing'], [0, True])
         self.assertEqual((out['after'][0], out['after'][2]), (0, False))
-        for text in ('Nuevo agregado', 'vuelve a pulsar Pagar'):
+        for text in ('Nuevo agregado', 'vuelve a pulsar Cobrar'):
             self.assertIn(text, out['after'][1])
         self.assertIn('Nuevo', out['after'][3])
         # La línea toma el modo que había al escanear.
@@ -1266,8 +1273,8 @@ class PosScreenTests(PageTestCase):
         self.assertEqual(out['waiting'][0], 1)
         self.assertIn('vacía', out['waiting'][1])
         self.assertEqual(out['blocked'][0], 1)
-        self.assertIn('vuelve a pulsar Pagar', out['blocked'][1])
-        for text in ('Refresco agregado', 'vuelve a pulsar Pagar'):
+        self.assertIn('vuelve a pulsar Cobrar', out['blocked'][1])
+        for text in ('Refresco agregado', 'vuelve a pulsar Cobrar'):
             self.assertIn(text, out['feedback'])
         self.assertEqual((out['pending'], out['quantity']), (False, [1]))
 
@@ -1304,10 +1311,10 @@ class PosScreenTests(PageTestCase):
         self.assertTrue(out['atOnce'][0])
         self.assertIn('Queso', out['atOnce'][1])
         self.assertEqual(out['creating'][0], 0)
-        self.assertIn('vuelve a pulsar Pagar', out['creating'][1])
+        self.assertIn('vuelve a pulsar Cobrar', out['creating'][1])
         self.assertEqual(out['refreshing'], 0)
         self.assertEqual((out['after'][0], out['after'][2]), (0, False))
-        for text in ('Queso agregado', 'vuelve a pulsar Pagar'):
+        for text in ('Queso agregado', 'vuelve a pulsar Cobrar'):
             self.assertIn(text, out['after'][1])
         self.assertEqual(out['sales'], [2])
 
@@ -1334,7 +1341,7 @@ class PosScreenTests(PageTestCase):
         ''')
         for sent, feedback in out['results']:
             self.assertEqual(sent, 0)
-            self.assertEqual(feedback.count('vuelve a pulsar Pagar'), 1)
+            self.assertEqual(feedback.count('vuelve a pulsar Cobrar'), 1)
         self.assertEqual(out['sales'], [[1]])
 
     def test_pay_never_charges_a_total_that_was_not_on_screen(self):
@@ -1562,12 +1569,175 @@ class PosScreenTests(PageTestCase):
 
 
 @needs_node
+@needs_node
+class PosKeypadTests(PageTestCase):
+    """La caja con el teclado a la vista, el cobro y las pantallas angostas."""
+
+    run_page = PosScreenTests.run_page
+
+    def fresh(self, body, **options):
+        return self.run_page(body, storage={}, **options)
+
+    def test_a_weighed_product_opens_on_amount_and_the_keys_sell_25_pesos(self):
+        out = self.fresh('''
+            await pos.scan('JAM-1');
+            const label = pos.text('line-input-label');
+            const idle = pos.visible('keypad-idle');
+            pos.run("keypadPress('2')");
+            pos.run("keypadPress('5')");
+            const preview = pos.text('line-preview');
+            pos.submit();
+            await settle();
+            return {label, idle, preview, cart: pos.cartText(), after: pos.visible('keypad-idle')};
+        ''')
+        self.assertEqual(out['label'], 'Monto ($)')
+        self.assertFalse(out['idle'])
+        self.assertIn('0.139 kg', out['preview'])
+        self.assertIn('0.139 kg', out['cart'])
+        self.assertTrue(out['after'])
+
+    def test_a_shortcut_writes_its_value(self):
+        out = self.fresh('''
+            await pos.scan('JAM-1');
+            const offered = pos.text('line-shortcuts');
+            pos.run("useShortcut('20')");
+            return [offered, pos.el('line-input').value, pos.text('line-total')];
+        ''')
+        self.assertIn('$10', out[0])
+        self.assertEqual(out[1:], ['20', 'Se cobra: $20.00'])
+
+    def test_the_chosen_mode_is_remembered(self):
+        out = self.fresh('''
+            await pos.scan('JAM-1');
+            pos.run("setLineTab('measure')");
+            pos.run('closeLineWindow()');
+            await pos.scan('JAM-1');
+            return [pos.text('line-input-label'), pos.storage.getItem('pos-line-tab')];
+        ''')
+        self.assertTrue(out[0].startswith('Cantidad en'), out[0])
+        self.assertEqual(out[1], 'measure')
+
+    def test_blocked_storage_still_opens_on_amount(self):
+        out = self.fresh('''
+            const read = pos.storage.getItem, write = pos.storage.setItem;
+            const blocked = () => { throw new Error('bloqueado'); };
+            pos.storage.getItem = (key) => (key === 'pos-line-tab' ? blocked() : read(key));
+            pos.storage.setItem = (key, value) => (key === 'pos-line-tab' ? blocked() : write(key, value));
+            await pos.scan('JAM-1');
+            const first = pos.text('line-input-label');
+            pos.run("setLineTab('measure')");
+            return [first, pos.text('line-input-label')];
+        ''')
+        self.assertEqual(out[0], 'Monto ($)')
+        self.assertTrue(out[1].startswith('Cantidad en'), out[1])
+
+    def test_the_first_key_replaces_a_prefilled_quantity(self):
+        out = self.fresh(f'''
+            pos.run('openPresentations({self.soda.id})');
+            const seen = [pos.el('line-input').value];
+            for (const key of ['3', '2', '.']) {{
+                pos.run(`keypadPress('${{key}}')`);
+                seen.push(pos.el('line-input').value);
+            }}
+            return seen;
+        ''')
+        self.assertEqual(out, ['1', '3', '32', '32'])
+
+    def test_keys_without_a_capture_set_the_next_quantity(self):
+        out = self.fresh('''
+            pos.run("keypadPress('3')");
+            await pos.scan('soda-1');
+            return pos.server.sent('add-to-cart').map((body) => body.quantity);
+        ''')
+        self.assertEqual([str(value) for value in out], ['3'])
+
+    def test_keys_capture_the_cash_received(self):
+        out = self.fresh('''
+            await pos.scan('soda-1');
+            pos.run("setKeypadTarget('paid')");
+            pos.run("keypadPress('5')");
+            pos.run("keypadPress('0')");
+            return [pos.el('amount-paid').value, pos.visible('change-display')];
+        ''')
+        self.assertEqual(out, ['50', True])
+
+    def test_adding_a_product_takes_the_keys_back_from_the_cash(self):
+        out = self.fresh('''
+            await pos.scan('soda-1');
+            pos.run("setKeypadTarget('paid')");
+            pos.run("keypadPress('5')");
+            await pos.scan('soda-1');
+            pos.run("keypadPress('3')");
+            return [pos.el('amount-paid').value, pos.el('scan-quantity').value];
+        ''')
+        self.assertEqual([str(value) for value in out], ['5', '3'])
+
+    def test_charging_waits_for_an_unfinished_capture(self):
+        out = self.fresh('''
+            await pos.scan('soda-1');
+            await pos.scan('JAM-1');
+            pos.run("keypadPress('5')");
+            await pos.run('checkout()');
+            await settle();
+            return [pos.server.sent('checkout').length, pos.text('scan-feedback')];
+        ''')
+        self.assertEqual(out[0], 0)
+        self.assertIn('Agrega o cancela', out[1])
+
+    def test_the_pay_button_says_what_it_charges(self):
+        out = self.fresh('''
+            const empty = [pos.text('checkout-btn'), pos.text('checkout-reason')];
+            await pos.scan('soda-1');
+            const full = [pos.text('checkout-btn'), pos.text('cart-total'), pos.text('checkout-reason')];
+            await pos.run('checkout()');
+            await settle();
+            return {empty, full, after: pos.text('checkout-btn')};
+        ''')
+        self.assertEqual(out['empty'], ['Cobrar', 'Agrega un producto para cobrar.'])
+        self.assertEqual(out['full'][0], f"Cobrar {out['full'][1]}")
+        self.assertEqual(out['full'][2], '')
+        self.assertEqual(out['after'], 'Cobrar')
+
+    def test_the_payment_method_is_chosen_with_buttons(self):
+        out = self.fresh('''
+            await pos.scan('soda-1');
+            pos.run("setPaymentMethod('transfer')");
+            const active = pos.el('pay-transfer').className;
+            await pos.run('checkout()');
+            await settle();
+            return [active, pos.server.sent('checkout')[0].payment_method];
+        ''')
+        self.assertIn('bg-brand-600', out[0])
+        self.assertEqual(out[1], 'transfer')
+
+    def test_small_screens_show_one_zone_at_a_time(self):
+        out = self.fresh('''
+            const zones = () => ['zone-list', 'zone-keypad'].map(
+                (id) => !pos.el(id).classList.contains('max-[1100px]:hidden'));
+            const start = zones();
+            await pos.scan('JAM-1');
+            const capturing = zones();
+            pos.run('closeLineWindow()');
+            await pos.scan('soda-1');
+            const sheet = () => !pos.el('cart-panel').classList.contains('max-[720px]:invisible');
+            const closed = sheet();
+            pos.run('toggleTicket()');
+            return {start, capturing, back: zones(), closed, open: sheet(),
+                    bar: pos.text('ticket-bar-total'), total: pos.text('cart-total')};
+        ''')
+        self.assertEqual(out['start'], [True, False])
+        self.assertEqual(out['capturing'], [False, True])
+        self.assertEqual(out['back'], [True, False])
+        self.assertEqual((out['closed'], out['open']), (False, True))
+        self.assertEqual(out['bar'], out['total'])
+
+
 class ServiceWorkerTests(SimpleTestCase):
-    CACHE = 'processnova-pos-v3'
+    CACHE = 'processnova-pos-v4'
     LOCAL = (
         '/sales/pos/', '/static/js/barcode-scanner.js', '/static/js/html5-qrcode.min.js',
         '/static/js/pos-math.js', '/static/js/pos-cart.js', '/static/js/pos-offline.js',
-        '/static/js/pn-ui.js',
+        '/static/js/pn-ui.js', '/static/js/pos-keypad.js',
     )
     JSDELIVR = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js'
 
@@ -1640,7 +1810,7 @@ class ServiceWorkerTests(SimpleTestCase):
             await sw.request('/sales/api/get-cart/', {mode: 'cors'});
             await sw.request('/sales/pos/', {mode: 'navigate'});
             return {
-                stored: [...sw.stores.get('processnova-pos-v3').keys()],
+                stored: [...sw.stores.get('processnova-pos-v4').keys()],
                 fonts: await sw.request('https://fonts.googleapis.com/css2', {}),
                 post: await sw.request('/sales/api/checkout/', {method: 'POST'}),
             };
