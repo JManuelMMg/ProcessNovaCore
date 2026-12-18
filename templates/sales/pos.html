@@ -12,7 +12,7 @@
     <h1 class="sr-only">Punto de Venta</h1>
 
     {# No es un <aside>: base.html da a esa etiqueta el aspecto de la barra lateral. #}
-    <section id="cart-panel" aria-label="Venta actual" class="flex min-h-0 flex-col border-slate-200 bg-white max-[720px]:invisible max-[720px]:fixed max-[720px]:inset-x-0 max-[720px]:top-0 max-[720px]:bottom-32 max-[720px]:z-30 max-[720px]:overflow-y-auto min-[720px]:col-start-1 min-[720px]:row-span-3 min-[720px]:row-start-1 min-[720px]:border-r min-[1100px]:row-span-2">
+    <section id="cart-panel" aria-label="Venta actual" class="flex min-h-0 flex-col border-slate-200 bg-white max-[720px]:invisible max-[720px]:fixed max-[720px]:inset-x-0 max-[720px]:top-0 max-[720px]:bottom-32 max-[720px]:z-30 max-[720px]:overflow-y-auto min-[720px]:col-start-1 min-[720px]:row-span-3 min-[720px]:row-start-1 min-[720px]:border-r min-[1100px]:row-span-2 min-[1100px]:row-start-1">
         <div class="border-b border-slate-200 px-4 py-2">
             <div class="flex items-center justify-between gap-3">
                 <h2 class="text-lg font-bold">Venta actual</h2>
@@ -69,7 +69,7 @@
         </div>
     </section>
 
-    <div id="pos-top" class="border-b border-slate-200 bg-white p-3 min-[720px]:col-start-2 min-[720px]:row-start-1 min-[1100px]:col-span-2">
+    <div id="pos-top" class="border-b border-slate-200 bg-white p-3 min-[720px]:col-start-2 min-[720px]:row-start-1 min-[1100px]:col-span-2 min-[1100px]:col-start-2">
         <div class="flex gap-2">
             <input id="barcode-scan" type="text" inputmode="text" autocomplete="off" placeholder="Escanea codigo de barras o SKU"
                 class="h-12 min-w-0 flex-1 rounded-lg border-2 border-slate-300 px-4 text-lg outline-none focus:border-brand-500" autofocus>
@@ -240,6 +240,7 @@
 const DISCARD_KEY = 'pos-discard-server-cart';
 const REQUEST_TIMEOUT = 20000;
 const PAY_AGAIN = 'Revisa la venta y vuelve a pulsar Cobrar.';
+const BAD_QUANTITY = 'La cantidad debe ser un número entero mayor que cero.';
 const PAY_WAIT = 'La venta todavía está cambiando. Espera y vuelve a pulsar Cobrar.';
 const LINE_TAB_KEY = 'pos-line-tab';
 const PAYMENT_METHODS = ['cash', 'card_debit', 'card_credit', 'transfer'];
@@ -721,6 +722,7 @@ function shownTotals() {
 
 // saleType: el modo elegido cuando se pidió el producto.
 function addLine(product, options, saleType = currentSaleType) {
+    byId('scan-quantity').value = 1;
     setKeypadTarget('quantity');
     const presentationId = options.presentationId ?? null;
     const added = `${product.name} agregado: ${describeAdded(product, { ...options, presentationId })}`;
@@ -1319,9 +1321,12 @@ async function updatePendingBadge() {
 
 // ---- Productos y lector ----
 
+// La cantidad escrita para el próximo producto; null si no es un entero: no se adivina.
 function getScanQuantity() {
-    const value = parseInt(byId('scan-quantity').value, 10);
-    return Number.isFinite(value) && value > 0 ? value : 1;
+    const text = String(byId('scan-quantity').value).trim();
+    if (!text) return 1;
+    const value = Number(text);
+    return Number.isInteger(value) && value > 0 ? value : null;
 }
 
 function setScanQuantity(quantity) {
@@ -1342,6 +1347,10 @@ function addProduct(productId, quantity = getScanQuantity()) {
         return;
     }
     focusScanner();
+    if (quantity === null) {
+        rejectQuantity(BAD_QUANTITY);
+        return;
+    }
     return addLine(product, { quantity });
 }
 
@@ -1354,6 +1363,10 @@ function openPresentations(productId) {
 function addScanned(product, presentationId, quantity, saleType) {
     if (presentationId === null && product.allows_decimals) {
         openLineWindow(product, lastScan.code);
+        return;
+    }
+    if (quantity === null) {
+        rejectQuantity(BAD_QUANTITY);
         return;
     }
     return addLine(product, { presentationId, quantity }, saleType);
@@ -1480,7 +1493,7 @@ function lineUsesDecimals() {
 
 // Una presentación o una pieza empieza con la cantidad rápida; peso y monto, vacíos.
 function resetLineInput() {
-    byId('line-input').value = lineUsesDecimals() ? '' : String(getScanQuantity());
+    byId('line-input').value = lineUsesDecimals() ? '' : String(getScanQuantity() ?? 1);
     keypadFresh = true;
     renderLineWindow();
     byId('line-input').focus();
@@ -1704,6 +1717,10 @@ function closeQuickCreate() {
 
 async function quickCreateAndAdd() {
     if (quickCreating || !pendingBarcode) return;
+    if (getScanQuantity() === null) {
+        byId('qc-error').textContent = BAD_QUANTITY;
+        return;
+    }
     quickCreating = true;
     byId('qc-submit').disabled = true;
     byId('qc-error').textContent = '';

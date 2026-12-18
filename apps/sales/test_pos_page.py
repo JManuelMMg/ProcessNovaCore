@@ -1652,6 +1652,24 @@ class PosKeypadTests(PageTestCase):
         ''')
         self.assertEqual([str(value) for value in out], ['3'])
 
+    def test_a_typed_quantity_applies_to_the_next_product_only(self):
+        out = self.fresh('''
+            pos.run("keypadPress('3')");
+            await pos.scan('soda-1');
+            await pos.scan('soda-1');
+            return pos.server.sent('add-to-cart').map((body) => body.quantity);
+        ''')
+        self.assertEqual([str(value) for value in out], ['3', '1'])
+
+    def test_a_fraction_typed_for_pieces_adds_nothing_and_says_so(self):
+        out = self.fresh('''
+            pos.el('scan-quantity').value = '0.5';
+            await pos.scan('soda-1');
+            return [pos.server.sent('add-to-cart').length, pos.text('scan-feedback')];
+        ''')
+        self.assertEqual(out[0], 0)
+        self.assertIn('entero', out[1])
+
     def test_keys_capture_the_cash_received(self):
         out = self.fresh('''
             await pos.scan('soda-1');
