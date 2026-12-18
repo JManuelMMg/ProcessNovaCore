@@ -49,6 +49,7 @@ class MovementForm(forms.ModelForm):
                            .order_by('-is_main', 'name'))
         branch.required = True
         branch.empty_label = 'Elige sucursal…'
+        branch.label_from_instance = lambda item: item.name
 
     def clean_amount(self):
         amount = self.cleaned_data['amount']
@@ -68,6 +69,10 @@ def _note(placeholder):
 
 
 class ExpenseForm(MovementForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['category'].choices = [('', 'Elige categoría…'), *Expense.CATEGORY_CHOICES]
+
     class Meta(MovementForm.Meta):
         model = Expense
         fields = ['amount', 'category', 'date', 'branch', 'description']

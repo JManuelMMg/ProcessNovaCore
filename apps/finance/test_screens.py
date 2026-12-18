@@ -140,6 +140,13 @@ class ExpenseTests(MoneyCase):
             self.assertContains(response, f'>{label}')
         self.assertNotContains(response, '>Category')
 
+    def test_lists_read_well(self):
+        response = self.client.get(reverse('finance:expense_list'))
+        self.assertContains(response, '>Matriz</option>')
+        self.assertContains(response, '>Elige categoría…</option>')
+        self.assertNotContains(response, '---------')
+        self.assertNotContains(response, 'Matriz (Org)')
+
     def test_records_an_expense(self):
         response = self.post_expense()
         expense = Expense.objects.get()

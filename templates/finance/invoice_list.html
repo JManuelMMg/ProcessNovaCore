@@ -6,7 +6,7 @@
     <h1 class="text-3xl font-bold text-gray-800 mb-2">Facturas</h1>
     <p class="text-gray-600">Gestión de facturas</p>
 </div>
-<div class="bg-white rounded-xl shadow-md overflow-hidden">
+<div class="bg-white rounded-xl shadow-md overflow-x-auto">
     {% if invoices %}
     <table class="w-full">
         <thead class="bg-gray-50">
@@ -33,7 +33,7 @@
                     </span>
                 </td>
                 <td class="px-6 py-4 text-sm">
-                    <span class="pill pill-warn">Sin validez fiscal</span>
+                    <span class="pill pill-warn whitespace-nowrap">Sin validez fiscal</span>
                 </td>
                 <td class="px-6 py-4 text-sm font-medium">
                     <a href="{% url 'finance:invoice_detail' invoice.pk %}" class="text-green-600 hover:text-green-900">Ver</a>
