@@ -30,7 +30,9 @@ MODULE_PERMISSIONS = {
     'ai': [ROLE_ADMIN, ROLE_BRANCH_MANAGER, ROLE_EMPLOYEE],
     'users_manage': [ROLE_ADMIN],
     'branches_manage': [ROLE_ADMIN],
-    'email': [ROLE_ADMIN, ROLE_BRANCH_MANAGER],
+    # «Correo» lee y envía desde el único buzón del servidor, el mismo para todas las
+    # empresas: ningún rol de empresa lo usa. Solo el superusuario de la plataforma.
+    'email': [],
 }
 
 
