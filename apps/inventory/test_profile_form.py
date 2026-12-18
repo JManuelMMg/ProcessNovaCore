@@ -86,6 +86,13 @@ class ProductFormProfileTests(ProductPostMixin, TenantTestCase):
         self.assertNotIn('data-suggest-unit', self.page(self.product))
         self.assertIn('js/pn-unit-suggest', self.page())
 
+    def test_a_page_returned_with_errors_keeps_the_chosen_unit(self):
+        # La unidad que viene en el envío pudo elegirse a mano: ya no se sugiere encima.
+        response = self.create(base_unit='kg', price='')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('data-suggest-unit', response.content.decode())
+
     def test_presentation_names_come_from_the_business_types(self):
         def names(html):
             datalist = re.search(r'<datalist id="presentation-names">(.*?)</datalist>', html, re.S)

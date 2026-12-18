@@ -7,7 +7,7 @@
     <h1 class="text-3xl font-bold text-gray-800 mt-4">{% if editing %}Editar Producto — {{ product.name }}{% else %}Nuevo Producto{% endif %}</h1>
 </div>
 <div class="bg-white rounded-xl shadow-md p-8 max-w-2xl">
-    <form method="post" id="product-form"{% if not editing %} data-suggest-unit{% endif %}>
+    <form method="post" id="product-form"{% if not editing and not form.is_bound %} data-suggest-unit{% endif %}>
         {% csrf_token %}
         <datalist id="presentation-names">
             {% for name in presentation_names %}<option value="{{ name }}">{% endfor %}
