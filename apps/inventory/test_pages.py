@@ -2,14 +2,17 @@
 import re
 from decimal import Decimal as D
 
+from django.conf import settings
 from django.urls import reverse
 
+from apps.sales.test_pos_page import PageParser, async_script, needs_node, node
 from apps.users.models import Branch
 
 from .models import Category, Stock, StockMovement
 from .services import add_stock
 from .test_stock_entry import StockEntryTestCase
 
+PAGE_JS = settings.BASE_DIR / 'tests' / 'js' / 'inline_page.js'
 LISTS = ('product_list', 'stock_list', 'movement_list', 'category_list')
 
 
@@ -116,3 +119,110 @@ class DetailTests(PageCase):
         Category.objects.create(organization=self.org, name='Agregados')
         self.assertIn(reverse('inventory:category_list'), self.main('product_list'))
         self.assertIn('Agregados', self.main('category_list'))
+
+
+@needs_node
+class ScriptTests(PageCase):
+    def run_page(self, name, body):
+        """Abre la pantalla en node y ejecuta `body`, que tiene `page` y `settle`."""
+        html = self.client.get(reverse(f'inventory:{name}')).content.decode()
+        main = html[html.index('<main'):html.index('</main>')]
+        parser = PageParser(main)
+        data = re.search(r'<script id="products-data"[^>]*>(.*?)</script>', main, re.S)
+        for element in parser.elements:
+            if element['id'] == 'products-data':
+                element['text'] = data.group(1)
+        scripts = [
+            text for src, text in parser.scripts if not src and not text.lstrip().startswith('[')
+        ]
+        return node(
+            async_script('const page = harness.createPage(input);', body),
+            {'elements': parser.elements, 'scripts': scripts}, PAGE_JS,
+        )
+
+    def test_category_window_shows_a_server_failure(self):
+        out = self.run_page('product_create', '''
+            page.el('modal-cat-name').value = 'Granos';
+            const saving = page.run('saveCategoryModal()');
+            const button = page.el('modal-cat-save');
+            const during = [button.disabled, button.textContent];
+            await page.offline();
+            await saving;
+            const error = page.el('modal-cat-error');
+            return {during, after: button.disabled, text: error.textContent,
+                    shown: !error.classList.contains('hidden'), alerts: page.alerts};
+        ''')
+        self.assertEqual(out['during'], [True, 'Procesando…'])
+        self.assertEqual((out['after'], out['shown'], out['alerts']), (False, True, []))
+        self.assertIn('No se pudo crear la categoría', out['text'])
+
+    def test_intake_button_waits_for_the_server(self):
+        out = self.run_page('stock_intake', '''
+            const code = page.el('barcode-input');
+            const button = page.el('confirm-stock');
+            code.value = 'CEM-1';
+            page.el('quantity-input').value = '3';
+            page.run("confirmAndAddStock('scan')");
+            const sending = page.run('processConfirmedStock()');
+            const during = [button.disabled, button.textContent];
+            // El siguiente escaneo llega antes de la respuesta: ni se envía ni se pierde.
+            code.value = 'SODA-1';
+            page.run("confirmAndAddStock('scan')");
+            const early = page.el('result').textContent;
+            await page.reply({success: true, product_name: 'Cemento', new_quantity: 3, unit: 'kg'});
+            await sending;
+            return {during, early, sent: page.requests.length, after: button.disabled,
+                    label: button.textContent, kept: code.value,
+                    result: page.el('result').textContent};
+        ''')
+        self.assertEqual(out['during'], [True, 'Procesando…'])
+        self.assertIn('Espera', out['early'])
+        self.assertEqual((out['sent'], out['after'], out['kept']), (1, False, 'SODA-1'))
+        self.assertEqual(out['label'], 'Confirmar y reabastecer')
+        self.assertIn('Cemento', out['result'])
+
+    def test_intake_error_stays_and_is_in_spanish(self):
+        out = self.run_page('stock_intake', '''
+            const enter = async (answer) => {
+                page.el('barcode-input').value = 'CEM-1';
+                page.el('quantity-input').value = '1';
+                page.run("confirmAndAddStock('scan')");
+                const sending = page.run('processConfirmedStock()');
+                await answer();
+                await sending;
+            };
+            const result = page.el('result');
+            // El aviso de éxito tiene un reloj para irse: no debe llevarse el error siguiente.
+            await enter(() => page.reply(
+                {success: true, product_name: 'Cemento', new_quantity: 1, unit: 'kg'}));
+            await enter(() => page.replyHtml(500));
+            page.runTimers();
+            return {text: result.textContent, shown: !result.classList.contains('hidden'),
+                    code: page.el('barcode-input').value};
+        ''')
+        self.assertEqual(
+            out['text'],
+            'No se pudo guardar la entrada. Revisa la conexión e intenta de nuevo.',
+        )
+        self.assertEqual((out['shown'], out['code']), (True, 'CEM-1'))
+
+    def test_intake_marks_the_selected_mode_and_escape_closes(self):
+        out = self.run_page('stock_intake', '''
+            const selected = () => ['btn-scan', 'btn-manual']
+                .map((id) => page.el(id).getAttribute('aria-selected'));
+            page.run("switchMode('manual')");
+            const manual = selected();
+            page.run("switchMode('scan')");
+            const scan = selected();
+            page.el('barcode-input').value = 'CEM-1';
+            page.el('quantity-input').value = '1';
+            page.run("confirmAndAddStock('scan')");
+            const modal = page.el('confirmation-modal');
+            const open = !modal.classList.contains('hidden');
+            page.document.dispatch('keydown', {key: 'Escape'});
+            return {manual, scan, open, closed: modal.classList.contains('hidden'),
+                    sent: page.requests.length};
+        ''')
+        self.assertEqual(out['manual'], ['false', 'true'])
+        self.assertEqual(out['scan'], ['true', 'false'])
+        self.assertEqual((out['open'], out['closed'], out['sent']), (True, True, 0))

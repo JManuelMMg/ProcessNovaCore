@@ -682,4 +682,4 @@ function createServiceWorker(source, routes = {}) {
     };
 }
 
-module.exports = { ORIGIN, createPos, createServiceWorker, settle };
+module.exports = { ORIGIN, createDocument, createPos, createServiceWorker, settle };
