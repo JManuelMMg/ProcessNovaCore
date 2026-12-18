@@ -5,7 +5,7 @@ from django.db.models import Q
 
 from .models import Category, Product, ProductPresentation
 from .services import barcode_in_use
-from .units import QuantityError, parse_quantity
+from .units import UNIT_CHOICES, QuantityError, parse_quantity
 
 INPUT = 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500'
 
@@ -32,11 +32,13 @@ def _has_inventory(product) -> bool:
 class CategoryForm(forms.ModelForm):
     class Meta:
         model = Category
-        fields = ['name', 'description', 'parent']
+        fields = ['name', 'description', 'parent', 'default_unit']
+        labels = {'default_unit': 'Unidad sugerida (opcional)'}
         widgets = {
             'name': forms.TextInput(attrs={'class': INPUT, 'placeholder': 'Ej: Bebidas, Electrónica...'}),
             'description': forms.Textarea(attrs={'class': INPUT, 'rows': 2}),
             'parent': forms.Select(attrs={'class': INPUT}),
+            'default_unit': forms.Select(attrs={'class': INPUT}),
         }
 
     def __init__(self, *args, organization=None, **kwargs):
@@ -44,6 +46,7 @@ class CategoryForm(forms.ModelForm):
         self.organization = organization
         self.fields['parent'].required = False
         self.fields['parent'].empty_label = '— Sin categoría padre —'
+        self.fields['default_unit'].choices = [('', 'Sin sugerencia'), *UNIT_CHOICES]
         if organization:
             self.fields['parent'].queryset = Category.objects.for_org(organization)
 

@@ -18,7 +18,16 @@ IRREVERSIBLE = [('inventory', '0010_tax_inclusive_prices')]
 class MigrationTestCase(TransactionTestCase):
     def setUp(self):
         # La base queda al día para las pruebas siguientes, aunque esta falle.
-        self.addCleanup(self.migrate)
+        self.addCleanup(self.restore)
+
+    def restore(self):
+        # `rewind` marca como no aplicada una migración sin reversa que ya no es la última de su
+        # app. Si la última sigue aplicada, `migrate` hasta las hojas no vería ese hueco.
+        applied = MigrationExecutor(connection).loader.applied_migrations
+        missing = [node for node in IRREVERSIBLE if node not in applied]
+        if missing:
+            self.migrate(missing)
+        self.migrate()
 
     def migrate(self, targets=None):
         """Migra a `targets` (por defecto, al final) y devuelve los modelos de ese punto."""

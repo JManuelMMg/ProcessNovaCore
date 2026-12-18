@@ -44,6 +44,8 @@ class Location(TenantAwareModel):
 
 class Category(TenantAwareModel):
     name = models.CharField(max_length=255)
+    # Vacío: la categoría no sugiere unidad.
+    default_unit = models.CharField(max_length=10, choices=UNIT_CHOICES, blank=True, default='')
     description = models.TextField(blank=True)
     parent = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='children')
     image = models.ImageField(upload_to='categories/', blank=True, null=True)

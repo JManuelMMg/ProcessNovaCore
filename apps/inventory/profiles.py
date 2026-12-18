@@ -186,6 +186,32 @@ def merge(keys) -> MergedProfile:
     return MergedProfile(known, tuple(categories.values()), tuple(featured), tuple(presentations))
 
 
+def apply_profiles(organization, keys) -> list:
+    """Crea las categorías de esos giros que la organización aún no tiene.
+
+    No cambia ni borra las que existen, así que se puede llamar las veces que haga falta.
+    Devuelve las categorías creadas en esta llamada.
+    """
+    # Aquí adentro: los formularios importan este módulo para leer las opciones.
+    from .models import Category
+
+    existing = {
+        normalize_name(name)
+        for name in Category.objects.for_org(organization).values_list('name', flat=True)
+    }
+    created = []
+    for name, unit in merge(keys).categories:
+        if normalize_name(name) in existing:
+            continue
+        # get_or_create absorbe un doble envío que llegue al mismo tiempo.
+        category, was_created = Category.objects.get_or_create(
+            organization=organization, name=name, defaults={'default_unit': unit},
+        )
+        if was_created:
+            created.append(category)
+    return created
+
+
 def ordered_unit_choices(keys) -> list:
     """Opciones del selector de unidad: las del negocio primero.
 
