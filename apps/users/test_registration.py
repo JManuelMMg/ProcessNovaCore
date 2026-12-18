@@ -119,7 +119,11 @@ class RegistrationTests(TenantTestCase):
             self.assertIn(f'id="id_{name}"', html)
         self.assertIn('csrfmiddlewaretoken', html)
         self.assertIn('Giros de tu negocio', html)
-        self.assertEqual(html.count('<input type="checkbox" name="business_types"'), 12)
+        boxes = re.findall(r'<input type="checkbox" name="business_types"[^>]*>', html)
+        self.assertEqual(len(boxes), 12)
+        for box in boxes:
+            # La ficha es la etiqueta: la casilla queda oculta a la vista, no al teclado.
+            self.assertIn('class="sr-only"', box)
 
     def test_selection_is_kept_after_an_error(self):
         response = self.register(business_types=['cremeria'], password2='otra-cosa-distinta-84')

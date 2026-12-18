@@ -68,7 +68,8 @@ class CustomUserCreationForm(UserCreationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
-            field.widget.attrs.update({'class': INPUT_CLASS})
+            # Un campo que ya declara su clase (las fichas de giros) la conserva.
+            field.widget.attrs.setdefault('class', INPUT_CLASS)
 
 
 def business_types_field() -> forms.MultipleChoiceField:
