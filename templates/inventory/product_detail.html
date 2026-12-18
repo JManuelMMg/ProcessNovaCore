@@ -56,7 +56,7 @@
                 <td class="font-semibold">{{ item.name }}{% if not item.is_active %} <span class="pill pill-warn">Inactiva</span>{% endif %}</td>
                 <td data-th="Contiene" class="num">{{ item.factor|qty }} {{ product.base_unit }}</td>
                 <td data-th="Código">{{ item.barcode|default:"—" }}</td>
-                <td data-th="Precio" class="num">${{ price }} <span class="ml-1 text-xs text-gray-500">{% if item.price is None %}Calculado{% else %}Precio propio{% endif %}</span></td>
+                <td data-th="Precio" class="num"><span>${{ price }} <span class="ml-1 text-xs text-gray-500">{% if item.price is None %}Calculado{% else %}Precio propio{% endif %}</span></span></td>
             </tr>
             {% endfor %}
         </tbody>

@@ -173,12 +173,15 @@ class ScriptTests(PageCase):
             await sending;
             return {during, early, sent: page.requests.length, after: button.disabled,
                     label: button.textContent, kept: code.value,
+                    quantity: page.el('quantity-input').value,
                     result: page.el('result').textContent};
         ''')
         self.assertEqual(out['during'], [True, 'Procesando…'])
         self.assertIn('Espera', out['early'])
         self.assertEqual((out['sent'], out['after'], out['kept']), (1, False, 'SODA-1'))
         self.assertEqual(out['label'], 'Confirmar y reabastecer')
+        # La cantidad de la entrada anterior no se queda para la siguiente.
+        self.assertEqual(out['quantity'], '1')
         self.assertIn('Cemento', out['result'])
 
     def test_intake_error_stays_and_is_in_spanish(self):

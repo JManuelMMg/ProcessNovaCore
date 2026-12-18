@@ -26,7 +26,7 @@
                 <td>
                     <a href="{% url 'inventory:product_detail' product.pk %}" data-skeleton="detalle" class="row-link">{{ product.name }}</a>
                     {% if not product.is_active %}<span class="pill pill-warn ml-2">Inactivo</span>{% endif %}
-                    <span class="block break-all text-xs text-gray-500">{{ product.sku }}{% if product.barcode %} · {{ product.barcode }}{% endif %}{% if product.category %} · {{ product.category.name }}{% endif %}</span>
+                    <span class="block break-all text-xs text-gray-500">{{ product.sku }}{% if product.barcode and product.barcode != product.sku %} · {{ product.barcode }}{% endif %}{% if product.category %} · {{ product.category.name }}{% endif %}</span>
                 </td>
                 <td data-th="Precio" class="num">${{ product.price }} / {{ product.base_unit }}</td>
                 <td data-th="Costo" class="num">{% if product.cost %}${{ product.cost }}{% else %}—{% endif %}</td>

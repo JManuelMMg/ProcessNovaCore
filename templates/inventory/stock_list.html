@@ -24,7 +24,7 @@
                 <td><a href="{% url 'inventory:product_detail' stock.product.pk %}" data-skeleton="detalle" class="row-link">{{ stock.product.name }}</a></td>
                 <td data-th="Sucursal">{{ stock.branch.name|default:stock.location|default:"General" }}</td>
                 <td data-th="Existencia" class="num">
-                    {% if stock.quantity <= stock.min_quantity %}<span class="pill pill-err mr-2">Bajo</span>{% endif %}{{ stock.quantity|qty }} {{ stock.product.base_unit }}
+                    <span>{% if stock.quantity <= stock.min_quantity %}<span class="pill pill-err mr-2">Bajo</span>{% endif %}{{ stock.quantity|qty }} {{ stock.product.base_unit }}</span>
                 </td>
                 <td class="num">
                     {% if can.inventory_create %}
