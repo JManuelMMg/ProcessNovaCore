@@ -46,7 +46,7 @@
                     <button id="pay-card_credit" type="button" onclick="setPaymentMethod('card_credit')" class="min-h-11 rounded-lg border text-sm font-semibold border-slate-300 bg-white text-slate-700">Crédito</button>
                     <button id="pay-transfer" type="button" onclick="setPaymentMethod('transfer')" class="min-h-11 rounded-lg border text-sm font-semibold border-slate-300 bg-white text-slate-700">Transfer.</button>
             </div>
-            <select id="payment-method" class="sr-only" tabindex="-1" aria-hidden="true">
+            <select id="payment-method" class="sr-only" tabindex="-1" aria-hidden="true" autocomplete="off">
                 <option value="cash">Efectivo</option>
                 <option value="card_debit">Tarjeta debito</option>
                 <option value="card_credit">Tarjeta credito</option>
@@ -69,30 +69,32 @@
         </div>
     </section>
 
-    <div id="pos-top" class="border-b border-slate-200 bg-white p-3 min-[720px]:col-start-2 min-[720px]:row-start-1 min-[1100px]:col-span-2 min-[1100px]:col-start-2">
-        <div class="flex gap-2">
-            <input id="barcode-scan" type="text" inputmode="text" autocomplete="off" placeholder="Escanea codigo de barras o SKU"
-                class="h-12 min-w-0 flex-1 rounded-lg border-2 border-slate-300 px-4 text-lg outline-none focus:border-brand-500" autofocus>
-            <button type="button" onclick="scanBarcode()" class="h-12 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700">Agregar</button>
-            <button type="button" onclick="toggleCamera()" class="h-12 rounded-lg bg-slate-800 px-4 text-sm font-semibold text-white hover:bg-slate-900" title="Escanear con camara">Camara</button>
-        </div>
-        <div class="mt-2 flex flex-wrap items-center gap-2">
-            <span id="offline-status" class="text-xs px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">En linea</span>
-            <span id="pending-badge" class="hidden text-xs px-2.5 py-1 rounded-full bg-amber-100 text-amber-700"></span>
-            {% if branches %}
-            <select id="branch-select" onchange="switchBranch(this.value)" aria-label="Sucursal" class="h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm">
-                {% for b in branches %}
-                <option value="{{ b.id }}" {% if current_branch.id == b.id %}selected{% endif %}>{{ b.name }}</option>
-                {% endfor %}
-            </select>
-            {% elif current_branch %}
-            <span class="text-sm text-slate-500">{{ current_branch.name }}</span>
-            {% endif %}
-            <div class="ml-auto inline-flex rounded-lg border border-slate-200 bg-white p-1">
-                <button id="btn-retail" type="button" onclick="setSaleType('pos')" class="min-h-9 rounded-md px-3 text-sm font-semibold bg-brand-600 text-white">Menudeo</button>
-                <button id="btn-wholesale" type="button" onclick="setSaleType('wholesale')" class="min-h-9 rounded-md px-3 text-sm font-semibold text-slate-600">Mayoreo</button>
+    <div id="pos-top" class="border-b border-slate-200 bg-white p-3 min-[720px]:col-start-2 min-[720px]:row-start-1">
+        <div id="scan-bar">
+            <div class="flex flex-wrap gap-2">
+                <input id="barcode-scan" type="text" inputmode="text" autocomplete="off" placeholder="Escanea codigo de barras o SKU"
+                    class="h-12 min-w-[9rem] flex-1 rounded-lg border-2 border-slate-300 px-4 text-lg outline-none focus:border-brand-500" autofocus>
+                <button type="button" onclick="scanBarcode()" class="h-12 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700">Agregar</button>
+                <button type="button" onclick="toggleCamera()" class="h-12 rounded-lg bg-slate-800 px-4 text-sm font-semibold text-white hover:bg-slate-900" title="Escanear con camara">Camara</button>
             </div>
-            <button type="button" onclick="focusScanner()" class="min-h-11 rounded-lg border border-brand-200 px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50">Enfocar lector</button>
+            <div class="mt-2 flex flex-wrap items-center gap-2">
+                <span id="offline-status" class="text-xs px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">En linea</span>
+                <span id="pending-badge" class="hidden text-xs px-2.5 py-1 rounded-full bg-amber-100 text-amber-700"></span>
+                {% if branches %}
+                <select id="branch-select" onchange="switchBranch(this.value)" aria-label="Sucursal" class="h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm">
+                    {% for b in branches %}
+                    <option value="{{ b.id }}" {% if current_branch.id == b.id %}selected{% endif %}>{{ b.name }}</option>
+                    {% endfor %}
+                </select>
+                {% elif current_branch %}
+                <span class="text-sm text-slate-500">{{ current_branch.name }}</span>
+                {% endif %}
+                <div class="ml-auto inline-flex rounded-lg border border-slate-200 bg-white p-1">
+                    <button id="btn-retail" type="button" onclick="setSaleType('pos')" class="min-h-9 rounded-md px-3 text-sm font-semibold bg-brand-600 text-white">Menudeo</button>
+                    <button id="btn-wholesale" type="button" onclick="setSaleType('wholesale')" class="min-h-9 rounded-md px-3 text-sm font-semibold text-slate-600">Mayoreo</button>
+                </div>
+                <button type="button" onclick="focusScanner()" class="min-h-11 rounded-lg border border-brand-200 px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50">Enfocar lector</button>
+            </div>
         </div>
         <div id="sync-errors" class="hidden mt-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
             <div class="flex items-center justify-between gap-3">
@@ -105,7 +107,7 @@
         <div id="camera-reader" class="hidden mt-2 max-h-64 overflow-hidden rounded-lg border border-slate-200"></div>
     </div>
 
-    <div class="grid grid-cols-2 gap-1 border-b border-slate-200 bg-white p-2 min-[720px]:col-start-2 min-[720px]:row-start-2 min-[1100px]:hidden">
+    <div id="zone-tabs" class="grid grid-cols-2 gap-1 border-b border-slate-200 bg-white p-2 min-[720px]:col-start-2 min-[720px]:row-start-2 min-[1100px]:hidden">
         <button id="tab-list" type="button" onclick="showZone('list')" class="min-h-11 rounded-lg text-sm font-semibold bg-slate-900 text-white">Productos</button>
         <button id="tab-keypad" type="button" onclick="showZone('keypad')" class="min-h-11 rounded-lg text-sm font-semibold text-slate-600">Teclado</button>
     </div>
@@ -139,11 +141,11 @@
         </div>
     </section>
 
-    <section id="zone-keypad" aria-label="Teclado" class="max-[1100px]:hidden min-h-0 flex-1 overflow-y-auto border-slate-200 bg-white p-3 min-[720px]:col-start-2 min-[720px]:row-start-3 min-[1100px]:col-start-3 min-[1100px]:row-start-2 min-[1100px]:border-l">
+    <section id="zone-keypad" aria-label="Teclado" class="max-[1100px]:hidden min-h-0 flex-1 overflow-y-auto border-slate-200 bg-white p-3 min-[720px]:col-start-2 min-[720px]:row-start-3 min-[1100px]:col-start-3 min-[1100px]:row-span-2 min-[1100px]:row-start-1 min-[1100px]:border-l">
         <div id="keypad-idle">
             <p id="keypad-target" class="text-sm font-medium text-slate-600">Cantidad para el próximo producto</p>
             <div class="mt-1 flex gap-1">
-                <input id="scan-quantity" type="number" min="1" step="1" value="1" inputmode="none" onfocus="setKeypadTarget('quantity')" aria-label="Cantidad" class="h-12 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-right text-2xl font-semibold outline-none focus:border-brand-500">
+                <input id="scan-quantity" type="number" min="1" step="1" value="1" autocomplete="off" inputmode="none" onfocus="setKeypadTarget('quantity')" aria-label="Cantidad" class="h-12 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-right text-2xl font-semibold outline-none focus:border-brand-500">
                     <button type="button" onclick="setScanQuantity(1)" class="h-12 min-w-11 rounded-lg border border-slate-200 px-3 font-semibold hover:bg-slate-50">1</button>
                     <button type="button" onclick="setScanQuantity(5)" class="h-12 min-w-11 rounded-lg border border-slate-200 px-3 font-semibold hover:bg-slate-50">5</button>
                     <button type="button" onclick="setScanQuantity(10)" class="h-12 min-w-11 rounded-lg border border-slate-200 px-3 font-semibold hover:bg-slate-50">10</button>
@@ -152,8 +154,10 @@
         </div>
         <div id="line-modal" class="hidden">
             <form id="line-form" novalidate autocomplete="off">
-                <h3 id="line-title" class="text-lg font-bold"></h3>
-                <p id="line-price" class="text-sm text-slate-500"></p>
+                <div class="flex items-baseline justify-between gap-2">
+                    <h3 id="line-title" class="min-w-0 truncate text-lg font-bold"></h3>
+                    <p id="line-price" class="shrink-0 text-sm text-slate-500"></p>
+                </div>
                 <div id="line-options" class="mt-2 flex flex-wrap gap-1"></div>
                 <div id="line-tabs" class="hidden mt-2 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
                     <button type="button" id="line-tab-measure" onclick="setLineTab('measure')" class="min-h-11 rounded-md text-sm font-semibold">Peso / Medida</button>
@@ -165,10 +169,10 @@
                     <div id="line-units" class="flex gap-1"></div>
                 </div>
                 <div id="line-shortcuts" class="mt-2 flex gap-1"></div>
-                <div class="mt-2 min-h-16" aria-live="polite">
+                <div class="mt-2 flex min-h-7 flex-wrap items-baseline justify-between gap-x-3" aria-live="polite">
                     <p id="line-preview" class="text-slate-600"></p>
                     <p id="line-total" class="text-xl font-bold text-emerald-700"></p>
-                    <p id="line-error" class="text-sm text-red-600" role="alert"></p>
+                    <p id="line-error" class="w-full text-sm text-red-600" role="alert"></p>
                 </div>
             </form>
         </div>
@@ -193,7 +197,7 @@
     </section>
 
     <button type="button" id="ticket-bar" onclick="toggleTicket()" aria-expanded="false" class="flex h-16 shrink-0 items-center justify-between bg-slate-900 px-4 text-white min-[720px]:hidden">
-        <span class="font-semibold">Ver venta</span>
+        <span id="ticket-bar-label" class="font-semibold">Ver venta</span>
         <span id="ticket-bar-total" class="text-xl font-bold tabular-nums">$0.00</span>
     </button>
 </div>
@@ -244,8 +248,7 @@ const BAD_QUANTITY = 'La cantidad debe ser un número entero mayor que cero.';
 const PAY_WAIT = 'La venta todavía está cambiando. Espera y vuelve a pulsar Cobrar.';
 const LINE_TAB_KEY = 'pos-line-tab';
 const PAYMENT_METHODS = ['cash', 'card_debit', 'card_credit', 'transfer'];
-// En el teléfono el aviso flota sobre la barra: la hoja del ticket está oculta.
-const FEEDBACK_CLASS = 'mt-2 rounded-lg px-3 py-2 text-sm font-semibold max-[720px]:visible max-[720px]:fixed max-[720px]:inset-x-3 max-[720px]:bottom-36 max-[720px]:z-40 ';
+const FEEDBACK_CLASS = 'mt-2 rounded-lg px-3 py-2 text-sm font-semibold ';
 
 let cachedProducts = [];
 let currentSaleType = 'pos';
@@ -723,7 +726,8 @@ function shownTotals() {
 // saleType: el modo elegido cuando se pidió el producto.
 function addLine(product, options, saleType = currentSaleType) {
     byId('scan-quantity').value = 1;
-    setKeypadTarget('quantity');
+    // Con una captura abierta las teclas siguen en ella, sin borrar lo escrito.
+    if (!lineWindow) setKeypadTarget('quantity');
     const presentationId = options.presentationId ?? null;
     const added = `${product.name} agregado: ${describeAdded(product, { ...options, presentationId })}`;
     reviewNeeded = '';
@@ -1002,7 +1006,7 @@ function renderTotals() {
 }
 
 function updateChange() {
-    const paid = parseFloat(byId('amount-paid').value) || 0;
+    const paid = readPaid() || 0;
     const change = paid - shownTotals().total;
     if (paid > 0 && change >= 0) {
         byId('change-display').classList.remove('hidden');
@@ -1014,12 +1018,14 @@ function updateChange() {
 
 function fillPaidAmount() {
     byId('amount-paid').value = shownTotals().total.toFixed(2);
+    keypadFresh = true;
     updateChange();
 }
 
 function addPaidAmount(amount) {
     const input = byId('amount-paid');
-    input.value = ((parseFloat(input.value) || 0) + amount).toFixed(2);
+    input.value = ((readPaid() || 0) + amount).toFixed(2);
+    keypadFresh = true;
     updateChange();
 }
 
@@ -1033,9 +1039,15 @@ function resetPaymentForm() {
 <script>
 // ---- Cobro ----
 
+// Lo recibido tal como se escribió: «1,000» son mil y «1,5» es uno y medio. NaN si no se entiende.
+function readPaid() {
+    let text = String(byId('amount-paid').value).trim();
+    text = /^\d{1,3}(,\d{3})+(\.\d*)?$/.test(text) ? text.replace(/,/g, '') : text.replace(',', '.');
+    return text === '' ? 0 : Math.round(Number(text) * 100) / 100;
+}
+
 function readPaymentForm() {
-    const text = String(byId('amount-paid').value).trim().replace(',', '.');
-    const paid = text === '' ? 0 : Math.round(Number(text) * 100) / 100;
+    const paid = readPaid();
     return {
         payment_method: byId('payment-method').value,
         amount_paid: Number.isFinite(paid) && paid >= 0 ? paid : null,
@@ -1484,6 +1496,10 @@ function showCapture(open) {
     byId('line-modal').classList.toggle('hidden', !open);
     byId('line-actions').classList.toggle('hidden', !open);
     byId('keypad-idle').classList.toggle('hidden', open);
+    // Sin pestañas mientras se captura: el teclado completo cabe en una tableta.
+    byId('zone-tabs').classList.toggle('hidden', open);
+    byId('scan-bar').classList.toggle('max-[720px]:hidden', open);
+    byId('zone-keypad').scrollTop = 0;
     showZone(open ? 'keypad' : 'list');
 }
 
@@ -1679,7 +1695,9 @@ function showZone(zone) {
 
 function toggleTicket() {
     const closed = byId('cart-panel').classList.toggle('max-[720px]:invisible');
+    byId('cart-panel').classList.toggle('ticket-open', !closed);
     byId('ticket-bar').setAttribute('aria-expanded', String(!closed));
+    byId('ticket-bar-label').textContent = closed ? 'Ver venta' : 'Volver a productos';
 }
 
 // ---- Método de pago ----

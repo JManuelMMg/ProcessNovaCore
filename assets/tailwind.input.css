@@ -268,6 +268,18 @@
   #pn-bar { transition: none; box-shadow: none; }
 }
 
+/* Caja en teléfono: con la hoja del ticket cerrada, el aviso flota sobre la barra «Ver venta».
+   Con la hoja abierta se queda dentro del ticket, sin tapar «Cobrar». */
+@media (width < 720px) {
+  #cart-panel:not(.ticket-open) #scan-feedback:not(.hidden) {
+    visibility: visible;
+    position: fixed;
+    inset-inline: 0.75rem;
+    bottom: 9rem;
+    z-index: 40;
+  }
+}
+
 /* Riel de navegación y su panel «Más». */
 @layer components {
   .rail-link {

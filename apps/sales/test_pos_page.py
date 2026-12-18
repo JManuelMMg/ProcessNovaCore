@@ -1744,6 +1744,38 @@ class PosKeypadTests(PageTestCase):
         self.assertEqual(out['waiting'][1], '$0.00')
         self.assertEqual(out['after'], out['full'])
 
+    def test_cash_typed_with_a_thousands_comma_is_read_whole(self):
+        out = self.fresh('''
+            await pos.scan('soda-1');
+            pos.type('amount-paid', '1,000');
+            await pos.run('checkout()');
+            await settle();
+            return pos.server.sent('checkout')[0].amount_paid;
+        ''')
+        self.assertEqual(out, 1000)
+
+    def test_a_key_after_a_quick_amount_starts_over(self):
+        out = self.fresh('''
+            await pos.scan('soda-1');
+            pos.run("setKeypadTarget('paid')");
+            pos.run("keypadPress('2')");
+            pos.run('addPaidAmount(100)');
+            pos.run("keypadPress('5')");
+            return pos.el('amount-paid').value;
+        ''')
+        self.assertEqual(out, '5')
+
+    def test_adding_a_piece_during_a_capture_keeps_what_was_typed(self):
+        out = self.fresh(f'''
+            await pos.scan('JAM-1');
+            pos.run("keypadPress('2')");
+            pos.run('addProduct({self.soda.id})');
+            await settle();
+            pos.run("keypadPress('5')");
+            return pos.el('line-input').value;
+        ''')
+        self.assertEqual(out, '25')
+
     def test_charging_waits_for_an_unfinished_capture(self):
         out = self.fresh('''
             await pos.scan('soda-1');
@@ -1789,18 +1821,33 @@ class PosKeypadTests(PageTestCase):
             const start = zones();
             await pos.scan('JAM-1');
             const capturing = zones();
+            const tabsWhileCapturing = pos.visible('zone-tabs');
+            const scanBarHidden = () => pos.el('scan-bar').classList.contains('max-[720px]:hidden');
+            const barWhileCapturing = scanBarHidden();
             pos.run('closeLineWindow()');
+            const tabsAfter = pos.visible('zone-tabs');
+            const barAfter = scanBarHidden();
             await pos.scan('soda-1');
             const sheet = () => !pos.el('cart-panel').classList.contains('max-[720px]:invisible');
             const closed = sheet();
             pos.run('toggleTicket()');
-            return {start, capturing, back: zones(), closed, open: sheet(),
+            const opened = [pos.el('cart-panel').classList.contains('ticket-open'),
+                            pos.text('ticket-bar-label')];
+            return {start, opened, capturing, tabsWhileCapturing, tabsAfter, back: zones(),
+                    barWhileCapturing, barAfter,
+                    closed, open: sheet(),
                     bar: pos.text('ticket-bar-total'), total: pos.text('cart-total')};
         ''')
         self.assertEqual(out['start'], [True, False])
         self.assertEqual(out['capturing'], [False, True])
+        # Sin pestañas mientras se captura: el teclado completo cabe en una tableta.
+        self.assertEqual((out['tabsWhileCapturing'], out['tabsAfter']), (False, True))
+        # En el teléfono el buscador cede su sitio al teclado mientras se captura.
+        self.assertEqual((out['barWhileCapturing'], out['barAfter']), (True, False))
         self.assertEqual(out['back'], [True, False])
         self.assertEqual((out['closed'], out['open']), (False, True))
+        # Abierta, el aviso va dentro del ticket y la barra dice cómo cerrarla.
+        self.assertEqual(out['opened'], [True, 'Volver a productos'])
         self.assertEqual(out['bar'], out['total'])
 
 
