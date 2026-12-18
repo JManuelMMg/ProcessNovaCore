@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% load money %}
+{% block title %}Compras{% endblock %}
+{% block content %}
+{% include 'purchases/_head.html' with show_month=True %}
+<div class="mb-4 grid grid-cols-2 gap-4">
+    <div class="card p-4">
+        <p class="page-sub">Compraste en {{ period.month|date:"F"|lower }}</p>
+        <p class="text-2xl font-bold">{{ bought|money }}</p>
+        <p class="page-sub">{{ bought_count }} compra{{ bought_count|pluralize }}</p>
+    </div>
+    <div class="card p-4">
+        <p class="page-sub">Debes</p>
+        <p class="text-2xl font-bold">{{ owed|money }}</p>
+        <p class="page-sub">{{ owed_count }} compra{{ owed_count|pluralize }} por pagar</p>
+    </div>
+</div>
+
+<div class="card overflow-x-auto">
+    {% if rows %}
+    <table class="tabla">
+        <thead><tr><th>Fecha</th><th>Proveedor y mercancía</th><th>Sucursal</th><th>Pago</th><th class="num">Total</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+        <tbody>
+            {% for row in rows %}{% with purchase=row.purchase %}
+            <tr>
+                <td data-th="Fecha">{{ purchase.date|date:"j M"|lower }}</td>
+                <td>
+                    {% if purchase.cancelled_at %}<span class="pill pill-err">Anulada</span>{% endif %}
+                    <span class="font-semibold{% if purchase.cancelled_at %} line-through{% endif %}">{{ purchase.supplier.name }}</span>
+                    <span class="block text-gray-500">{{ row.summary }} · {{ purchase.number }}{% if purchase.notes %} · {{ purchase.notes }}{% endif %}</span>
+                    {% if purchase.cancelled_at %}<span class="block text-gray-500">{{ purchase.cancel_reason }}. La anuló {{ purchase.cancelled_by.username|default:"—" }} el {{ purchase.cancelled_at|date:"j M"|lower }}.</span>{% endif %}
+                </td>
+                <td data-th="Sucursal">{{ purchase.branch.name|default:"Sin sucursal" }}</td>
+                <td data-th="Pago">
+                    {% if purchase.cancelled_at %}—{% elif purchase.paid_on %}<span class="pill pill-ok">Pagada</span>{% else %}<span class="pill pill-warn">Por pagar</span>{% endif %}
+                </td>
+                <td data-th="Total" class="num font-semibold{% if purchase.cancelled_at %} text-gray-500 line-through{% endif %}">{{ purchase.total|money }}</td>
+                <td class="num">
+                    {% if not purchase.cancelled_at %}
+                    {% if not purchase.paid_on %}
+                    <form method="post" action="{% url 'purchases:pay' purchase.pk %}?{{ period.query }}" class="inline" data-once>
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-secondary" data-confirm="¿Ya le pagaste {{ purchase.total|money }} a {{ purchase.supplier.name }}? Se anota hoy como gasto.">Ya la pagué</button>
+                    </form>
+                    {% endif %}
+                    <button type="button" class="btn btn-ghost" data-void="{% url 'purchases:void' purchase.pk %}?{{ period.query }}" data-what="la compra de {{ purchase.supplier.name }}, {{ purchase.total|money }}">Anular</button>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endwith %}{% endfor %}
+        </tbody>
+    </table>
+    <p class="page-sub border-t border-line px-4 py-3">Las anuladas se quedan a la vista y no cuentan en ningún total.</p>
+    {% else %}
+    <p class="empty">No hay compras este mes. Toca «Registrar compra» cuando llegue mercancía.</p>
+    {% endif %}
+</div>
+{% include 'finance/_void_dialog.html' with note='La mercancía sale del inventario y su gasto deja de contar. No se borra.' %}
+<script>
+document.querySelectorAll('[data-confirm]').forEach(button => button.addEventListener('click', event => {
+    if (!confirm(button.dataset.confirm)) event.preventDefault();
+}));
+</script>
+{% endblock %}

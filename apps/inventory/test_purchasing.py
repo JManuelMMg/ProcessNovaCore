@@ -216,6 +216,17 @@ class ReadLinesTests(PurchaseCase):
     def test_reads_a_line(self):
         self.assertEqual(self.read(), [Line(self.egg, self.box, D('2'), D('430.00'))])
 
+    def test_reads_thousands_and_comma_decimals(self):
+        line = self.read(quantity='1,000', cost='$1,200.50')[0]
+        self.assertEqual((line.quantity, line.cost), (D('1000'), D('1200.50')))
+        self.assertEqual(self.read(cost='430,5')[0].cost, D('430.50'))
+
+    def test_rejects_services(self):
+        service = Product.objects.create(
+            organization=self.org, name='Envío', price=D('50'), type='service')
+        with self.assertRaises(PurchaseError):
+            self.read(product=service.pk, presentation='')
+
     def test_rejects_what_is_not_valid(self):
         other, _ = self.foreign_org()
         theirs = Product.objects.create(organization=other, name='Ajeno', price=D('1'))

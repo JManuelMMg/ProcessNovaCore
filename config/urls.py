@@ -81,6 +81,7 @@ urlpatterns = [
     path('inventory/', include('apps.inventory.urls', namespace='inventory')),
     path('crm/', include('apps.crm.urls', namespace='crm')),
     path('finance/', include('apps.finance.urls', namespace='finance')),
+    path('purchases/', include('apps.inventory.purchase_urls', namespace='purchases')),
     path('hr/', include('apps.hr.urls', namespace='hr')),
     path('logistics/', include('apps.logistics.urls', namespace='logistics')),
     path('notifications/', include('apps.notifications.urls', namespace='notifications')),

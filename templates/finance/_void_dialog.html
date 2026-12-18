@@ -2,7 +2,7 @@
     <form method="post" class="space-y-3" data-once>
         {% csrf_token %}
         <h2 class="card-title">Anular <span data-what></span></h2>
-        <p class="text-sm text-gray-600">Deja de contar en los totales. No se borra.</p>
+        <p class="text-sm text-gray-600">{{ note|default:"Deja de contar en los totales. No se borra." }}</p>
         <div>
             <label class="label" for="void-reason">¿Por qué se anula?</label>
             <textarea id="void-reason" name="reason" class="field" rows="2" maxlength="200" required></textarea>

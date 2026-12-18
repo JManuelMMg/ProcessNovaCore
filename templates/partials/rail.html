@@ -30,6 +30,11 @@
     <svg class="ic" aria-hidden="true"><use href="#i-box"/></svg><span>Inventario</span>
   </a>
   {% endif %}
+  {% if can.purchases %}
+  <a href="{% url 'purchases:list' %}" data-skeleton="tabla" class="rail-link hidden md:flex"{% if namespace == 'purchases' %} aria-current="page"{% endif %}>
+    <svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg><span>Compras</span>
+  </a>
+  {% endif %}
   {% if can.crm %}
   <a href="{% url 'crm:customer_list' %}" data-skeleton="lista" class="rail-link"{% if namespace == 'crm' %} aria-current="page"{% endif %}>
     <svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span>Clientes</span>
@@ -50,6 +55,11 @@
   <div id="more-panel" hidden class="card fixed inset-x-2 bottom-[4.5rem] z-50 max-h-[calc(100vh-6rem)] overflow-y-auto p-2 shadow-lg md:inset-x-auto md:bottom-3 md:left-[4.5rem] md:max-h-[calc(100vh-1.5rem)] md:w-72">
     {% if can.dashboard or can.hr or can.logistics or can.ai or can.email or can.users_manage %}
     <div class="space-y-0.5">
+      {% if can.purchases %}
+      <a href="{% url 'purchases:list' %}" data-skeleton="tabla" class="menu-link md:hidden"{% if namespace == 'purchases' %} aria-current="page"{% endif %}>
+        <svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg>Compras
+      </a>
+      {% endif %}
       {% if can.dashboard %}
       <a href="{% url 'dashboard' %}" data-skeleton="tablero" class="menu-link"{% if view_name == 'dashboard' %} aria-current="page"{% endif %}>
         <svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Inicio

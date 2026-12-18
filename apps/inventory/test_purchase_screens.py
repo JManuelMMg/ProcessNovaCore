@@ -1,0 +1,195 @@
+"""Pantallas de Compras: quién entra, qué ve y qué se guarda."""
+import json
+from datetime import timedelta
+from decimal import Decimal
+
+from django.urls import reverse
+
+from apps.finance.models import Expense
+from apps.users.models import Branch
+
+from .models import PurchaseOrder, Supplier
+from .purchasing import Line, register_purchase
+from .test_purchasing import PurchaseCase
+
+D = Decimal
+
+
+class ScreenCase(PurchaseCase):
+    """Dos sucursales: Matriz (la del administrador) y La Loma."""
+
+    def setUp(self):
+        super().setUp()
+        self.loma = Branch.objects.create(organization=self.org, name='La Loma')
+
+    def buy(self, boxes='1', cost='430', paid=True, branch=None, supplier=None, date=None):
+        return register_purchase(
+            self.org, supplier=supplier or self.supplier, branch=branch or self.branch,
+            date=date or self.today, paid=paid, user=self.admin,
+            lines=[Line(self.egg, self.box, D(boxes), D(cost))])
+
+    def form_data(self, **fields):
+        data = {
+            'supplier': self.supplier.pk, 'new_supplier': '', 'branch': self.branch.pk,
+            'date': self.today.isoformat(), 'notes': '', 'paid': 'yes', 'client_key': 'clave-1',
+            'lines': json.dumps([{
+                'product': self.egg.pk, 'presentation': self.box.pk,
+                'quantity': '5', 'cost': '430', 'price': ''}]),
+        }
+        return {**data, **fields}
+
+    def manager_in(self, branch):
+        manager = self.make_user('encargado', 'branch_manager')
+        manager.membership.branch = branch
+        manager.membership.save()
+        self.client.force_login(manager)
+        return manager
+
+
+class PurchaseAccessTests(ScreenCase):
+    def test_menu_shows_purchases_to_admin_but_not_to_employee(self):
+        link = f'href="{reverse("purchases:list")}"'
+        self.assertContains(self.client.get(reverse('purchases:list')), link)
+        self.client.force_login(self.make_user('cajero', 'employee'))
+        self.assertNotContains(self.client.get(reverse('inventory:product_list')), link)
+
+    def test_employee_cannot_see_or_record_purchases(self):
+        purchase = self.buy(paid=False)
+        self.client.force_login(self.make_user('cajero', 'employee'))
+        for url in (reverse('purchases:list'), reverse('purchases:new')):
+            self.assertRedirects(self.client.get(url), reverse('dashboard'),
+                                 fetch_redirect_response=False)
+        self.client.post(reverse('purchases:new'), self.form_data())
+        self.client.post(reverse('purchases:pay', args=[purchase.pk]))
+        self.client.post(reverse('purchases:void', args=[purchase.pk]), {'reason': 'x'})
+        purchase.refresh_from_db()
+        self.assertEqual(PurchaseOrder.objects.count(), 1)
+        self.assertEqual((purchase.paid_on, purchase.cancelled_at), (None, None))
+
+
+class PurchaseListTests(ScreenCase):
+    def test_month_totals_and_debt_from_earlier_months(self):
+        old = self.today.replace(day=1) - timedelta(days=1)
+        self.buy(cost='100', paid=False, date=old)
+        self.buy(cost='430')
+        self.buy(cost='200', paid=False, branch=self.loma)
+        context = self.client.get(reverse('purchases:list')).context
+        self.assertEqual((context['bought'], context['bought_count']), (D('630.00'), 2))
+        self.assertEqual((context['owed'], context['owed_count']), (D('300.00'), 2))
+        self.assertEqual(len(context['rows']), 3)
+
+        context = self.client.get(f'{reverse("purchases:list")}?sucursal={self.loma.pk}').context
+        self.assertEqual((context['bought'], context['owed']), (D('200.00'), D('200.00')))
+
+    def test_manager_sees_only_their_branch(self):
+        here = self.buy(cost='200', paid=False, branch=self.loma)
+        there = self.buy(cost='430', paid=False)
+        self.manager_in(self.loma)
+        response = self.client.get(f'{reverse("purchases:list")}?sucursal={self.branch.pk}')
+        self.assertContains(response, here.number)
+        self.assertNotContains(response, there.number)
+        self.assertEqual(response.context['owed'], D('200.00'))
+        self.assertEqual(
+            self.client.post(reverse('purchases:pay', args=[there.pk])).status_code, 404)
+        self.assertEqual(
+            self.client.post(reverse('purchases:void', args=[there.pk]),
+                             {'reason': 'x'}).status_code, 404)
+
+    def test_pay_and_void_from_the_list(self):
+        purchase = self.buy(paid=False)
+        self.client.post(reverse('purchases:pay', args=[purchase.pk]))
+        purchase.refresh_from_db()
+        self.assertEqual(purchase.paid_on, self.today)
+
+        self.client.post(reverse('purchases:void', args=[purchase.pk]), {'reason': 'Repetida'})
+        response = self.client.get(reverse('purchases:list'))
+        self.assertContains(response, 'Repetida')
+        self.assertEqual(response.context['bought'], 0)
+        self.assertIsNotNone(Expense.objects.get().cancelled_at)
+
+    def test_refusals_are_shown_as_messages(self):
+        purchase = self.buy()
+        response = self.client.post(
+            reverse('purchases:void', args=[purchase.pk]), {'reason': ''}, follow=True)
+        self.assertContains(response, 'Escribe por qué se anula.')
+        response = self.client.post(reverse('purchases:pay', args=[purchase.pk]), follow=True)
+        self.assertContains(response, 'Ya estaba pagada.')
+
+    def test_another_company_purchase_is_not_found(self):
+        other, branch = self.foreign_org()
+        theirs = PurchaseOrder.objects.create(
+            organization=other, branch=branch, number='C-00001', status='received',
+            date=self.today, supplier=Supplier.objects.create(organization=other, name='Ajeno'))
+        self.assertEqual(
+            self.client.post(reverse('purchases:pay', args=[theirs.pk])).status_code, 404)
+        self.assertNotContains(self.client.get(reverse('purchases:list')), 'Ajeno')
+
+
+class PurchaseCaptureTests(ScreenCase):
+    def post(self, **fields):
+        return self.client.post(reverse('purchases:new'), self.form_data(**fields))
+
+    def test_capture_screen_offers_only_own_physical_products_and_suppliers(self):
+        other, _ = self.foreign_org()
+        Supplier.objects.create(organization=other, name='Proveedor ajeno')
+        self.cheese.type = 'service'
+        self.cheese.save()
+        response = self.client.get(reverse('purchases:new'))
+        self.assertNotContains(response, 'Proveedor ajeno')
+        names = [item['name'] for item in response.context['products']]
+        self.assertIn('Huevo', names)
+        self.assertNotIn('Queso', names)
+
+    def test_capture_saves_and_returns_to_the_list(self):
+        response = self.post(notes='Folio 4471')
+        self.assertRedirects(response, reverse('purchases:list') + f'?mes={self.today:%Y-%m}')
+        purchase = PurchaseOrder.objects.get()
+        self.assertEqual(
+            (purchase.total, purchase.notes, purchase.branch), (D('2150.00'), 'Folio 4471',
+                                                                self.branch))
+        self.assertEqual(self.stock_of(self.egg), D('900'))
+
+    def test_sending_twice_saves_once(self):
+        self.post()
+        response = self.client.post(
+            reverse('purchases:new'), self.form_data(), follow=True)
+        self.assertContains(response, 'ya estaba guardada')
+        self.assertEqual(PurchaseOrder.objects.count(), 1)
+        self.assertEqual(self.stock_of(self.egg), D('900'))
+
+    def test_new_supplier_from_the_capture(self):
+        self.post(supplier='new', new_supplier='  El Costal ')
+        self.assertEqual(PurchaseOrder.objects.get().supplier.name, 'El Costal')
+        self.post(supplier='new', new_supplier='el costal', client_key='clave-2')
+        self.assertEqual(Supplier.objects.filter(name__iexact='el costal').count(), 1)
+
+    def test_an_error_keeps_what_was_typed_and_saves_nothing(self):
+        lines = json.dumps([{'product': self.egg.pk, 'presentation': self.box.pk,
+                             'quantity': '5', 'cost': '', 'price': ''}])
+        response = self.post(supplier='new', new_supplier='Nuevo', lines=lines)
+        self.assertContains(response, 'Escribe el costo de Huevo.')
+        self.assertEqual(response.context['lines'][0]['quantity'], '5')
+        self.assertFalse(PurchaseOrder.objects.exists())
+        self.assertFalse(Supplier.objects.filter(name='Nuevo').exists())
+
+    def test_rejects_missing_or_foreign_choices(self):
+        other, branch = self.foreign_org()
+        theirs = Supplier.objects.create(organization=other, name='Ajeno')
+        for fields in ({'supplier': theirs.pk}, {'supplier': ''}, {'supplier': 'new'},
+                       {'branch': branch.pk}, {'date': 'ayer'}, {'paid': ''},
+                       {'lines': 'x'}, {'order': '999'}):
+            with self.subTest(fields=fields):
+                response = self.post(**fields)
+                self.assertEqual(response.status_code, 200)
+                self.assertFalse(PurchaseOrder.objects.exists())
+
+    def test_manager_always_records_in_their_branch(self):
+        self.manager_in(self.loma)
+        self.post(branch=self.branch.pk)
+        self.assertEqual(PurchaseOrder.objects.get().branch, self.loma)
+
+    def test_names_cannot_break_the_page_data(self):
+        self.egg.name = '</script><b>"Huevo"</b>'
+        self.egg.save()
+        response = self.client.get(reverse('purchases:new'))
+        self.assertNotContains(response, '</script><b>')

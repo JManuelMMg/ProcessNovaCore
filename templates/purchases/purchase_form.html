@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% block title %}{% if order %}Recibir pedido{% else %}Registrar compra{% endif %}{% endblock %}
+{% block content %}
+<a href="{{ list_url }}" data-skeleton="tabla" class="back-link"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Volver a compras</a>
+
+<form method="post" novalidate data-purchase>
+    {% csrf_token %}
+    <input type="hidden" name="client_key" value="{{ form.client_key.value|default:'' }}">
+    <input type="hidden" name="order" value="{{ order_id }}">
+    <input type="hidden" name="lines" value="">
+    <input type="hidden" name="paid" value="{{ form.paid.value|default:'' }}">
+
+    {% if form.non_field_errors %}
+    <div class="alert alert-error mb-4" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+    {% endif %}
+
+    <div class="card mb-4 p-5">
+        <h1 class="card-title mb-3">{% if order %}Llegó tu pedido {{ order.number }}{% else %}Registrar compra{% endif %}</h1>
+        {% if order %}<p class="page-sub mb-3">Corrige las cantidades y los costos con lo que de verdad llegó.</p>{% endif %}
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+                <label class="label" for="{{ form.supplier.id_for_label }}">{{ form.supplier.label }}</label>
+                {{ form.supplier }}
+                {% for error in form.supplier.errors %}<p class="mt-1 text-sm text-err" role="alert">{{ error }}</p>{% endfor %}
+                <div class="mt-2" data-new-supplier hidden>
+                    <label class="label" for="{{ form.new_supplier.id_for_label }}">{{ form.new_supplier.label }}</label>
+                    {{ form.new_supplier }}
+                    {% for error in form.new_supplier.errors %}<p class="mt-1 text-sm text-err" role="alert">{{ error }}</p>{% endfor %}
+                </div>
+            </div>
+            <div>
+                {% if form.branch %}
+                <label class="label" for="{{ form.branch.id_for_label }}">{{ form.branch.label }}</label>
+                {{ form.branch }}
+                {% for error in form.branch.errors %}<p class="mt-1 text-sm text-err" role="alert">{{ error }}</p>{% endfor %}
+                {% else %}
+                <p class="label">Llega a</p>
+                <p class="flex min-h-11 items-center">{{ period.branch.name }}</p>
+                {% endif %}
+            </div>
+            <div>
+                <label class="label" for="{{ form.date.id_for_label }}">{{ form.date.label }}</label>
+                {{ form.date }}
+                {% for error in form.date.errors %}<p class="mt-1 text-sm text-err" role="alert">{{ error }}</p>{% endfor %}
+            </div>
+            <div>
+                <label class="label" for="{{ form.notes.id_for_label }}">{{ form.notes.label }} <span class="font-normal text-gray-500">(opcional)</span></label>
+                {{ form.notes }}
+                {% for error in form.notes.errors %}<p class="mt-1 text-sm text-err" role="alert">{{ error }}</p>{% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-4 p-5">
+        <label class="label" for="find">Agregar producto</label>
+        <div class="flex gap-2">
+            <input id="find" class="field min-h-12 min-w-0 flex-1" autocomplete="off" placeholder="Busca por nombre o escanea el código">
+            <button type="button" class="btn btn-secondary min-h-12" data-camera aria-label="Escanear con la cámara" title="Escanear con la cámara"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg></button>
+        </div>
+        <div id="camera-reader" class="mt-3 overflow-hidden rounded-xl border border-line" hidden></div>
+        <div data-results class="mt-2 space-y-1" hidden></div>
+        <p class="mt-2 text-sm text-gray-600" data-not-found hidden>No encontré ese producto. <a class="font-semibold text-brand-700 underline" href="{% url 'inventory:product_create' %}">Darlo de alta</a></p>
+        <div data-lines></div>
+        <p class="empty" data-no-lines>Todavía no agregas productos.</p>
+    </div>
+
+    <div class="card space-y-3 p-5">
+        <div class="flex items-baseline justify-between gap-3 rounded-[10px] bg-brand-soft px-3 py-3 text-lg font-bold"><span>Total</span><span data-total>$0.00</span></div>
+        <fieldset>
+            <legend class="label">¿Ya la pagaste?</legend>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" class="btn btn-secondary" data-paid="yes" aria-pressed="false">Sí, ya la pagué</button>
+                <button type="button" class="btn btn-secondary" data-paid="no" aria-pressed="false">No, la debo</button>
+            </div>
+            {% for error in form.paid.errors %}<p class="mt-1 text-sm text-err" role="alert">{{ error }}</p>{% endfor %}
+        </fieldset>
+        <p class="alert alert-error" data-problem role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary min-h-12 w-full" data-save>Guardar compra</button>
+    </div>
+</form>
+
+<template id="line-template">
+    <div class="mt-4 border-t border-line pt-4" data-line>
+        <div class="flex items-start justify-between gap-3">
+            <p class="font-semibold" data-name></p>
+            <button type="button" class="btn btn-ghost" data-remove>Quitar</button>
+        </div>
+        <label class="mt-1 block" data-presentation-box hidden>
+            <span class="label">Cómo la compras</span>
+            <select class="field w-auto max-w-full" data-presentation></select>
+        </label>
+        <div class="mt-2 grid grid-cols-3 gap-3">
+            <label class="block"><span class="label" data-qty-label>Cantidad</span><input class="field" inputmode="decimal" autocomplete="off" data-qty></label>
+            <label class="block"><span class="label" data-cost-label>Costo</span><input class="field" inputmode="decimal" autocomplete="off" data-cost></label>
+            <div class="text-right"><p class="label">Importe</p><p class="text-lg font-bold" data-sum></p></div>
+        </div>
+        <p class="mt-2 text-sm"><span class="pill" data-flag hidden></span> <span class="text-gray-600" data-hint></span></p>
+        <label class="mt-2 block" data-reprice hidden>
+            <span class="label" data-price-label>Nuevo precio de venta</span>
+            <input class="field w-auto" inputmode="decimal" autocomplete="off" data-price>
+        </label>
+        <button type="button" class="btn btn-ghost mt-1" data-ask hidden>Cambiar precio de venta</button>
+    </div>
+</template>
+
+{{ products|json_script:"products-data" }}
+{{ lines|json_script:"lines-data" }}
+<script src="/static/js/barcode-scanner.js"></script>
+<script src="/static/js/purchase-capture.js"></script>
+{% endblock %}

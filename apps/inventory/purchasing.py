@@ -59,9 +59,17 @@ def find(queryset, value):
     return queryset.filter(pk=pk).first() if 0 < pk <= MAX_ID else None
 
 
+def plain_number(raw):
+    """Lo que se escribe en México: '$1,200.50' es mil doscientos; '2,5' es dos y medio."""
+    text = str(raw if raw is not None else '').replace('$', '').strip()
+    if re.fullmatch(r'[0-9]{1,3}(,[0-9]{3})+(\.[0-9]*)?', text):
+        return text.replace(',', '')
+    return text.replace(',', '.')
+
+
 def _money(raw, name):
     try:
-        value = Decimal(str(raw).strip().replace(',', '.'))
+        value = Decimal(plain_number(raw))
     except (InvalidOperation, ValueError, RecursionError):
         raise PurchaseError(f'Escribe {name}.') from None
     if not value.is_finite() or value > MAX_MONEY:
@@ -88,7 +96,8 @@ def read_lines(organization, raw):
 
 
 def _read_line(organization, row):
-    product = find(Product.objects.for_org(organization), row.get('product'))
+    product = find(Product.objects.for_org(organization).filter(type='product'),
+                   row.get('product'))
     if product is None:
         raise PurchaseError('Un producto de la lista ya no existe.')
     presentation = None
@@ -99,7 +108,7 @@ def _read_line(organization, row):
         if presentation is None:
             raise PurchaseError(f'La presentación no es de {product.name}.')
     try:
-        quantity = read_quantity(product, presentation, row.get('quantity'))
+        quantity = read_quantity(product, presentation, plain_number(row.get('quantity')))
     except QuantityError as error:
         raise PurchaseError(f'{product.name}: {error}') from None
     cost = _money(row.get('cost'), f'el costo de {product.name}')
@@ -343,15 +352,27 @@ def _suggest(item):
             'cost': unit_cost(item.unit_price, item.factor)}
 
 
+def item_terms(item):
+    """(cantidad, presentación, costo) de un renglón.
+
+    En unidad base si la presentación con que se compró ya se borró.
+    """
+    if item.presentation_id or item.factor == 1:
+        return item.quantity, item.presentation, item.unit_price
+    return item.base_quantity, None, unit_cost(item.unit_price, item.factor)
+
+
 def order_message(order):
     lines = []
     for item in order.items.select_related('product', 'presentation').order_by('pk'):
-        quantity = format_quantity(item.quantity)
-        if item.presentation:
-            lines.append(f'• {quantity} × {item.presentation.name} de {item.product.name} '
+        quantity, presentation, _ = item_terms(item)
+        if presentation:
+            lines.append(f'• {format_quantity(quantity)} × {presentation.name} de '
+                         f'{item.product.name} '
                          f'({format_quantity(item.factor)} {item.product.base_unit})')
         else:
-            lines.append(f'• {quantity} {item.product.base_unit} de {item.product.name}')
+            lines.append(f'• {format_quantity(quantity)} {item.product.base_unit} de '
+                         f'{item.product.name}')
     place = f'{order.organization.name} {order.branch.name if order.branch else ""}'.strip()
     return '\n'.join([f'Hola, le encargo para {place}:', *lines, 'Gracias.'])
 
