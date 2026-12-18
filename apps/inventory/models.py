@@ -1,6 +1,6 @@
 import random
 import string
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from django.core.validators import MinValueValidator
 from django.db import models
 from core.models import TenantAwareModel
@@ -303,7 +303,7 @@ class PurchaseOrder(TenantAwareModel):
         ('cancelled', 'Cancelado'),
     ]
 
-    number = models.CharField(max_length=50, unique=True)
+    number = models.CharField(max_length=50)
     supplier = models.ForeignKey(Supplier, on_delete=models.CASCADE, related_name='purchase_orders')
     branch = models.ForeignKey('users.Branch', on_delete=models.SET_NULL, null=True, blank=True, related_name='purchase_orders')
     warehouse = models.ForeignKey(Warehouse, on_delete=models.SET_NULL, null=True, blank=True, related_name='purchase_orders')
@@ -316,19 +316,42 @@ class PurchaseOrder(TenantAwareModel):
     total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     notes = models.TextField(blank=True)
     created_by = models.ForeignKey('users.User', on_delete=models.SET_NULL, null=True, related_name='purchase_orders')
+    # Vacío mientras se deba. Al pagar nace el gasto en Finanzas.
+    paid_on = models.DateField(null=True, blank=True)
+    expense = models.OneToOneField(
+        'finance.Expense', on_delete=models.SET_NULL, null=True, blank=True, related_name='purchase',
+    )
+    # Identifica el envío del formulario: el mismo no se guarda dos veces.
+    client_key = models.CharField(max_length=36, blank=True)
+    # Nada se borra: lo anulado se queda a la vista y deja de contar.
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by = models.ForeignKey(
+        'users.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    cancel_reason = models.CharField(max_length=200, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['organization', 'number'], name='purchase_number_per_org',
+            ),
+            models.UniqueConstraint(
+                fields=['organization', 'client_key'], condition=~models.Q(client_key=''),
+                name='purchase_client_key_once',
+            ),
+        ]
 
     def __str__(self):
         return f"OC {self.number} - {self.supplier.name}"
 
     def calculate_totals(self):
-        self.subtotal = sum(item.total for item in self.items.all())
-        self.tax = sum(item.tax_amount for item in self.items.all())
-        self.total = self.subtotal + self.tax - self.discount
+        items = list(self.items.all())
+        self.subtotal = sum(item.subtotal for item in items)
+        self.tax = sum(item.tax_amount for item in items)
+        self.total = sum(item.total for item in items) - self.discount
         self.save()
 
 
@@ -336,8 +359,16 @@ class PurchaseOrderItem(TenantAwareModel):
     order = models.ForeignKey(PurchaseOrder, on_delete=models.CASCADE, related_name='items')
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='purchase_order_items')
     supplier_product = models.ForeignKey(SupplierProduct, on_delete=models.SET_NULL, null=True, blank=True)
-    quantity = models.DecimalField(max_digits=10, decimal_places=2, default=1)
-    received_quantity = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    # En piezas de la presentación, o en la unidad base si no hay presentación.
+    quantity = models.DecimalField(max_digits=12, decimal_places=3, default=1)
+    received_quantity = models.DecimalField(max_digits=12, decimal_places=3, default=0)
+    presentation = models.ForeignKey(
+        ProductPresentation, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    # Copia del factor al comprar: la presentación puede cambiar después.
+    factor = models.DecimalField(max_digits=12, decimal_places=3, default=Decimal('1'))
+    base_quantity = models.DecimalField(max_digits=12, decimal_places=3, default=Decimal('0'))
+    previous_cost = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     unit_price = models.DecimalField(max_digits=12, decimal_places=2)
     subtotal = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=16)
@@ -349,9 +380,14 @@ class PurchaseOrderItem(TenantAwareModel):
         return f"{self.product.name} x {self.quantity}"
 
     def save(self, *args, **kwargs):
-        self.subtotal = self.quantity * self.unit_price
-        self.tax_amount = self.subtotal * (Decimal(str(self.tax_rate)) / Decimal('100'))
-        self.total = self.subtotal + self.tax_amount
+        # unit_price es lo que se pagó: el impuesto va incluido.
+        cent = Decimal('0.01')
+        quantity, price, rate = (
+            Decimal(str(value)) for value in (self.quantity, self.unit_price, self.tax_rate)
+        )
+        self.total = (quantity * price).quantize(cent, rounding=ROUND_HALF_UP)
+        self.tax_amount = (self.total * rate / (100 + rate)).quantize(cent, rounding=ROUND_HALF_UP)
+        self.subtotal = self.total - self.tax_amount
         super().save(*args, **kwargs)
 
 
