@@ -1,5 +1,6 @@
 from pathlib import Path
 import logging
+from csp.decorators import csp_update
 from django.shortcuts import render, redirect
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
@@ -14,6 +15,7 @@ from apps.users.models import Organization, Membership, Branch
 logger = logging.getLogger(__name__)
 
 
+@csp_update({'frame-src': ['https://www.google.com/maps/embed']})  # el mapa de Contacto
 def landing_page(request):
     try:
         return render(request, 'landing.html')
