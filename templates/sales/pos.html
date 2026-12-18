@@ -90,8 +90,8 @@
                 <span class="text-sm text-slate-500">{{ current_branch.name }}</span>
                 {% endif %}
                 <div class="ml-auto inline-flex rounded-lg border border-slate-200 bg-white p-1">
-                    <button id="btn-retail" type="button" onclick="setSaleType('pos')" class="min-h-9 rounded-md px-3 text-sm font-semibold bg-brand-600 text-white">Menudeo</button>
-                    <button id="btn-wholesale" type="button" onclick="setSaleType('wholesale')" class="min-h-9 rounded-md px-3 text-sm font-semibold text-slate-600">Mayoreo</button>
+                    <button id="btn-retail" type="button" onclick="setSaleType('pos')" class="min-h-11 rounded-md px-3 text-sm font-semibold bg-brand-600 text-white">Menudeo</button>
+                    <button id="btn-wholesale" type="button" onclick="setSaleType('wholesale')" class="min-h-11 rounded-md px-3 text-sm font-semibold text-slate-600">Mayoreo</button>
                 </div>
                 <button type="button" onclick="focusScanner()" class="min-h-11 rounded-lg border border-brand-200 px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50">Enfocar lector</button>
             </div>
@@ -957,11 +957,11 @@ function renderCartLine(line) {
     }
     info.append(element('div', 'truncate font-semibold', line.product_name), detail);
     head.append(info, actionButton(
-        'Quitar', 'rounded-md px-2 py-1 text-red-600 hover:bg-red-50', () => removeLine(line.key)));
+        'Quitar', 'min-h-11 rounded-md px-3 text-red-600 hover:bg-red-50', () => removeLine(line.key)));
 
     const foot = element('div', 'mt-3 flex items-center justify-between gap-2');
     const controls = element('div', 'flex min-w-0 flex-wrap items-center gap-1');
-    const input = element('input', 'h-8 w-20 rounded-md border border-slate-300 px-2 text-right font-semibold outline-none focus:border-brand-500');
+    const input = element('input', 'h-11 w-20 rounded-md border border-slate-300 px-2 text-right font-semibold outline-none focus:border-brand-500');
     input.type = 'text';
     input.inputMode = line.allows_decimals ? 'decimal' : 'numeric';
     input.autocomplete = 'off';
@@ -980,7 +980,7 @@ function renderCartLine(line) {
     if (!line.allows_decimals) {
         [['−', -1], ['+1', 1], ['+5', 5], ['+10', 10]].forEach(([label, delta]) => {
             controls.append(actionButton(
-                label, 'h-8 min-w-[2.25rem] rounded-md bg-slate-100 text-sm font-semibold hover:bg-slate-200',
+                label, 'h-11 min-w-11 rounded-md bg-slate-100 text-sm font-semibold hover:bg-slate-200',
                 () => stepLine(line.key, delta)));
         });
     }
