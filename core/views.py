@@ -8,6 +8,7 @@ from django.db import transaction
 from django.http import FileResponse, Http404, HttpResponseServerError
 from django.conf import settings
 
+from apps.inventory.profiles import apply_profiles
 from apps.users.forms import OrganizationRegistrationForm, UsernameRecoveryForm
 from apps.users.models import Organization, Membership, Branch
 
@@ -153,25 +154,30 @@ def register(request):
                 
                 # La organización no existe: crearla normalmente
                 try:
-                    org = Organization.objects.create(
-                        name=form.cleaned_data['organization_name'],
-                        rfc=rfc,
-                        razon_social=form.cleaned_data['razon_social'],
-                        regimen_fiscal=form.cleaned_data['regimen_fiscal'],
-                        codigo_postal=form.cleaned_data['codigo_postal'],
-                    )
-                    branch = Branch.objects.create(
-                        organization=org,
-                        name=form.cleaned_data['branch_name'],
-                        codigo_postal=form.cleaned_data['codigo_postal'],
-                        is_main=True,
-                    )
-                    user = form.save()
-                    Membership.objects.create(
-                        user=user,
-                        organization=org,
-                        role='admin_central',
-                    )
+                    # Bloque propio: el except de abajo se traga el error, y sin este punto de
+                    # guardado lo que se alcanzó a crear quedaba a medias.
+                    with transaction.atomic():
+                        org = Organization.objects.create(
+                            name=form.cleaned_data['organization_name'],
+                            rfc=rfc,
+                            razon_social=form.cleaned_data['razon_social'],
+                            regimen_fiscal=form.cleaned_data['regimen_fiscal'],
+                            codigo_postal=form.cleaned_data['codigo_postal'],
+                            business_types=form.cleaned_data['business_types'],
+                        )
+                        Branch.objects.create(
+                            organization=org,
+                            name=form.cleaned_data['branch_name'],
+                            codigo_postal=form.cleaned_data['codigo_postal'],
+                            is_main=True,
+                        )
+                        user = form.save()
+                        Membership.objects.create(
+                            user=user,
+                            organization=org,
+                            role='admin_central',
+                        )
+                        apply_profiles(org, org.business_types)
                     login(request, user)
                     messages.success(request, f'¡Bienvenido a ProcessNova! Tu empresa {org.name} ha sido creada.')
                     return redirect('dashboard')
