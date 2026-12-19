@@ -4,6 +4,7 @@ El administrador ve todas las sucursales; el encargado, solo la suya. El emplead
 """
 import json
 import uuid
+from decimal import InvalidOperation
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -20,9 +21,11 @@ from core.permissions import permission_required, tenant_required
 
 from .models import Product, PurchaseOrder, Supplier
 from .purchase_forms import NEW_SUPPLIER, PurchaseForm, SupplierForm
-from .purchasing import (MAX_LINES, PurchaseError, find, item_terms, pay_purchase, read_lines,
-                         register_purchase, void_purchase)
-from .units import format_quantity
+from .purchasing import (MAX_LINES, Line, PurchaseError, cancel_order, create_order, find,
+                         item_terms, order_message, pay_purchase, plain_number, read_lines,
+                         register_purchase, reorder_groups, void_purchase, whatsapp_url)
+from .services import read_quantity
+from .units import QuantityError, format_quantity
 from .views import _intake_data
 
 LINE_KEYS = ('product', 'presentation', 'quantity', 'cost', 'price')
@@ -38,8 +41,22 @@ def _own(period):
     return queryset.filter(branch=period.branch) if period.restricted else queryset
 
 
-def _context(period, tab, **extra):
-    return {'period': period, 'tab': tab, **extra}
+def _branches(period):
+    if period.one_branch:
+        return [period.branch] if period.branch else []
+    return period.branches
+
+
+def _context(period, tab, groups=None, **extra):
+    """Lo que usa el encabezado de Compras, con la cuenta de productos por pedir."""
+    if groups is None:
+        groups = reorder_groups(period.organization, _branches(period))
+    return {'period': period, 'tab': tab, 'groups': groups,
+            'reorder_count': sum(len(group['rows']) for group in groups), **extra}
+
+
+def _supplier_phone(supplier):
+    return supplier.mobile or supplier.contact_phone or supplier.phone
 
 
 def _list_url(period, month=None):
@@ -200,10 +217,9 @@ def purchase_new(request):
         lines = _order_lines(order) if order else []
     used = [int(line['product']) for line in lines if line['product'].isdecimal()
             and len(line['product']) < 19]
-    return render(request, 'purchases/purchase_form.html', _context(
-        period, 'new', form=form, order=order, order_id=order_id, lines=lines,
-        products=_capture_products(organization, used),
-        list_url=_list_url(period)))
+    return render(request, 'purchases/purchase_form.html', {
+        'period': period, 'form': form, 'order': order, 'order_id': order_id, 'lines': lines,
+        'products': _capture_products(organization, used), 'list_url': _list_url(period)})
 
 
 @_purchases_view
@@ -263,10 +279,97 @@ def supplier_list(request, pk=None):
     owed = per_supplier(valid.filter(paid_on__isnull=True))
     rows = [
         {'supplier': supplier, 'bought': bought.get(supplier.pk, 0),
-         'owed': owed.get(supplier.pk, 0),
-         'phone': supplier.mobile or supplier.contact_phone or supplier.phone}
+         'owed': owed.get(supplier.pk, 0), 'phone': _supplier_phone(supplier)}
         for supplier in suppliers.filter(Q(is_active=True) | Q(pk__in=list(owed))).order_by('name')
     ]
     return render(request, 'purchases/supplier_list.html', _context(
         period, 'suppliers', base_url=reverse('purchases:suppliers'),
         form=form, editing=instance, rows=rows))
+
+
+def _reorder_url(period, order=None):
+    url = f'{reverse("purchases:reorder")}?{period.query()}'
+    return f'{url}&pedido={order.pk}' if order else url
+
+
+@_purchases_view
+def reorder(request):
+    """Lo que hay que pedir y los pedidos en camino; con ?pedido=ID, su mensaje."""
+    period = Period.from_request(request)
+    groups = reorder_groups(period.organization, _branches(period))
+    for group in groups:
+        for row in group['rows']:
+            product, stock = row['product'], row['stock']
+            row['unit'] = row['presentation'].name if row['presentation'] else product.base_unit
+            row['suggested'] = format_quantity(row['quantity']) if row['quantity'] else ''
+            row['left'] = format_quantity(stock.quantity)
+            row['minimum'] = format_quantity(stock.min_quantity)
+
+    waiting = _own(period).filter(status='sent')
+    if period.one_branch:
+        waiting = waiting.filter(branch=period.branch)
+    waiting = (waiting.select_related('supplier', 'branch')
+               .prefetch_related('items__product', 'items__presentation').order_by('-pk'))
+    sent = find(_own(period).filter(status='sent').select_related('supplier', 'branch'),
+                request.GET.get('pedido'))
+    extra = {}
+    if sent:
+        message = order_message(sent)
+        phone = _supplier_phone(sent.supplier)
+        extra = {'sent': sent, 'message': message, 'phone': phone,
+                 'whatsapp': whatsapp_url(phone, message)}
+    return render(request, 'purchases/reorder.html', _context(
+        period, 'reorder', groups=groups, base_url=reverse('purchases:reorder'),
+        waiting=[{'order': order, 'summary': _summary(order)} for order in waiting], **extra))
+
+
+def _typed_order(group, typed):
+    """Las cantidades escritas para un grupo; lo demás (presentación, costo) lo pone el servidor."""
+    lines = []
+    for row in group['rows']:
+        product = row['product']
+        raw = plain_number(typed.get(f'qty_{product.pk}', ''))
+        if not raw.strip('0.'):
+            continue  # vacío o cero: ese no se pide
+        try:
+            quantity = read_quantity(product, row['presentation'], raw)
+        except (QuantityError, InvalidOperation) as error:
+            raise PurchaseError(f'{product.name}: {error}') from None
+        lines.append(Line(product, row['presentation'], quantity, row['cost']))
+    return lines
+
+
+@_purchases_view
+@require_POST
+def order_create(request):
+    period = Period.from_request(request)
+    groups = reorder_groups(period.organization, _branches(period))
+    group = next(
+        (group for group in groups
+         if group['supplier'] and str(group['supplier'].pk) == request.POST.get('supplier')
+         and str(group['branch'].pk) == request.POST.get('branch')), None)
+    if group is None:
+        messages.error(request, 'Esa lista ya cambió. Revísala y vuelve a intentar.')
+        return redirect(_reorder_url(period))
+    try:
+        order = create_order(
+            period.organization, supplier=group['supplier'], branch=group['branch'],
+            lines=_typed_order(group, request.POST), user=request.user)
+    except PurchaseError as error:
+        messages.error(request, str(error))
+        return redirect(_reorder_url(period))
+    return redirect(_reorder_url(period, order))
+
+
+@_purchases_view
+@require_POST
+def order_cancel(request, pk):
+    period = Period.from_request(request)
+    order = get_object_or_404(_own(period), pk=pk)
+    try:
+        cancel_order(order, user=request.user)
+    except PurchaseError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, f'Pedido {order.number} cancelado.')
+    return redirect(_reorder_url(period))

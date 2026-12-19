@@ -197,6 +197,12 @@ class OrderTests(PurchaseCase):
         self.assertEqual([group['supplier'] for group in reorder_groups(self.org, [self.branch])],
                          [None])
 
+    def test_the_same_product_is_not_ordered_twice(self):
+        self.order()
+        with self.assertRaises(PurchaseError):
+            self.order()
+        self.assertEqual(PurchaseOrder.objects.count(), 1)
+
     def test_message_and_whatsapp_link(self):
         order = self.order()
         self.assertEqual(

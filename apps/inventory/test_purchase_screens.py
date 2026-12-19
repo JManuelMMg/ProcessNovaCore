@@ -8,7 +8,7 @@ from django.urls import reverse
 from apps.finance.models import Expense
 from apps.users.models import Branch
 
-from .models import PurchaseOrder, Supplier
+from .models import PurchaseOrder, Stock, Supplier
 from .purchasing import Line, register_purchase
 from .test_purchasing import PurchaseCase
 
@@ -242,3 +242,105 @@ class SupplierTests(ScreenCase):
         self.client.force_login(self.make_user('cajero', 'employee'))
         self.post(name='Nuevo')
         self.assertFalse(Supplier.objects.filter(name='Nuevo').exists())
+
+
+class ReorderTests(ScreenCase):
+    """Se compraron 5 cajas a Del Valle y ya solo quedan 90 huevos de un mínimo de 180."""
+
+    def setUp(self):
+        super().setUp()
+        self.buy(boxes='5')
+        Stock.objects.filter(product=self.egg, branch=self.branch).update(
+            quantity=D('90'), min_quantity=D('180'))
+        self.supplier.mobile = '722 555 0134'
+        self.supplier.save()
+
+    def order(self, quantity='4', follow=False, **fields):
+        data = {'branch': self.branch.pk, 'supplier': self.supplier.pk,
+                f'qty_{self.egg.pk}': quantity, **fields}
+        return self.client.post(reverse('purchases:order_create'), data, follow=follow)
+
+    def sent(self):
+        return PurchaseOrder.objects.filter(status='sent')
+
+    def test_lists_low_products_and_counts_them_on_the_tab(self):
+        response = self.client.get(reverse('purchases:reorder'))
+        self.assertContains(response, 'Del Valle')
+        self.assertContains(response, 'Quedan 90 pza · mínimo 180')
+        self.assertContains(self.client.get(reverse('purchases:list')), 'Por pedir (1)')
+
+    def test_order_is_saved_and_shows_the_whatsapp_link(self):
+        response = self.order(follow=True)
+        order = self.sent().get()
+        self.assertEqual((order.total, order.items.get().quantity), (D('1720.00'), D('4')))
+        self.assertContains(response, 'https://wa.me/527225550134?text=')
+        self.assertContains(response, '4 × Caja de Huevo (180 pza)')
+        self.assertEqual(self.stock_of(self.egg), D('90'))
+        self.assertEqual(Expense.objects.count(), 1)
+        self.assertEqual(response.context['reorder_count'], 0)
+
+    def test_refuses_empty_wrong_or_repeated_orders(self):
+        for quantity, message in (('0', 'Pon al menos una cantidad'), ('', 'Pon al menos'),
+                                  ('x', 'Escribe una cantidad'), ('1.5', 'enteras')):
+            with self.subTest(quantity=quantity):
+                self.assertContains(self.order(quantity, follow=True), message)
+                self.assertFalse(self.sent().exists())
+        self.order()
+        self.assertContains(self.order(follow=True), 'Esa lista ya cambió')
+        self.assertEqual(self.sent().count(), 1)
+
+    def test_receiving_the_order_fills_the_capture(self):
+        self.order()
+        order = self.sent().get()
+        url = f'{reverse("purchases:new")}?pedido={order.pk}'
+        self.assertEqual(self.client.get(url).context['lines'], [{
+            'product': str(self.egg.pk), 'presentation': str(self.box.pk),
+            'quantity': '4', 'cost': '430.00', 'price': ''}])
+        self.client.post(reverse('purchases:new'), self.form_data(
+            order=order.pk, lines=json.dumps([{
+                'product': self.egg.pk, 'presentation': self.box.pk,
+                'quantity': '4', 'cost': '440', 'price': ''}])))
+        order.refresh_from_db()
+        self.assertEqual((order.status, order.total), ('received', D('1760.00')))
+        self.assertEqual((PurchaseOrder.objects.count(), self.stock_of(self.egg)), (2, D('810')))
+        self.assertRedirects(self.client.get(url), reverse('purchases:list')
+                             + f'?mes={self.today:%Y-%m}')
+
+    def test_cancelling_brings_the_product_back(self):
+        self.order()
+        order = self.sent().get()
+        self.assertContains(self.client.get(reverse('purchases:reorder')), 'Ya llegó')
+        self.client.post(reverse('purchases:order_cancel', args=[order.pk]))
+        order.refresh_from_db()
+        self.assertEqual(order.status, 'cancelled')
+        response = self.client.get(reverse('purchases:reorder'))
+        self.assertNotContains(response, 'Ya llegó')
+        self.assertEqual(response.context['reorder_count'], 1)
+
+    def test_manager_of_another_branch_cannot_touch_the_order(self):
+        self.order()
+        order = self.sent().get()
+        self.manager_in(self.loma)
+        self.assertNotContains(self.client.get(reverse('purchases:reorder')), 'Ya llegó')
+        self.assertEqual(self.client.post(
+            reverse('purchases:order_cancel', args=[order.pk])).status_code, 404)
+        self.client.post(reverse('purchases:new'), self.form_data(order=order.pk))
+        order.refresh_from_db()
+        self.assertEqual(order.status, 'sent')
+        Stock.objects.filter(product=self.egg, branch=self.branch).update(quantity=D('0'))
+        order.status = 'cancelled'
+        order.save()
+        self.order()
+        self.assertFalse(self.sent().exists())
+
+    def test_product_never_bought_has_no_supplier_to_message(self):
+        Stock.objects.create(organization=self.org, product=self.cheese, branch=self.loma,
+                             quantity=D('1'), min_quantity=D('5'))
+        response = self.client.get(f'{reverse("purchases:reorder")}?sucursal={self.loma.pk}')
+        self.assertContains(response, 'Todavía sin proveedor')
+        self.assertNotContains(response, 'Mandar pedido')
+
+    def test_employee_is_kept_out(self):
+        self.client.force_login(self.make_user('cajero', 'employee'))
+        self.order()
+        self.assertFalse(self.sent().exists())

@@ -283,6 +283,11 @@ def create_order(organization, *, supplier, branch, lines, user):
         raise PurchaseError('El pedido es demasiado grande.')
     with transaction.atomic():
         _lock(organization)
+        # Con el bloqueo puesto: dos toques seguidos no deben pedir dos veces lo mismo.
+        if PurchaseOrderItem.objects.for_org(organization).filter(
+                order__status='sent', order__branch=branch,
+                product_id__in=[line.product.pk for line in lines]).exists():
+            raise PurchaseError('Eso ya está pedido y va en camino.')
         order = PurchaseOrder.objects.create(
             organization=organization, number=_next_number(organization), supplier=supplier,
             branch=branch, status='sent', date=timezone.localdate(), created_by=user)

@@ -56,9 +56,5 @@
     {% endif %}
 </div>
 {% include 'finance/_void_dialog.html' with note='La mercancía sale del inventario y su gasto deja de contar. No se borra.' %}
-<script>
-document.querySelectorAll('[data-confirm]').forEach(button => button.addEventListener('click', event => {
-    if (!confirm(button.dataset.confirm)) event.preventDefault();
-}));
-</script>
+<script src="/static/js/purchase-actions.js"></script>
 {% endblock %}
