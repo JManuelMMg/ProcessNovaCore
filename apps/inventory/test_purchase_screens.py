@@ -193,3 +193,52 @@ class PurchaseCaptureTests(ScreenCase):
         self.egg.save()
         response = self.client.get(reverse('purchases:new'))
         self.assertNotContains(response, '</script><b>')
+
+
+class SupplierTests(ScreenCase):
+    def post(self, pk=None, **fields):
+        url = reverse('purchases:supplier_edit', args=[pk]) if pk else reverse('purchases:suppliers')
+        return self.client.post(url, {
+            'name': '', 'contact_name': '', 'mobile': '', 'payment_terms': '', **fields})
+
+    def row(self):
+        return self.client.get(reverse('purchases:suppliers')).context['rows'][0]
+
+    def test_add_and_correct_a_supplier(self):
+        self.post(name='El Costal', contact_name='Beto', mobile='722 555 0102')
+        supplier = Supplier.objects.get(name='El Costal')
+        self.assertEqual((supplier.organization, supplier.mobile), (self.org, '722 555 0102'))
+        url = reverse('purchases:supplier_edit', args=[supplier.pk])
+        self.assertContains(self.client.get(url), 'value="Beto"')
+        self.post(supplier.pk, name='El Costal 2')
+        supplier.refresh_from_db()
+        self.assertEqual((supplier.name, supplier.contact_name), ('El Costal 2', ''))
+
+    def test_rejects_repeated_name_and_bad_number(self):
+        for fields in ({'name': 'del valle'}, {'name': 'Otro', 'mobile': '123'},
+                       {'name': 'Otro', 'mobile': 'mi compadre'}, {}):
+            with self.subTest(fields=fields):
+                self.assertEqual(self.post(**fields).status_code, 200)
+        self.assertEqual(Supplier.objects.count(), 1)
+
+    def test_totals_per_supplier_follow_the_branch(self):
+        self.buy(cost='430', paid=False)
+        self.buy(cost='200', branch=self.loma)
+        self.buy(cost='100', paid=False, date=self.today.replace(day=1) - timedelta(days=1))
+        row = self.row()
+        self.assertEqual((row['bought'], row['owed']), (D('630.00'), D('530.00')))
+        self.manager_in(self.loma)
+        row = self.row()
+        self.assertEqual((row['bought'], row['owed']), (D('200.00'), 0))
+
+    def test_another_company_supplier_is_not_reachable(self):
+        other, _ = self.foreign_org()
+        theirs = Supplier.objects.create(organization=other, name='Proveedor ajeno')
+        self.assertNotContains(
+            self.client.get(reverse('purchases:suppliers')), 'Proveedor ajeno')
+        self.assertEqual(self.post(theirs.pk, name='Mío').status_code, 404)
+
+    def test_employee_is_kept_out(self):
+        self.client.force_login(self.make_user('cajero', 'employee'))
+        self.post(name='Nuevo')
+        self.assertFalse(Supplier.objects.filter(name='Nuevo').exists())

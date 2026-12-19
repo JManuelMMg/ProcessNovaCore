@@ -1,5 +1,9 @@
 """Formularios de Compras."""
+import re
+
 from django import forms
+
+from .models import Supplier
 
 NEW_SUPPLIER = 'new'
 
@@ -61,3 +65,44 @@ class PurchaseForm(forms.Form):
         if data.get('supplier') == NEW_SUPPLIER and not data.get('new_supplier'):
             self.add_error('new_supplier', 'Escribe el nombre del proveedor.')
         return data
+
+
+class SupplierForm(forms.ModelForm):
+    """Lo poco que hace falta para pedirle y pagarle a un proveedor."""
+
+    class Meta:
+        model = Supplier
+        fields = ['name', 'contact_name', 'mobile', 'payment_terms']
+        labels = {
+            'name': 'Nombre', 'contact_name': '¿Con quién hablas?', 'mobile': 'WhatsApp',
+            'payment_terms': '¿Cómo le pagas?',
+        }
+        widgets = {
+            'name': forms.TextInput(attrs={
+                'class': 'field', 'placeholder': 'Ej. Refrescos del Norte'}),
+            'contact_name': forms.TextInput(attrs={'class': 'field'}),
+            'mobile': forms.TextInput(attrs={
+                'class': 'field', 'inputmode': 'tel', 'placeholder': '10 dígitos'}),
+            'payment_terms': forms.TextInput(attrs={
+                'class': 'field', 'placeholder': 'Ej. a 8 días'}),
+        }
+        error_messages = {'name': {'required': 'Escribe el nombre.'}}
+
+    def __init__(self, *args, organization, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.organization = organization
+
+    def clean_name(self):
+        name = self.cleaned_data['name']
+        others = (Supplier.objects.for_org(self.organization)
+                  .filter(is_active=True, name__iexact=name).exclude(pk=self.instance.pk))
+        if others.exists():
+            raise forms.ValidationError('Ya tienes un proveedor con ese nombre.')
+        return name
+
+    def clean_mobile(self):
+        number = self.cleaned_data['mobile']
+        if number and not (re.fullmatch(r'[0-9+() .\-]+', number)
+                           and 10 <= len(re.sub(r'[^0-9]', '', number)) <= 13):
+            raise forms.ValidationError('Escribe los 10 dígitos del WhatsApp.')
+        return number

@@ -19,7 +19,7 @@ from apps.users.models import Branch
 from core.permissions import permission_required, tenant_required
 
 from .models import Product, PurchaseOrder, Supplier
-from .purchase_forms import NEW_SUPPLIER, PurchaseForm
+from .purchase_forms import NEW_SUPPLIER, PurchaseForm, SupplierForm
 from .purchasing import (MAX_LINES, PurchaseError, find, item_terms, pay_purchase, read_lines,
                          register_purchase, void_purchase)
 from .units import format_quantity
@@ -233,3 +233,40 @@ def purchase_void(request, pk):
     else:
         messages.success(request, 'Compra anulada. La mercancía salió del inventario.')
     return redirect(_list_url(period))
+
+
+@_purchases_view
+def supplier_list(request, pk=None):
+    """Los proveedores, lo comprado este mes y lo que se debe; al lado, el alta."""
+    period = Period.from_request(request)
+    organization = period.organization
+    suppliers = Supplier.objects.for_org(organization)
+    instance = get_object_or_404(suppliers, pk=pk) if pk else None
+    form = SupplierForm(request.POST if request.method == 'POST' else None,
+                        instance=instance, organization=organization)
+    if request.method == 'POST' and form.is_valid():
+        supplier = form.save(commit=False)
+        supplier.organization = organization
+        supplier.save()
+        messages.success(request, f'Proveedor «{supplier.name}» guardado.')
+        return redirect(f'{reverse("purchases:suppliers")}?{period.query()}')
+
+    valid = PurchaseOrder.objects.for_org(organization).filter(
+        status='received', cancelled_at__isnull=True)
+    if period.one_branch:
+        valid = valid.filter(branch=period.branch)
+
+    def per_supplier(queryset):
+        return dict(queryset.order_by().values_list('supplier_id').annotate(Sum('total')))
+
+    bought = per_supplier(valid.filter(date__gte=period.today.replace(day=1)))
+    owed = per_supplier(valid.filter(paid_on__isnull=True))
+    rows = [
+        {'supplier': supplier, 'bought': bought.get(supplier.pk, 0),
+         'owed': owed.get(supplier.pk, 0),
+         'phone': supplier.mobile or supplier.contact_phone or supplier.phone}
+        for supplier in suppliers.filter(Q(is_active=True) | Q(pk__in=list(owed))).order_by('name')
+    ]
+    return render(request, 'purchases/supplier_list.html', _context(
+        period, 'suppliers', base_url=reverse('purchases:suppliers'),
+        form=form, editing=instance, rows=rows))

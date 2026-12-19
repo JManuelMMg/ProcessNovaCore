@@ -9,4 +9,6 @@ urlpatterns = [
     path('new/', views.purchase_new, name='new'),
     path('<int:pk>/pay/', views.purchase_pay, name='pay'),
     path('<int:pk>/void/', views.purchase_void, name='void'),
+    path('suppliers/', views.supplier_list, name='suppliers'),
+    path('suppliers/<int:pk>/', views.supplier_list, name='supplier_edit'),
 ]
