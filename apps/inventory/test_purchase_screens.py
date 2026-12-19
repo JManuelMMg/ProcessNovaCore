@@ -344,3 +344,18 @@ class ReorderTests(ScreenCase):
         self.client.force_login(self.make_user('cajero', 'employee'))
         self.order()
         self.assertFalse(self.sent().exists())
+
+
+class PurchaseExpenseTests(ScreenCase):
+    def test_finance_shows_the_purchase_expense_but_cannot_change_it(self):
+        self.buy()
+        expense = Expense.objects.get()
+        response = self.client.get(reverse('finance:expense_list'))
+        self.assertContains(response, 'De una compra')
+        void_url = reverse('finance:expense_void', args=[expense.pk])
+        self.assertNotContains(response, void_url)
+        edit_url = reverse('finance:expense_edit', args=[expense.pk])
+        self.assertEqual(self.client.get(edit_url).status_code, 404)
+        self.assertEqual(self.client.post(void_url, {'reason': 'x'}).status_code, 404)
+        expense.refresh_from_db()
+        self.assertIsNone(expense.cancelled_at)

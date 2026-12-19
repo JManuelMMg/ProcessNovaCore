@@ -143,11 +143,16 @@ def _finance_view(view):
 
 
 def _editable(kind, period):
-    """Los que se pueden corregir o anular aquí; los de la caja se cancelan en Ventas."""
+    """Los que se pueden corregir o anular aquí.
+
+    Los de la caja se cancelan en Ventas y los de una compra, en Compras.
+    """
     queryset = kind.model.objects.for_org(period.organization)
     if period.restricted:
         queryset = queryset.filter(branch=period.branch)
-    return queryset.exclude(FROM_SALES) if kind.model is Income else queryset
+    if kind.model is Income:
+        return queryset.exclude(FROM_SALES)
+    return queryset.filter(purchase__isnull=True)
 
 
 def _income_rows(period, movements):
@@ -191,8 +196,8 @@ def _movement_page(request, kind, pk=None):
         messages.success(request, kind.saved)
         return redirect(f'{list_url}?{period.query(movement.date.replace(day=1))}')
 
-    movements = (period.movements(kind.model)
-                 .select_related('branch', 'cancelled_by').order_by('-date', '-pk'))
+    related = ['branch', 'cancelled_by', *(['purchase'] if kind.model is Expense else [])]
+    movements = period.movements(kind.model).select_related(*related).order_by('-date', '-pk')
     context = {
         'period': period,
         'base_url': list_url,

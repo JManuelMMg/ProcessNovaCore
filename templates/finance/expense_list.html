@@ -27,7 +27,9 @@
                     <td data-th="Sucursal">{{ movement.branch.name|default:"Sin sucursal" }}</td>
                     <td data-th="Monto" class="num font-semibold{% if movement.cancelled_at %} text-gray-500 line-through{% endif %}">{{ movement.amount|money }}</td>
                     <td class="num">
-                        {% if not movement.cancelled_at %}
+                        {% if movement.purchase %}
+                        <a href="{% url 'purchases:list' %}?mes={{ movement.purchase.date|date:'Y-m' }}" class="btn btn-ghost" data-skeleton="tabla">De una compra</a>
+                        {% elif not movement.cancelled_at %}
                         <a href="{% url 'finance:expense_edit' movement.pk %}?{{ period.query }}" class="btn btn-ghost">Corregir</a>
                         <button type="button" class="btn btn-ghost" data-void="{% url 'finance:expense_void' movement.pk %}?{{ period.query }}" data-what="{{ movement.get_category_display }}, {{ movement.amount|money }}">Anular</button>
                         {% endif %}
