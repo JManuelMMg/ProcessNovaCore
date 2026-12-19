@@ -14,7 +14,7 @@ from apps.users.models import Organization
 
 from .models import (Product, ProductPresentation, PurchaseOrder, PurchaseOrderItem, Stock)
 from .services import StockError, add_stock, lock_stock, move_stock, read_quantity
-from .units import THOUSANDTH, QuantityError, format_quantity
+from .units import MAX_QUANTITY, THOUSANDTH, QuantityError, format_quantity
 
 CENT = Decimal('0.01')
 MAX_MONEY = Decimal('9999999999.99')  # Lo que cabe en un campo de 12 dígitos con 2 decimales.
@@ -72,7 +72,8 @@ def _money(raw, name):
         value = Decimal(plain_number(raw))
     except (InvalidOperation, ValueError, RecursionError):
         raise PurchaseError(f'Escribe {name}.') from None
-    if not value.is_finite() or value > MAX_MONEY:
+    # copy_abs no usa el contexto decimal: aguanta cualquier exponente.
+    if not value.is_finite() or value.copy_abs() > MAX_MONEY:
         raise PurchaseError(f'Revisa {name}.')
     value = value.quantize(CENT, rounding=ROUND_HALF_UP)
     if value <= 0:
@@ -139,7 +140,10 @@ def _locked(order):
 
 
 def _add_item(order, line, **fields):
-    base = (line.quantity * line.factor).quantize(THOUSANDTH, rounding=ROUND_HALF_UP)
+    base = line.quantity * line.factor
+    if base > MAX_QUANTITY:
+        raise PurchaseError(f'{line.product.name}: la cantidad es demasiado grande.')
+    base = base.quantize(THOUSANDTH, rounding=ROUND_HALF_UP)
     return PurchaseOrderItem.objects.create(
         organization=order.organization, order=order, product=line.product,
         presentation=line.presentation, factor=line.factor, quantity=line.quantity,

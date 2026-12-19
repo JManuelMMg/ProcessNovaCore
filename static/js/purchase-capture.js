@@ -200,6 +200,37 @@
         }
     });
 
+    const readRows = () => [...list.children].map(line => ({
+        product: line.dataset.product,
+        presentation: $('[data-presentation]', line).value,
+        quantity: $('[data-qty]', line).value,
+        cost: $('[data-cost]', line).value,
+        price: $('[data-reprice]', line).hidden ? '' : $('[data-price]', line).value,
+    }));
+
+    // «Darlo de alta» sale de la pantalla: lo capturado se aparta y vuelve al regresar.
+    const draftKey = `compra-borrador-${$('[name="order"]').value}`;
+    const headerFields = ['supplier', 'new_supplier', 'branch', 'date', 'notes', 'paid'];
+    const dropDraft = () => { try { sessionStorage.removeItem(draftKey); } catch { /* sin almacén */ } };
+    $('[data-not-found] a').addEventListener('click', () => {
+        if (!list.children.length) return;
+        const header = {};
+        for (const name of headerFields) {
+            const input = $(`[name="${name}"]`);
+            if (input) header[name] = input.value;
+        }
+        try { sessionStorage.setItem(draftKey, JSON.stringify({header, rows: readRows()})); } catch { /* sin almacén */ }
+    });
+    let draft = null;
+    try { draft = JSON.parse(sessionStorage.getItem(draftKey)); } catch { /* sin almacén */ }
+    dropDraft();
+    for (const [name, value] of Object.entries(draft?.header || {})) {
+        const input = $(`[name="${name}"]`);
+        if (input) input.value = value;
+    }
+    // Si el navegador devuelve la página tal como estaba, el apartado sobra.
+    window.addEventListener('pageshow', event => { if (event.persisted) dropDraft(); });
+
     const supplier = $('[name="supplier"]');
     const newSupplier = () => { $('[data-new-supplier]').hidden = supplier.value !== 'new'; };
     supplier.addEventListener('change', newSupplier);
@@ -218,13 +249,7 @@
     // Un doble toque no debe guardar dos veces.
     const save = $('[data-save]');
     form.addEventListener('submit', event => {
-        const rows = [...list.children].map(line => ({
-            product: line.dataset.product,
-            presentation: $('[data-presentation]', line).value,
-            quantity: $('[data-qty]', line).value,
-            cost: $('[data-cost]', line).value,
-            price: $('[data-reprice]', line).hidden ? '' : $('[data-price]', line).value,
-        }));
+        const rows = readRows();
         if (!rows.length || form.dataset.sent) {
             event.preventDefault();
             if (!rows.length) problem('Agrega al menos un producto.');
@@ -232,11 +257,12 @@
         }
         $('[name="lines"]').value = JSON.stringify(rows);
         form.dataset.sent = '1';
+        dropDraft();
         save.textContent = 'Guardando…';
     });
     window.addEventListener('pageshow', () => { delete form.dataset.sent; save.textContent = 'Guardar compra'; });
 
-    for (const row of initial) {
+    for (const row of draft?.rows || initial) {
         const product = byId.get(row.product);
         if (product) addLine(product, row.presentation, row);
     }

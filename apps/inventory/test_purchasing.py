@@ -197,6 +197,13 @@ class OrderTests(PurchaseCase):
         self.assertEqual([group['supplier'] for group in reorder_groups(self.org, [self.branch])],
                          [None])
 
+    def test_an_order_too_big_for_the_inventory_is_refused(self):
+        # 9 millones de cajas son 1,620 millones de piezas: no caben en el inventario.
+        with self.assertRaises(PurchaseError):
+            create_order(self.org, supplier=self.supplier, branch=self.branch, user=self.admin,
+                         lines=[Line(self.egg, self.box, D('9000000'), D('1'))])
+        self.assertEqual(PurchaseOrder.objects.count(), 0)
+
     def test_the_same_product_is_not_ordered_twice(self):
         self.order()
         with self.assertRaises(PurchaseError):
@@ -244,6 +251,7 @@ class ReadLinesTests(PurchaseCase):
             {'cost': '0'}, {'cost': '-1'}, {'cost': 'NaN'}, {'cost': '1e30'},
             {'quantity': '999999', 'cost': '999999999'},
             {'price': '-3'}, {'product': '9' * 40},
+            {'cost': '-1e40'}, {'price': '-1e40'},
         ]
         for case in cases:
             with self.subTest(case=case), self.assertRaises(PurchaseError):
