@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% load money %}
+{% block title %}Clientes - Sin venir{% endblock %}
+{% block content %}
+{% include 'crm/_head.html' %}
+<div class="mb-3 flex flex-wrap items-end justify-between gap-3">
+    <p class="page-sub">Clientes que llevan tiempo sin comprar. Un mensaje a tiempo los hace volver.</p>
+    <form method="get" action="{% url 'crm:gone_list' %}">
+        {% if scope.query %}<input type="hidden" name="sucursal" value="{{ scope.filter_branch.pk }}">{% endif %}
+        <label class="label" for="gone-days">Llevan más de</label>
+        <select id="gone-days" name="dias" class="field w-auto" onchange="this.form.submit()">
+            {% for choice in choices %}<option value="{{ choice }}"{% if choice == days %} selected{% endif %}>{{ choice }} días</option>{% endfor %}
+        </select>
+        <noscript><button type="submit" class="btn btn-secondary">Ver</button></noscript>
+    </form>
+</div>
+{% if cards %}
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    {% for row in cards %}
+    <div class="card self-start p-5">
+        <h2 class="card-title">{{ row.customer.name }}</h2>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<p class="empty">Nadie lleva tanto sin venir. Buena señal.</p>
+{% endif %}
+{% endblock %}

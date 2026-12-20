@@ -102,6 +102,11 @@ class Scope:
                    has_permission(request.user, 'crm_amounts'), timezone.localdate())
 
     @property
+    def query(self):
+        """`sucursal=N` para conservar la sucursal elegida al cambiar de pestaña."""
+        return f'sucursal={self.filter_branch.pk}' if self.filter_branch else ''
+
+    @property
     def filter_branch(self):
         """La sucursal que eligió el administrador: deja solo a quienes compraron ahí."""
         return None if self.restricted else self.branch
@@ -119,6 +124,10 @@ class Row:
     @property
     def ago(self):
         return ago_text(self.days)
+
+    @property
+    def gone(self):
+        return self.days is not None and self.days >= ACTIVE_DAYS
 
 
 def _paid(organization):

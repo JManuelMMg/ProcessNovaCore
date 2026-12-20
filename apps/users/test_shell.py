@@ -16,7 +16,7 @@ class PartialsTests(TenantTestCase):
     def test_sprite_has_every_icon_the_shell_uses(self):
         html = render_to_string('partials/icons.html')
         for name in ('cart', 'receipt', 'box', 'users', 'chart', 'more', 'home', 'user', 'logout',
-                     'people', 'truck', 'spark', 'mail', 'building', 'team'):
+                     'people', 'truck', 'spark', 'mail', 'building', 'team', 'search', 'chat', 'x'):
             self.assertIn(f'id="i-{name}"', html)
 
     def test_logo_has_twelve_drawn_paths_and_real_text(self):
