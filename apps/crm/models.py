@@ -153,6 +153,10 @@ class Campaign(TenantAwareModel):
         return 0
 
 
+# Las ventas solían anotar «Venta completada: …» en el cliente; las que quedaron se esconden.
+SALE_NOTE_PREFIX = 'Venta completada: '
+
+
 class Interaction(TenantAwareModel):
     INTERACTION_TYPE_CHOICES = [
         ('call', 'Llamada'),
@@ -160,6 +164,9 @@ class Interaction(TenantAwareModel):
         ('meeting', 'Reunión'),
         ('chat', 'Chat'),
         ('other', 'Otro'),
+        ('visit', 'Visita'),
+        ('whatsapp', 'WhatsApp'),
+        ('note', 'Nota'),
     ]
 
     customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name='interactions', null=True, blank=True)

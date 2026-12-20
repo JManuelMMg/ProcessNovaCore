@@ -214,16 +214,8 @@ class Sale(TenantAwareModel):
         
         # Si la venta pasa a estado PAGADA
         if self.status == 'paid' and old_status != 'paid':
-            # Crear interacción CRM y actualizar cliente si existe
+            # Las compras del cliente salen de sus ventas: ya no se anota una nota por cada una.
             if self.customer:
-                from apps.crm.models import Interaction
-                Interaction.objects.create(
-                    organization=self.organization,
-                    customer=self.customer,
-                    type='other',
-                    notes=f"Venta completada: {self.number} - Total: ${self.total:.2f}",
-                    created_by=self.created_by
-                )
                 self.customer.calculate_lifetime_value()
             
             # Crear ingreso automático en Finanzas
