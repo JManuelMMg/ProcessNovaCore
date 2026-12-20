@@ -71,6 +71,10 @@ def ago_text(days):
     return 'ayer' if days == 1 else f'hace {days} días'
 
 
+def greeting_text(customer, organization):
+    return f'Hola {customer.name}, te saludamos de {organization.name}.'
+
+
 def whatsapp_text(customer, organization):
     return (f'Hola {customer.name}, te saludamos de {organization.name}. Hace rato no te vemos '
             'por aquí, ¿te ayudamos con algo? Aquí te esperamos.')
@@ -163,7 +167,7 @@ def customer_rows(scope, only=None):
 
     rows = []
     for customer in customers:
-        if buyers is not None and customer.pk not in buyers:
+        if buyers is not None and only is None and customer.pk not in buyers:
             continue
         moment = last.get(customer.pk)
         day = timezone.localtime(moment).date() if moment else None

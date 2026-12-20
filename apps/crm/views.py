@@ -19,8 +19,8 @@ from apps.inventory.purchasing import whatsapp_url
 from core.permissions import permission_required, tenant_required
 
 from . import services
-from .forms import CustomerForm, SegmentForm
-from .models import Customer, Interaction, Segment
+from .forms import CustomerForm, NoteForm, SegmentForm
+from .models import SALE_NOTE_PREFIX, Customer, Interaction, Segment
 
 
 def _crm(view):
@@ -106,63 +106,12 @@ def customer_whatsapp(request, pk):
     return redirect(whatsapp_url(customer.phone, text))
 
 
-@login_required
-@tenant_required
-@permission_required('crm')
-def customer_detail(request, pk):
-    customer = get_object_or_404(Customer.objects.for_org(request.organization), pk=pk)
-    interactions = customer.interactions.select_related('created_by')
-    sales = customer.sales.filter(status='paid').select_related('branch')
-    return render(request, 'crm/customer_detail.html', {
-        'customer': customer,
-        'interactions': interactions,
-        'sales': sales
-    })
 
 
-@login_required
-@tenant_required
-@permission_required('crm')
-def customer_create(request):
-    if request.method == 'POST':
-        form = CustomerForm(request.POST, organization=request.organization)
-        if form.is_valid():
-            customer = form.save(commit=False)
-            customer.organization = request.organization
-            customer.save()
-            messages.success(request, 'Cliente creado exitosamente.')
-            return redirect('crm:customer_detail', pk=customer.pk)
-    else:
-        form = CustomerForm(organization=request.organization)
-    return render(request, 'crm/customer_form.html', {'form': form, 'title': 'Nuevo Cliente'})
 
 
-@login_required
-@tenant_required
-@permission_required('crm')
-def customer_edit(request, pk):
-    customer = get_object_or_404(Customer.objects.for_org(request.organization), pk=pk)
-    if request.method == 'POST':
-        form = CustomerForm(request.POST, instance=customer, organization=request.organization)
-        if form.is_valid():
-            form.save()
-            messages.success(request, 'Cliente actualizado exitosamente.')
-            return redirect('crm:customer_detail', pk=customer.pk)
-    else:
-        form = CustomerForm(instance=customer, organization=request.organization)
-    return render(request, 'crm/customer_form.html', {'form': form, 'title': 'Editar Cliente'})
 
 
-@login_required
-@tenant_required
-@permission_required('crm')
-def customer_delete(request, pk):
-    customer = get_object_or_404(Customer.objects.for_org(request.organization), pk=pk)
-    if request.method == 'POST':
-        customer.delete()
-        messages.success(request, 'Cliente eliminado exitosamente.')
-        return redirect('crm:customer_list')
-    return render(request, 'confirm_delete.html', {'object': customer, 'title': 'Eliminar Cliente'})
 
 
 @_crm
@@ -181,3 +130,82 @@ def segment_list(request):
         key = line['segment'].pk if line['segment'] else 'sin'
         line['url'] = _url('crm:customer_list', scope, segmento=key)
     return render(request, 'crm/segment_list.html', _context(scope, 'segments', rows, form=form, table=table))
+
+
+def _own_customer(request, pk):
+    return get_object_or_404(Customer.objects.for_org(request.organization).select_related('segment'), pk=pk)
+
+
+@_crm
+def customer_detail(request, pk):
+    scope = services.Scope.from_request(request)
+    customer = _own_customer(request, pk)
+    notes = (Interaction.objects.for_org(scope.organization).filter(customer=customer)
+             .exclude(type='other', notes__startswith=SALE_NOTE_PREFIX)
+             .select_related('created_by').order_by('-created_at')[:30])
+    wa_url = (whatsapp_url(customer.phone, services.greeting_text(customer, scope.organization))
+              if services.can_whatsapp(customer.phone) else '')
+    return render(request, 'crm/customer_detail.html', {
+        'scope': scope, 'customer': customer, 'wa_url': wa_url, 'notes': notes,
+        'row': services.customer_rows(scope, only=customer)[0],
+        'data': services.ficha(scope, customer),
+        'note_types': NoteForm.base_fields['type'].choices,
+    })
+
+
+def _customer_form(request, customer):
+    form = CustomerForm(request.POST if request.method == 'POST' else None, instance=customer,
+                        organization=request.organization)
+    if request.method == 'POST' and form.is_valid():
+        saved = form.save(commit=False)
+        saved.organization = request.organization
+        saved.save()
+        messages.success(request, f'«{saved.name}» guardado.')
+        return redirect('crm:customer_detail', pk=saved.pk)
+    more = ('email', 'rfc', 'address')
+    open_more = any(form[name].value() or form[name].errors for name in more)
+    return render(request, 'crm/customer_form.html', {'form': form, 'customer': customer, 'open_more': open_more})
+
+
+@_crm
+def customer_create(request):
+    return _customer_form(request, None)
+
+
+@_crm
+def customer_edit(request, pk):
+    return _customer_form(request, _own_customer(request, pk))
+
+
+@_crm
+@require_POST
+def customer_note(request, pk):
+    customer = _own_customer(request, pk)
+    form = NoteForm(request.POST)
+    if form.is_valid():
+        Interaction.objects.create(
+            organization=request.organization, customer=customer, created_by=request.user,
+            type=form.cleaned_data['type'], notes=form.cleaned_data['notes'])
+        messages.success(request, 'Nota guardada.')
+    else:
+        messages.error(request, 'No se guardó la nota: elige el tipo y escribe el texto (hasta 2000 letras).')
+    return redirect('crm:customer_detail', pk=customer.pk)
+
+
+@login_required
+@tenant_required
+@permission_required('crm_delete')
+@require_POST
+def customer_delete(request, pk):
+    """Elimina al cliente; sus ventas quedan sin nombre. Con facturas, pedidos u oportunidades no."""
+    customer = _own_customer(request, pk)
+    blockers = [label for label, related in (
+        ('facturas', customer.invoices), ('pedidos de logística', customer.orders),
+        ('oportunidades', customer.opportunities)) if related.exists()]
+    if blockers:
+        messages.error(request, f'«{customer.name}» tiene {" y ".join(blockers)}: no se puede eliminar.')
+        return redirect('crm:customer_detail', pk=customer.pk)
+    name = customer.name
+    customer.delete()
+    messages.success(request, f'«{name}» eliminado. Sus ventas se quedan guardadas, sin su nombre.')
+    return redirect('crm:customer_list')

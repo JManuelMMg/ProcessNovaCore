@@ -18,6 +18,7 @@ urlpatterns = [
     path('customers/<int:pk>/', views.customer_detail, name='customer_detail'),
     path('customers/<int:pk>/edit/', views.customer_edit, name='customer_edit'),
     path('customers/<int:pk>/delete/', views.customer_delete, name='customer_delete'),
+    path('customers/<int:pk>/notes/', views.customer_note, name='customer_note'),
     path('customers/<int:pk>/whatsapp/', views.customer_whatsapp, name='customer_whatsapp'),
 
     # Prospectos, oportunidades, campañas, analítica e interacciones se quitaron:
