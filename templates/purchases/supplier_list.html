@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% load money %}
+{% block title %}Compras - Proveedores{% endblock %}
+{% block content %}
+{% include 'purchases/_head.html' %}
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+    <form method="post" novalidate class="card space-y-3 self-start p-5"
+          action="{% if editing %}{% url 'purchases:supplier_edit' editing.pk %}{% else %}{% url 'purchases:suppliers' %}{% endif %}?{{ period.query }}">
+        {% csrf_token %}
+        <h2 class="card-title">{% if editing %}Corregir proveedor{% else %}Nuevo proveedor{% endif %}</h2>
+        {% for field in form %}
+        <div>
+            <label class="label" for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <span class="font-normal text-gray-500">(opcional)</span>{% endif %}</label>
+            {{ field }}
+            {% for error in field.errors %}<p class="mt-1 text-sm text-err" role="alert">{{ error }}</p>{% endfor %}
+        </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-primary min-h-12 w-full">Guardar proveedor</button>
+        {% if editing %}<a href="{% url 'purchases:suppliers' %}?{{ period.query }}" class="btn btn-ghost w-full">No, volver</a>{% endif %}
+    </form>
+
+    <div class="card self-start overflow-x-auto lg:col-span-2">
+        {% if rows %}
+        <table class="tabla">
+            <thead><tr><th>Proveedor</th><th class="num">Este mes</th><th class="num">Le debes</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td>
+                        <span class="font-semibold">{{ row.supplier.name }}</span>
+                        <span class="block text-gray-500">{{ row.supplier.contact_name }}{% if row.supplier.contact_name and row.phone %} · {% endif %}{{ row.phone }}</span>
+                        {% if row.supplier.payment_terms %}<span class="block text-gray-500">Pago: {{ row.supplier.payment_terms }}</span>{% endif %}
+                    </td>
+                    <td data-th="Este mes" class="num">{{ row.bought|money }}</td>
+                    <td data-th="Le debes" class="num{% if row.owed %} font-semibold{% endif %}">{{ row.owed|money }}</td>
+                    <td class="num"><a href="{% url 'purchases:supplier_edit' row.supplier.pk %}?{{ period.query }}" class="btn btn-ghost">Corregir</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="empty">Todavía no tienes proveedores. Da de alta el primero aquí al lado, o desde «Registrar compra».</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

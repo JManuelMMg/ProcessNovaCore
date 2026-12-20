@@ -6,7 +6,7 @@
         <h1 class="text-3xl font-bold text-gray-800">Bandeja de entrada</h1>
         {% if configured %}<p class="text-gray-500 text-sm">Conectado a {{ request.user.email|default:"tu cuenta Gmail" }}</p>{% endif %}
     </div>
-    <a href="{% url 'notifications:compose' %}" class="px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-semibold">✉ Redactar</a>
+    <a href="{% url 'notifications:compose' %}" class="px-6 py-3 bg-brand-600 text-white rounded-xl hover:bg-brand-700 font-semibold">✉ Redactar</a>
 </div>
 
 {% if error %}

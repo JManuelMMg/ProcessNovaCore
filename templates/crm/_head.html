@@ -1,0 +1,27 @@
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Clientes</h1>
+        <p class="page-sub">Quién te compra y cuándo volvió{% if scope.show_amounts and scope.restricted and scope.branch %} · montos de {{ scope.branch.name }}{% endif %}</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        {% if scope.branches|length > 1 %}
+        <form method="get" action="{{ request.path }}">
+            {% if tab == 'gone' %}<input type="hidden" name="dias" value="{{ days }}">{% endif %}
+            <label for="f-branch" class="sr-only">Sucursal</label>
+            <select id="f-branch" name="sucursal" class="field w-auto" onchange="this.form.submit()">
+                <option value="">Todas las sucursales</option>
+                {% for item in scope.branches %}
+                <option value="{{ item.pk }}"{% if scope.branch.pk == item.pk %} selected{% endif %}>{{ item.name }}</option>
+                {% endfor %}
+            </select>
+            <noscript><button type="submit" class="btn btn-secondary">Ver</button></noscript>
+        </form>
+        {% endif %}
+        <a href="{% url 'crm:customer_create' %}" class="btn btn-primary" data-skeleton="formulario">Nuevo cliente</a>
+    </div>
+</div>
+<nav class="tabs" aria-label="Secciones de clientes">
+    <a href="{{ tab_urls.customer_list }}" class="tab" data-skeleton="tabla"{% if tab == 'list' %} aria-current="page"{% endif %}>Clientes</a>
+    <a href="{{ tab_urls.gone_list }}" class="tab" data-skeleton="tabla"{% if tab == 'gone' %} aria-current="page"{% endif %}>Sin venir<span data-gone-count="{{ gone_count }}"{% if not gone_count %} hidden{% endif %}> ({{ gone_count }})</span></a>
+    <a href="{{ tab_urls.segment_list }}" class="tab" data-skeleton="tabla"{% if tab == 'segments' %} aria-current="page"{% endif %}>Segmentos</a>
+</nav>

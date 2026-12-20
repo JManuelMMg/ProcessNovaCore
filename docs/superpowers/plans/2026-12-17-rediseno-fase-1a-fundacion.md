@@ -386,3 +386,33 @@ def test_login_error_is_shown_next_to_the_form(self):
   10. Con «reducir movimiento» activado en el sistema (o emulado): el logo aparece completo y el esqueleto no brilla.
 - [ ] **Step 4: Detector de diseño.** Ejecutar `C:/Users/jmedi/.claude/skills/impeccable/scripts/impeccable.cmd detect templates/base.html templates/partials templates/registration/login.html`; corregir los hallazgos reales o dejar anotado por qué se descartan.
 - [ ] **Step 5: Reporte.** Anotar en `docs/superpowers/plans/2026-12-17-rediseno-fase-1a-fundacion.md` (al pie, sección «Resultado») qué pasó en cada punto del Step 3, sin repetir el plan, y hacer el commit final: «verificación de la fundación del rediseño». No hacer merge ni push.
+
+
+---
+
+## Resultado
+
+Recorrido del 2026-12-17 sobre la rama `rediseno-fase-1a`, con base SQLite desechable (fuera del repositorio), un middleware temporal que retrasa 900 ms cada GET (no se guarda) y sesiones de prueba creadas con `force_login` (sin escribir contraseñas).
+
+| # | Punto | Resultado |
+|---|---|---|
+| 1 | Login | El trazado dura 2 200 ms (15 animaciones), no hay riel ni presentación para anónimos y se puede escribir en el formulario mientras se dibuja. |
+| 2 | Presentación | Sale en la primera página que no es la caja, se salta con un clic, no vuelve al navegar ni al recargar en la misma pestaña; en `/sales/pos/` no sale ni marca la pestaña; en una pestaña nueva vuelve a salir. |
+| 3 | Riel por rol | Administrador: Caja, Ventas, Inventario, Clientes, Finanzas + «Más» (Inicio, RRHH, Logística, Asistente IA, Correo, Equipo, Sucursales). Encargado: sin Equipo/Sucursales/RRHH. Empleado: Caja, Inventario, Clientes; «Más» con Inicio, Logística, Asistente IA. «Más» abre y cierra con clic fuera y con Esc (el foco vuelve al botón). |
+| 4 | Barra y esqueleto | Con 900 ms de retraso: barra al 28 % a los ~30 ms y al 64 % a los 500 ms; esqueleto a los ~120 ms. Sin retraso (respuesta < 120 ms): el esqueleto nunca aparece. |
+| 5 | Ctrl+clic | Ctrl+clic y clic central no encienden barra ni esqueleto. |
+| 6 | Cancelada y «atrás» | Con la navegación cancelada, a los 10 s barra en 0 % y esqueleto fuera. Volver con «atrás» después de navegar deja la página sin barra ni esqueleto. |
+| 7 | Red | Login, inicio, caja, inventario, clientes, finanzas, historial y perfil: 0 hosts externos (ni `cdn.tailwindcss.com` ni Google Fonts). |
+| 8 | Caja | 250 g de jamón a $180/kg = $45.00 (impuestos incluidos), cobrado en efectivo: venta VEN-2026-000001 en el historial. A 375 px, al final del desplazamiento «Pagar venta» queda 16 px por encima de la barra inferior. |
+| 9 | Consola | Todos los recursos de login, inicio, caja e inventario responden 200. El único mensaje es «unknown error when fetching the script» del registro del service worker: el panel del navegador no lo registra, y falla igual con el `sw.js` v2 original (probado en el servidor de etapa 1). **Sin verificar en un Chrome real.** |
+| 10 | Reducir movimiento | El panel no permite emularlo; se aplicaron las reglas del CSS compilado de forma incondicional: 0 elementos animados y 0 trazos a medias (sin ellas, 26 animados), barra sin transición. |
+
+**Hallazgos corregidos durante la verificación:** (a) el bloque de «reducir movimiento» no quitaba el brillo de la barra, que la especificación pide (`ReducedMotionTests`, rojo→verde); (b) el lema del logo medía 10,6 px en el login y se subió el logo a 1,8 rem (11,2 px).
+
+**Detector de diseño (Impeccable)** sobre `base.html`, parciales y login, y sobre el HTML renderizado de login, inventario y caja:
+- Descartados con motivo: `cramped-padding` en `.card` del login (el navegador mide 32 px de relleno; el detector no entiende `@layer`), `dark-glow` de `#2ec4b6` (es el brillo de la barra, que la especificación nombra y desactiva con movimiento reducido).
+- Fuera del alcance de 1A (contenido heredado, se restilizan en sus fases): contraste de los verdes `#00a63e`/`#009966` y del gris `#90a1b9` en inventario y caja, rellenos y salto de encabezado h1→h3 de la caja (fase 1B), tarjetas de inventario (fase 2).
+
+**Pruebas:** suite completa y `node --test` (43) en verde, `node --check` sin salida, CSS compilado idéntico al recompilar.
+
+**Sin verificar:** registro real del service worker y modo sin conexión en Chrome; `prefers-reduced-motion` del sistema (solo simulado); lectores de pantalla.

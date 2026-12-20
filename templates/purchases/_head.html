@@ -1,0 +1,15 @@
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Compras</h1>
+        <p class="page-sub">Lo que le compras a tus proveedores{% if period.restricted and period.branch %} en {{ period.branch.name }}{% endif %}</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        {% include 'partials/period_picker.html' %}
+        <a href="{% url 'purchases:new' %}?{{ period.query }}" class="btn btn-primary" data-skeleton="formulario">Registrar compra</a>
+    </div>
+</div>
+<nav class="tabs" aria-label="Secciones de compras">
+    <a href="{% url 'purchases:list' %}?{{ period.query }}" class="tab" data-skeleton="tabla"{% if tab == 'list' %} aria-current="page"{% endif %}>Compras</a>
+    <a href="{% url 'purchases:reorder' %}?{{ period.query }}" class="tab" data-skeleton="tabla"{% if tab == 'reorder' %} aria-current="page"{% endif %}>Por pedir{% if reorder_count %} ({{ reorder_count }}){% endif %}</a>
+    <a href="{% url 'purchases:suppliers' %}?{{ period.query }}" class="tab" data-skeleton="tabla"{% if tab == 'suppliers' %} aria-current="page"{% endif %}>Proveedores</a>
+</nav>

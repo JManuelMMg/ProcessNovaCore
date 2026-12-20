@@ -7,8 +7,15 @@ from auditlog.registry import auditlog
 from core.models import TenantAwareModel
 
 
+def default_business_types() -> list[str]:
+    """Una lista nueva en cada llamada: las organizaciones no comparten la misma."""
+    return ['general']
+
+
 class Organization(models.Model):
     name = models.CharField(max_length=255)
+    # Claves de `apps.inventory.profiles`; una tienda puede mezclar varios giros.
+    business_types = models.JSONField(default=default_business_types, blank=True)
     rfc = models.CharField(max_length=13, unique=True)
     razon_social = models.CharField(max_length=255)
     regimen_fiscal = models.CharField(max_length=100)

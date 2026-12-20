@@ -2,7 +2,7 @@
 {% block title %}Surtir Pedido {{ order.number }} - Logística{% endblock %}
 {% block content %}
 <div class="mb-8">
-    <a href="{% url 'logistics:order_detail' order.pk %}" class="inline-flex items-center gap-2 text-blue-600 hover:text-blue-800 font-semibold mb-4">← Regresar</a>
+    <a href="{% url 'logistics:order_detail' order.pk %}" class="inline-flex items-center gap-2 text-brand-600 hover:text-brand-800 font-semibold mb-4">← Regresar</a>
     <h1 class="text-3xl font-bold text-gray-800">Surtir Pedido {{ order.number|default:"#"|add:order.id }}</h1>
 </div>
 

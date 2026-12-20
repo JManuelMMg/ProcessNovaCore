@@ -1,0 +1,10 @@
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Finanzas</h1>
+        <p class="page-sub">Lo que entró y salió en el mes{% if period.restricted and period.branch %} en {{ period.branch.name }}{% endif %}</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        {% include 'partials/period_picker.html' with show_month=True %}
+    </div>
+</div>
+{% include 'finance/_tabs.html' %}

@@ -1,0 +1,36 @@
+<dialog class="card m-auto w-[min(28rem,92vw)] p-5 backdrop:bg-ink/50" data-void-dialog>
+    <form method="post" class="space-y-3" data-once>
+        {% csrf_token %}
+        <h2 class="card-title">Anular <span data-what></span></h2>
+        <p class="text-sm text-gray-600">{{ note|default:"Deja de contar en los totales. No se borra." }}</p>
+        <div>
+            <label class="label" for="void-reason">¿Por qué se anula?</label>
+            <textarea id="void-reason" name="reason" class="field" rows="2" maxlength="200" required></textarea>
+        </div>
+        <div class="flex flex-wrap justify-end gap-2">
+            <button type="button" class="btn btn-secondary" data-close>No, volver</button>
+            <button type="submit" class="btn btn-primary">Anular</button>
+        </div>
+    </form>
+</dialog>
+<script>
+(() => {
+    const dialog = document.querySelector('[data-void-dialog]');
+    const form = dialog.querySelector('form');
+    document.querySelectorAll('[data-void]').forEach(button => button.addEventListener('click', () => {
+        form.reset();
+        form.action = button.dataset.void;
+        dialog.querySelector('[data-what]').textContent = button.dataset.what;
+        dialog.showModal();
+    }));
+    dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
+
+    // Un doble toque no debe anotar dos veces el mismo dinero.
+    const once = document.querySelectorAll('form[data-once]');
+    once.forEach(item => item.addEventListener('submit', event => {
+        if (item.dataset.sent) event.preventDefault();
+        item.dataset.sent = '1';
+    }));
+    window.addEventListener('pageshow', () => once.forEach(item => delete item.dataset.sent));
+})();
+</script>

@@ -2,7 +2,7 @@
 {% block title %}Nuevo Usuario{% endblock %}
 {% block content %}
 <div class="mb-8">
-    <a href="{% url 'users:user_list' %}" class="text-blue-600">← Volver al equipo</a>
+    <a href="{% url 'users:user_list' %}" class="text-brand-600">← Volver al equipo</a>
     <h1 class="text-3xl font-bold text-gray-800 mt-4">Crear Usuario</h1>
 </div>
 <div class="bg-white rounded-xl shadow-md p-8 max-w-lg">
@@ -15,7 +15,7 @@
             {% if field.errors %}<p class="text-red-600 text-sm mt-1">{{ field.errors.0 }}</p>{% endif %}
         </div>
         {% endfor %}
-        <button type="submit" class="px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-semibold">Crear Usuario</button>
+        <button type="submit" class="px-6 py-3 bg-brand-600 text-white rounded-xl hover:bg-brand-700 font-semibold">Crear Usuario</button>
     </form>
 </div>
 <script>

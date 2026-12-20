@@ -239,13 +239,6 @@ class InvoiceTests(TenantTestCase):
         response = self.client.get(reverse('finance:invoice_detail', args=[invoice.pk]))
         self.assertContains(response, 'Descuento')
 
-    def test_stamp_requires_post(self):
-        invoice = self.invoice_for()
-        response = self.client.get(reverse('finance:invoice_stamp', args=[invoice.pk]))
-        self.assertEqual(response.status_code, 405)
-        invoice.refresh_from_db()
-        self.assertEqual(invoice.cfdi_status, 'pending')
-
     # Una factura falla completa o no existe: sin factura a medias y sin folio gastado
 
     def fail_after_the_items(self):

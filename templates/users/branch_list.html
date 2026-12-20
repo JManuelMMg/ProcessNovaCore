@@ -6,11 +6,11 @@
         <h1 class="text-3xl font-bold text-gray-800">Sucursales</h1>
         <p class="text-gray-600">{{ current_organization.name }}</p>
     </div>
-    <a href="{% url 'users:branch_create' %}" class="px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-semibold">+ Nueva Sucursal</a>
+    <a href="{% url 'users:branch_create' %}" class="px-6 py-3 bg-brand-600 text-white rounded-xl hover:bg-brand-700 font-semibold">+ Nueva Sucursal</a>
 </div>
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
     {% for branch in branches %}
-    <div class="bg-white rounded-xl shadow-md p-6 {% if current_branch.id == branch.id %}ring-2 ring-blue-500{% endif %}">
+    <div class="bg-white rounded-xl shadow-md p-6 {% if current_branch.id == branch.id %}ring-2 ring-brand-500{% endif %}">
         <div class="flex justify-between items-start mb-2">
             <h3 class="text-xl font-bold text-gray-800">{{ branch.name }}</h3>
             {% if branch.is_main %}<span class="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">Principal</span>{% endif %}
@@ -22,10 +22,10 @@
             <form method="post" action="{% url 'users:branch_switch' %}" class="inline">
                 {% csrf_token %}
                 <input type="hidden" name="branch_id" value="{{ branch.id }}">
-                <button type="submit" class="text-sm text-blue-600 hover:text-blue-900 font-semibold">Activar sucursal</button>
+                <button type="submit" class="text-sm text-brand-600 hover:text-brand-900 font-semibold">Activar sucursal</button>
             </form>
             {% else %}
-            <span class="text-sm text-blue-600 font-semibold">✓ Sucursal activa</span>
+            <span class="text-sm text-brand-600 font-semibold">✓ Sucursal activa</span>
             {% endif %}
             <a href="{% url 'users:branch_edit' branch.id %}" class="text-sm text-gray-600 hover:text-gray-900 font-semibold">Editar</a>
         </div>

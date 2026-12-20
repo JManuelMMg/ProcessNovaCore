@@ -4,8 +4,8 @@
   "description": "Punto de venta e inventario para PYMES",
   "start_url": "/sales/pos/",
   "display": "standalone",
-  "background_color": "#1d4ed8",
-  "theme_color": "#1d4ed8",
+  "background_color": "#0A7D74",
+  "theme_color": "#0A7D74",
   "orientation": "landscape",
   "icons": [
     {

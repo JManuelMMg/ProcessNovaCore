@@ -1,192 +1,225 @@
 {% extends 'base.html' %}
 {% block title %}Entrada de Inventario{% endblock %}
 {% block content %}
-<div class="mb-8">
-    <a href="{% url 'inventory:product_list' %}" class="text-blue-600 hover:text-blue-900 mb-4 inline-flex items-center gap-2">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
-        </svg>
-        Volver a productos
-    </a>
-    <h1 class="text-3xl font-bold text-gray-800 mt-4">Reabastecer Inventario</h1>
-    <p class="text-gray-600">Agrega stock a tus productos{% if current_branch %} en {{ current_branch.name }}{% endif %}</p>
-</div>
-
-<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-    <!-- Columna izquierda: Escaneo y selección -->
-    <div class="lg:col-span-2 space-y-6">
-        <!-- Método de entrada -->
-        <div class="bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden">
-            <div class="flex border-b border-gray-100">
-                <button id="btn-scan" onclick="switchMode('scan')" class="flex-1 px-6 py-4 font-semibold text-blue-600 bg-blue-50 border-t-4 border-t-blue-600">
-                    Escanear Código
-                </button>
-                <button id="btn-manual" onclick="switchMode('manual')" class="flex-1 px-6 py-4 font-semibold text-gray-600 hover:bg-gray-50">
-                    Seleccionar Producto
-                </button>
-            </div>
-
-            <!-- Modo Escaneo -->
-            <div id="mode-scan" class="p-6">
-                <div class="flex gap-2 mb-4">
-                    <input id="barcode-input" type="text" placeholder="Escanea o escribe el código..."
-                        class="flex-1 px-4 py-3 border border-gray-300 rounded-xl text-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none" autofocus>
-                    <button onclick="confirmAndAddStock('scan')" class="px-6 py-3 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition">
-                        Agregar
-                    </button>
-                    <button onclick="toggleCamera()" class="px-4 py-3 bg-gray-700 text-white rounded-xl hover:bg-gray-800 transition">
-                        📷
-                    </button>
-                </div>
-                <div id="camera-reader" class="hidden mb-4 rounded-xl overflow-hidden border border-gray-200"></div>
-            </div>
-
-            <!-- Modo Manual -->
-            <div id="mode-manual" class="p-6 hidden">
-                <div class="space-y-4">
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 mb-2">Producto</label>
-                        <select id="product-select" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none">
-                            <option value="">Selecciona un producto...</option>
-                            {% for product in products %}
-                            <option value="{{ product.pk }}" data-barcode="{{ product.barcode|default:'' }}" data-name="{{ product.name }}">
-                                {{ product.name }} {% if product.sku %} ({{ product.sku }}){% endif %}
-                            </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Cantidad común -->
-            <div class="px-6 pb-6">
-                <label class="block text-sm font-semibold text-gray-700 mb-2">Cantidad a ingresar</label>
-                <input id="quantity-input" type="number" value="1" min="1" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none">
-                <div class="flex gap-2 mt-3">
-                    <button onclick="addQuantity(1)" class="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 font-medium transition">+1</button>
-                    <button onclick="addQuantity(5)" class="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 font-medium transition">+5</button>
-                    <button onclick="addQuantity(10)" class="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 font-medium transition">+10</button>
-                </div>
-                <button onclick="confirmAndAddStock('manual')" class="w-full mt-4 px-6 py-3 bg-green-600 text-white rounded-xl hover:bg-green-700 font-semibold transition">
-                    Confirmar y Reabastecer
-                </button>
-            </div>
-        </div>
-
-        <!-- Resultado -->
-        <div id="result" class="hidden"></div>
-    </div>
-
-    <!-- Columna derecha: Historial de recientes -->
-    <div class="lg:col-span-1">
-        <div class="bg-white rounded-2xl shadow-md border border-gray-100 p-6 sticky top-6">
-            <h3 class="text-lg font-bold text-gray-800 mb-4">Recientes</h3>
-            <div id="recent-list" class="space-y-2">
-                <p class="text-gray-500 text-sm">No hay productos recientes</p>
-            </div>
-        </div>
+<a href="{% url 'inventory:product_list' %}" data-skeleton="tabla" class="back-link"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Productos</a>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Reabastecer Inventario</h1>
+        <p class="page-sub">Entrada de existencias{% if current_branch %} en {{ current_branch.name }}{% endif %}</p>
     </div>
 </div>
 
-<!-- Modal de Confirmación -->
-<div id="confirmation-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full mx-4 overflow-hidden">
-        <div class="bg-gradient-to-r from-blue-600 to-blue-700 p-6 text-white">
-            <h3 class="text-xl font-bold">Confirmar Reabastecimiento</h3>
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+    <div class="card overflow-hidden lg:col-span-2">
+        <div class="tabs mb-0" role="tablist" aria-label="Cómo elegir el producto">
+            <button type="button" id="btn-scan" role="tab" aria-selected="true" onclick="switchMode('scan')" class="tab min-h-12 flex-1">Escanear código</button>
+            <button type="button" id="btn-manual" role="tab" aria-selected="false" onclick="switchMode('manual')" class="tab min-h-12 flex-1">Elegir producto</button>
         </div>
-        <div class="p-6">
-            <p class="text-gray-600 mb-4">Estás a punto de reabastecer el siguiente producto:</p>
-            <div class="bg-gray-50 rounded-xl p-4 mb-6">
-                <p class="font-semibold text-lg text-gray-800" id="confirm-product-name">Producto</p>
-                <p class="text-2xl font-bold text-blue-600 mt-2">Cantidad: <span id="confirm-quantity">0</span></p>
+        <div class="space-y-4 p-5">
+            <div id="mode-scan">
+                <label for="barcode-input" class="label">Código de barras o SKU</label>
+                <div class="flex gap-2">
+                    <input id="barcode-input" type="text" placeholder="Escanea aquí…" class="field min-h-12 min-w-0 flex-1 sm:text-lg" autocomplete="off" autofocus>
+                    <button type="button" onclick="confirmAndAddStock('scan')" class="btn btn-secondary min-h-12">Agregar</button>
+                    <button type="button" onclick="toggleCamera()" class="btn btn-secondary min-h-12" aria-label="Escanear con la cámara" title="Escanear con la cámara"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg></button>
+                </div>
+                <div id="camera-reader" class="hidden mt-3 overflow-hidden rounded-xl border border-line"></div>
             </div>
-            <div class="flex gap-3">
-                <button onclick="hideConfirmationModal()" class="flex-1 px-6 py-3 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 font-semibold transition">
-                    Cancelar
-                </button>
-                <button onclick="processConfirmedStock()" class="flex-1 px-6 py-3 bg-green-600 text-white rounded-xl hover:bg-green-700 font-semibold transition">
-                    Confirmar
-                </button>
+            <div id="mode-manual" class="hidden">
+                <label for="product-select" class="label">Producto</label>
+                <select id="product-select" class="field min-h-12">
+                    <option value="">Selecciona un producto…</option>
+                    {% for product in products %}
+                    <option value="{{ product.pk }}">{{ product.name }}{% if product.sku %} ({{ product.sku }}){% endif %}</option>
+                    {% endfor %}
+                </select>
             </div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div id="presentation-group" class="hidden">
+                    <label for="presentation-select" class="label">Presentación</label>
+                    <select id="presentation-select" class="field"></select>
+                </div>
+                <div id="capture-group" class="hidden">
+                    <label for="capture-select" class="label">Capturar en</label>
+                    <select id="capture-select" class="field"></select>
+                </div>
+            </div>
+            <div>
+                <label for="quantity-input" class="label">Cantidad a ingresar <span id="quantity-unit" class="font-normal text-gray-500"></span></label>
+                <input id="quantity-input" type="number" value="1" min="1" step="1" inputmode="decimal" class="field min-h-12 text-lg">
+                <div class="mt-2 flex gap-2">
+                    <button type="button" onclick="addQuantity(1)" class="btn btn-secondary flex-1">+1</button>
+                    <button type="button" onclick="addQuantity(5)" class="btn btn-secondary flex-1">+5</button>
+                    <button type="button" onclick="addQuantity(10)" class="btn btn-secondary flex-1">+10</button>
+                </div>
+            </div>
+            <button type="button" id="confirm-stock" onclick="confirmCurrentMode()" class="btn btn-primary min-h-14 w-full text-base">Confirmar y reabastecer</button>
+            <div id="result" class="hidden" role="status" aria-live="polite"></div>
+        </div>
+    </div>
+
+    <section class="card self-start p-5">
+        <h2 class="card-title mb-3">Entradas de esta visita</h2>
+        <div id="recent-list" class="space-y-2">
+            <p class="text-sm text-gray-500">Todavía no has registrado ninguna.</p>
+        </div>
+    </section>
+</div>
+
+<!-- Confirmación -->
+<div id="confirmation-modal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/50 p-4">
+    <div class="card w-full max-w-md p-5" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <h3 id="confirm-title" class="card-title mb-3">Confirmar reabastecimiento</h3>
+        <div class="rounded-xl bg-gray-50 p-4">
+            <p class="font-semibold" id="confirm-product-name">Producto</p>
+            <p class="mt-1 text-2xl font-bold text-brand-700">Cantidad: <span id="confirm-quantity">0</span></p>
+        </div>
+        <div class="mt-4 flex justify-end gap-2">
+            <button type="button" onclick="hideConfirmationModal()" class="btn btn-secondary">Cancelar</button>
+            <button type="button" onclick="processConfirmedStock()" class="btn btn-primary">Confirmar</button>
         </div>
     </div>
 </div>
 
 <script src="/static/js/html5-qrcode.min.js"></script>
 <script src="/static/js/barcode-scanner.js"></script>
+{{ products_data|json_script:"products-data" }}
 <script>
 const csrfToken = '{{ csrf_token }}';
+const products = JSON.parse(document.getElementById('products-data').textContent);
+const CAPTURE_NAMES = { g: 'Gramos (g)', ml: 'Mililitros (ml)' };
+const productSelect = document.getElementById('product-select');
+const barcodeInput = document.getElementById('barcode-input');
+const quantityInput = document.getElementById('quantity-input');
+const presentationSelect = document.getElementById('presentation-select');
+const captureSelect = document.getElementById('capture-select');
 let scanner = null;
 let recentItems = [];
 let pendingStockData = null;
+// Producto (y código) para el que están armados los selectores.
+let shownKey = '';
+let shownProduct = null;
+let sending = false;
+let hideTimer = null;
 
-// Cargar productos para selección manual
-const products = [
-    {% for product in products %}
-    {
-        id: {{ product.pk }},
-        name: "{{ product.name|escapejs }}",
-        barcode: "{{ product.barcode|default:''|escapejs }}",
-        sku: "{{ product.sku|default:''|escapejs }}"
-    }{% if not forloop.last %},{% endif %}
-    {% endfor %}
-];
-
-// Verificar si hay un producto preseleccionado
-const preselectedProductId = "{{ request.GET.product|escapejs }}";
-if (preselectedProductId) {
-    const select = document.getElementById('product-select');
-    select.value = preselectedProductId;
-    switchMode('manual');
+function isManualMode() {
+    return !document.getElementById('mode-manual').classList.contains('hidden');
 }
 
 function switchMode(mode) {
-    const scanMode = document.getElementById('mode-scan');
-    const manualMode = document.getElementById('mode-manual');
-    const btnScan = document.getElementById('btn-scan');
-    const btnManual = document.getElementById('btn-manual');
-    
-    if (mode === 'scan') {
-        scanMode.classList.remove('hidden');
-        manualMode.classList.add('hidden');
-        btnScan.classList.add('text-blue-600', 'bg-blue-50', 'border-t-4', 'border-t-blue-600');
-        btnScan.classList.remove('text-gray-600', 'bg-white');
-        document.getElementById('barcode-input').focus();
-    } else {
-        scanMode.classList.add('hidden');
-        manualMode.classList.remove('hidden');
-        btnScan.classList.remove('text-blue-600', 'bg-blue-50', 'border-t-4', 'border-t-blue-600');
-        document.getElementById('product-select').focus();
+    const manual = mode === 'manual';
+    document.getElementById('mode-scan').classList.toggle('hidden', manual);
+    document.getElementById('mode-manual').classList.toggle('hidden', !manual);
+    document.getElementById('btn-scan').setAttribute('aria-selected', String(!manual));
+    document.getElementById('btn-manual').setAttribute('aria-selected', String(manual));
+    (manual ? productSelect : barcodeInput).focus();
+    syncOptions();
+}
+
+function normalizeCode(value) {
+    return String(value || '').trim().toLowerCase();
+}
+
+// Mismo orden que el servidor: primero presentaciones, luego código o SKU de producto.
+function matchCode(code) {
+    const wanted = normalizeCode(code);
+    if (!wanted) return null;
+    for (const product of products) {
+        const presentation = product.presentations.find((item) => normalizeCode(item.barcode) === wanted);
+        if (presentation) return { product: product, presentation: presentation };
     }
+    const product = products.find((item) =>
+        normalizeCode(item.barcode) === wanted || normalizeCode(item.sku) === wanted
+    );
+    return product ? { product: product, presentation: null } : null;
+}
+
+function currentMatch() {
+    if (!isManualMode()) return matchCode(barcodeInput.value);
+    const product = products.find((item) => String(item.id) === productSelect.value);
+    return product ? { product: product, presentation: null } : null;
+}
+
+// Los nombres los escribe el usuario: new Option los trata como texto.
+function setOptions(select, options, selected) {
+    select.replaceChildren(...options.map(([value, label]) => new Option(label, value)));
+    select.value = selected;
+}
+
+// Arma los selectores solo al cambiar de producto o código, para respetar lo ya elegido.
+function syncOptions() {
+    const match = currentMatch();
+    const presentationId = match && match.presentation ? String(match.presentation.id) : '';
+    const key = match ? `${match.product.id}:${presentationId}` : '';
+    if (key === shownKey) return match;
+    shownKey = key;
+    shownProduct = match ? match.product : null;
+    const presentations = shownProduct ? shownProduct.presentations : [];
+    const unit = shownProduct ? shownProduct.unit : '';
+    setOptions(presentationSelect, [
+        ['', `Unidad base (${unit})`],
+        ...presentations.map((item) => [String(item.id), `${item.name} (${item.factor} ${unit})`]),
+    ], presentationId);
+    const captures = shownProduct ? shownProduct.capture_units : [];
+    setOptions(captureSelect, [
+        ['', unit],
+        ...captures.map((capture) => [capture, CAPTURE_NAMES[capture] || capture]),
+    ], '');
+    document.getElementById('presentation-group').classList.toggle('hidden', !presentations.length);
+    updateQuantityField();
+    return match;
+}
+
+function selectedPresentation() {
+    if (!shownProduct) return null;
+    return shownProduct.presentations.find((item) => String(item.id) === presentationSelect.value) || null;
+}
+
+function updateQuantityField() {
+    const presentation = selectedPresentation();
+    const showCapture = Boolean(shownProduct && !presentation && shownProduct.capture_units.length);
+    document.getElementById('capture-group').classList.toggle('hidden', !showCapture);
+    if (!showCapture) captureSelect.value = '';
+    // Presentaciones, gramos y mililitros se capturan de uno en uno.
+    const decimals = Boolean(shownProduct && shownProduct.decimals && !presentation && !captureSelect.value);
+    quantityInput.step = decimals ? '0.001' : '1';
+    quantityInput.min = quantityInput.step;
+    document.getElementById('quantity-unit').textContent = shownProduct ? `(${quantityUnit()})` : '';
+}
+
+function quantityUnit() {
+    const presentation = selectedPresentation();
+    if (presentation) return presentation.name;
+    return captureSelect.value || (shownProduct ? shownProduct.unit : '');
 }
 
 function addQuantity(amount) {
-    const input = document.getElementById('quantity-input');
-    input.value = parseInt(input.value || 0) + amount;
+    const total = Number(quantityInput.value || 0) + amount;
+    quantityInput.value = Math.round(total * 1000) / 1000;
 }
 
-document.getElementById('barcode-input').addEventListener('keypress', function(e) { 
+barcodeInput.addEventListener('input', syncOptions);
+
+barcodeInput.addEventListener('keypress', function(e) {
     if (e.key === 'Enter') {
         e.preventDefault();
-        confirmAndAddStock('scan'); 
+        confirmAndAddStock('scan');
     }
 });
 
-document.getElementById('product-select').addEventListener('change', function() {
-    if (this.value) {
-        const product = products.find(p => p.id == this.value);
-        if (product) {
-            document.getElementById('quantity-input').focus();
-        }
-    }
+productSelect.addEventListener('change', function() {
+    syncOptions();
+    if (this.value) quantityInput.focus();
 });
 
-document.getElementById('quantity-input').addEventListener('keypress', function(e) { 
+presentationSelect.addEventListener('change', updateQuantityField);
+captureSelect.addEventListener('change', updateQuantityField);
+
+quantityInput.addEventListener('keypress', function(e) {
     if (e.key === 'Enter') {
         e.preventDefault();
-        const isManual = !document.getElementById('mode-manual').classList.contains('hidden');
-        confirmAndAddStock(isManual ? 'manual' : 'scan');
-    } 
+        confirmCurrentMode();
+    }
 });
 
 async function toggleCamera() {
@@ -200,62 +233,66 @@ async function toggleCamera() {
     reader.classList.remove('hidden');
     try {
         scanner = await ProcessNovaScanner.start('camera-reader', async function(text) {
-            document.getElementById('barcode-input').value = text;
+            barcodeInput.value = text;
             await ProcessNovaScanner.stop(scanner);
             scanner = null;
             reader.classList.add('hidden');
             confirmAndAddStock('scan');
         });
     } catch (error) {
-        showResult('Error al activar la camara: ' + error.message, 'error');
+        showResult('Error al activar la cámara: ' + error.message, 'error');
         reader.classList.add('hidden');
         scanner = null;
     }
 }
 
-function normalizeCode(value) {
-    return String(value || '').trim().toLowerCase();
+function confirmCurrentMode() {
+    confirmAndAddStock(isManualMode() ? 'manual' : 'scan');
 }
 
 // Función de confirmación
 function confirmAndAddStock(mode) {
-    const quantity = parseInt(document.getElementById('quantity-input').value || 1);
-    let productName = '';
-    let productId = null;
-    let barcode = null;
+    // Lo escaneado se queda en su campo hasta que termine la entrada anterior.
+    if (sending) {
+        showResult('Espera a que termine la entrada anterior.', 'info');
+        return;
+    }
+    const match = syncOptions();
+    const barcode = barcodeInput.value.trim();
 
-    if (mode === 'manual') {
-        productId = document.getElementById('product-select').value;
-        if (!productId) {
-            showResult('Por favor selecciona un producto', 'error');
-            return;
-        }
-        const product = products.find(p => p.id == productId);
-        productName = product ? product.name : '';
-    } else {
-        barcode = document.getElementById('barcode-input').value.trim();
-        if (!barcode) {
-            showResult('Por favor ingresa un código de barras', 'error');
-            return;
-        }
-        // Intentamos encontrar el producto por barcode
-        const product = products.find(function(p) {
-            return normalizeCode(p.barcode) === normalizeCode(barcode) || normalizeCode(p.sku) === normalizeCode(barcode);
-        });
-        productName = product ? product.name : `Producto con código: ${barcode}`;
+    if (mode === 'manual' && !match) {
+        showResult('Por favor selecciona un producto', 'error');
+        return;
+    }
+    if (mode === 'scan' && !barcode) {
+        showResult('Por favor ingresa un código de barras', 'error');
+        return;
+    }
+    const quantity = quantityInput.value.trim();
+    if (!(Number(quantity) > 0)) {
+        showResult('Escribe una cantidad mayor que cero', 'error');
+        return;
     }
 
-    // Guardamos los datos pendientes
-    pendingStockData = {
-        mode: mode,
-        productId: productId,
-        barcode: barcode,
-        quantity: quantity
-    };
+    // Guardamos los datos pendientes. Un código que no está en la lista lo resuelve el servidor.
+    pendingStockData = match ? {
+        product_id: match.product.id,
+        presentation_id: presentationSelect.value,
+        capture_unit: captureSelect.value,
+        quantity: quantity,
+    } : { barcode: barcode, quantity: quantity };
+
+    let amount = `${quantity} ${quantityUnit()}`.trim();
+    const presentation = selectedPresentation();
+    if (presentation) {
+        const total = Math.round(Number(quantity) * Number(presentation.factor) * 1000) / 1000;
+        amount += ` = ${total} ${shownProduct.unit}`;
+    }
 
     // Mostramos el modal
-    document.getElementById('confirm-product-name').textContent = productName;
-    document.getElementById('confirm-quantity').textContent = quantity;
+    document.getElementById('confirm-product-name').textContent =
+        match ? match.product.name : `Producto con código: ${barcode}`;
+    document.getElementById('confirm-quantity').textContent = amount;
     showConfirmationModal();
 }
 
@@ -275,109 +312,75 @@ function hideConfirmationModal(clearData = true) {
 }
 
 async function processConfirmedStock() {
-    if (!pendingStockData) {
-        showResult('No hay datos de reabastecimiento pendientes', 'error');
-        return;
-    }
-    
-    // Hacer una copia de los datos antes de borrarla
-    const stockData = { ...pendingStockData };
-    
-    hideConfirmationModal(false); // No borrar los datos aún
-    showResult('Procesando reabastecimiento...', 'info');
+    if (!pendingStockData || sending) return;
+
+    // Los movimientos no son optimistas: se espera al servidor, con el botón ocupado.
+    const payload = pendingStockData;
+    const button = document.getElementById('confirm-stock');
+    pendingStockData = null;
+    hideConfirmationModal(false);
+    sending = true;
+    button.disabled = true;
+    button.textContent = 'Procesando…';
+    showResult('Guardando la entrada…', 'info');
 
     try {
-        if (stockData.mode === 'manual') {
-            await addStockById(stockData.productId, stockData.quantity);
-        } else {
-            await addStockByBarcode(stockData.barcode, stockData.quantity);
-        }
-        pendingStockData = null; // Borrar solo después de procesar
+        await addStock(payload, {
+            code: barcodeInput.value,
+            product: productSelect.value,
+            quantity: quantityInput.value,
+        });
     } catch (error) {
         console.error(error);
-        pendingStockData = null; // Borrar incluso si hay error
-        showResult('Error al procesar el reabastecimiento: ' + error.message, 'error');
+        showResult('No se pudo guardar la entrada. Revisa la conexión e intenta de nuevo.', 'error');
+    } finally {
+        sending = false;
+        button.disabled = false;
+        button.textContent = 'Confirmar y reabastecer';
     }
 }
 
-async function addStockByBarcode(barcode, quantity) {
-    try {
-        const response = await fetch('/inventory/api/add-stock/', {
-            method: 'POST',
-            headers: { 
-                'Content-Type': 'application/json', 
-                'X-CSRFToken': csrfToken 
-            },
-            body: JSON.stringify({ barcode: barcode, quantity: quantity })
-        });
-        
-        const data = await response.json();
-        
-        if (response.ok && data.success) {
-            addToRecent(data.product_name, data.new_quantity);
-            showResult('✓ ' + data.product_name + ': nuevo stock = ' + data.new_quantity, 'success');
-            resetInputs();
-            return data;
-        } else {
-            showResult(data.error || 'Error al reabastecer', 'error');
-        }
-    } catch (error) {
-        console.error(error);
-        showResult('Error al conectar con el servidor: ' + error.message, 'error');
-    }
-}
+async function addStock(payload, typed) {
+    const response = await fetch('/inventory/api/add-stock/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+        },
+        body: JSON.stringify(payload)
+    });
+    const data = await response.json();
 
-async function addStockById(productId, quantity) {
-    try {
-        const response = await fetch('/inventory/api/add-stock/', {
-            method: 'POST',
-            headers: { 
-                'Content-Type': 'application/json', 
-                'X-CSRFToken': csrfToken 
-            },
-            body: JSON.stringify({ product_id: productId, quantity: quantity })
-        });
-        
-        const data = await response.json();
-        
-        if (response.ok && data.success) {
-            addToRecent(data.product_name, data.new_quantity);
-            showResult('✓ ' + data.product_name + ': nuevo stock = ' + data.new_quantity, 'success');
+    if (response.ok && data.success) {
+        const total = `${data.new_quantity} ${data.unit}`;
+        addToRecent(data.product_name, total);
+        showResult('✓ ' + data.product_name + ': nuevo stock = ' + total, 'success');
+        // Lo que ya se haya escrito para la siguiente entrada no se borra.
+        if (barcodeInput.value === typed.code && productSelect.value === typed.product) {
             resetInputs();
-            return data;
-        } else {
-            showResult(data.error || 'Error al reabastecer', 'error');
+        } else if (quantityInput.value === typed.quantity) {
+            quantityInput.value = '1';
+            syncOptions();
         }
-    } catch (error) {
-        console.error(error);
-        showResult('Error al conectar con el servidor: ' + error.message, 'error');
+    } else {
+        showResult(data.error || 'Error al reabastecer', 'error');
     }
 }
 
 function showResult(message, type) {
     const result = document.getElementById('result');
-    result.classList.remove('hidden');
-    result.className = 'p-4 rounded-xl mb-4';
-    
-    if (type === 'success') {
-        result.classList.add('bg-green-50', 'text-green-800');
-    } else if (type === 'error') {
-        result.classList.add('bg-red-50', 'text-red-800');
-    } else {
-        result.classList.add('bg-blue-50', 'text-blue-800');
-    }
-    
+    const kind = type === 'success' ? 'alert-success' : type === 'error' ? 'alert-error' : 'bg-brand-soft';
+    result.className = `alert ${kind}`;
     result.textContent = message;
-    
-    if (type !== 'info') {
-        setTimeout(function() { 
-            result.classList.add('hidden'); 
-        }, 5000);
+    // Solo el aviso de éxito se va solo; un error se queda hasta lo siguiente.
+    clearTimeout(hideTimer);
+    if (type === 'success') {
+        hideTimer = setTimeout(() => result.classList.add('hidden'), 6000);
     }
 }
 
-function addToRecent(productName, newQuantity) {
-    recentItems.unshift({ name: productName, quantity: newQuantity, time: new Date() });
+function addToRecent(productName, newStock) {
+    recentItems.unshift({ name: productName, stock: newStock, time: new Date() });
     if (recentItems.length > 10) recentItems.pop();
     renderRecent();
 }
@@ -385,33 +388,45 @@ function addToRecent(productName, newQuantity) {
 function renderRecent() {
     const container = document.getElementById('recent-list');
     if (recentItems.length === 0) {
-        container.innerHTML = '<p class="text-gray-500 text-sm">No hay productos recientes</p>';
+        container.innerHTML = '<p class="text-sm text-gray-500">Todavía no has registrado ninguna.</p>';
         return;
     }
     container.replaceChildren(...recentItems.map(function(item) {
         const row = document.createElement('div');
-        row.className = 'p-3 bg-gray-50 rounded-lg flex justify-between items-center';
+        row.className = 'flex items-center justify-between gap-3 rounded-lg bg-gray-50 p-3';
         const name = document.createElement('span');
-        name.className = 'text-sm font-medium text-gray-800';
+        name.className = 'text-sm font-semibold';
         name.textContent = item.name;
-        const quantity = document.createElement('span');
-        quantity.className = 'text-xs text-gray-500';
-        quantity.textContent = item.quantity + ' unid.';
-        row.append(name, quantity);
+        const stock = document.createElement('span');
+        stock.className = 'text-xs text-gray-500';
+        stock.textContent = item.stock;
+        row.append(name, stock);
         return row;
     }));
 }
 
 function resetInputs() {
-    document.getElementById('barcode-input').value = '';
-    document.getElementById('product-select').value = '';
-    document.getElementById('quantity-input').value = '1';
-    
-    if (document.getElementById('mode-scan').classList.contains('hidden')) {
-        document.getElementById('product-select').focus();
+    barcodeInput.value = '';
+    productSelect.value = '';
+    quantityInput.value = '1';
+    syncOptions();
+
+    if (isManualMode()) {
+        productSelect.focus();
     } else {
-        document.getElementById('barcode-input').focus();
+        barcodeInput.focus();
     }
+}
+
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') hideConfirmationModal();
+});
+
+// Verificar si hay un producto preseleccionado
+const preselectedProductId = new URLSearchParams(window.location.search).get('product');
+if (preselectedProductId) {
+    productSelect.value = preselectedProductId;
+    switchMode('manual');
 }
 </script>
 {% endblock %}

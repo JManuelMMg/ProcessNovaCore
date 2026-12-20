@@ -1,0 +1,121 @@
+{% comment %}
+  Riel de navegación: 64 px a la izquierda; por debajo de 768 px es una barra inferior fija.
+  Cada destino se muestra solo si el rol lo permite (can.*), sin huecos vacíos.
+  El «aria-current» sale de request.resolver_match: la vista exacta o, en las secciones, su espacio de nombres.
+{% endcomment %}
+{% with view_name=request.resolver_match.view_name namespace=request.resolver_match.namespace %}
+<nav id="rail" aria-label="Principal" class="fixed inset-x-0 bottom-0 z-40 flex h-16 items-stretch justify-around bg-rail md:sticky md:inset-x-auto md:top-0 md:bottom-auto md:h-screen md:w-16 md:shrink-0 md:flex-col md:items-center md:justify-start md:gap-1 md:py-3">
+  <div class="hidden h-12 shrink-0 items-center justify-center md:flex" style="--logo-fs:.5rem">
+    {% if can.dashboard %}
+    <a href="{% url 'dashboard' %}" data-skeleton="tablero" aria-label="Inicio">
+      {% include "partials/logo_mark.html" with variant="dark" compact=True %}
+    </a>
+    {% else %}
+    {% include "partials/logo_mark.html" with variant="dark" compact=True %}
+    {% endif %}
+  </div>
+
+  {% if can.pos %}
+  <a href="{% url 'sales:pos' %}" data-skeleton="caja" class="rail-link"{% if view_name == 'sales:pos' %} aria-current="page"{% endif %}>
+    <svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg><span>Caja</span>
+  </a>
+  {% endif %}
+  {% if can.sales_history %}
+  <a href="{% url 'sales:sale_list' %}" data-skeleton="tabla" class="rail-link"{% if namespace == 'sales' and view_name != 'sales:pos' %} aria-current="page"{% endif %}>
+    <svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg><span>Ventas</span>
+  </a>
+  {% endif %}
+  {% if can.inventory_view %}
+  <a href="{% url 'inventory:product_list' %}" data-skeleton="tabla" class="rail-link"{% if namespace == 'inventory' %} aria-current="page"{% endif %}>
+    <svg class="ic" aria-hidden="true"><use href="#i-box"/></svg><span>Inventario</span>
+  </a>
+  {% endif %}
+  {% if can.purchases %}
+  <a href="{% url 'purchases:list' %}" data-skeleton="tabla" class="rail-link hidden md:flex"{% if namespace == 'purchases' %} aria-current="page"{% endif %}>
+    <svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg><span>Compras</span>
+  </a>
+  {% endif %}
+  {% if can.crm %}
+  <a href="{% url 'crm:customer_list' %}" data-skeleton="lista" class="rail-link"{% if namespace == 'crm' %} aria-current="page"{% endif %}>
+    <svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span>Clientes</span>
+  </a>
+  {% endif %}
+  {% if can.finance %}
+  <a href="{% url 'finance:dashboard' %}" data-skeleton="tablero" class="rail-link"{% if namespace == 'finance' %} aria-current="page"{% endif %}>
+    <svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>Finanzas</span>
+  </a>
+  {% endif %}
+
+  <div class="flex flex-1 md:mt-auto md:w-full md:flex-none">
+    <button type="button" id="more-button" aria-expanded="false" aria-controls="more-panel" class="rail-link">
+      <svg class="ic" aria-hidden="true"><use href="#i-more"/></svg><span>Más</span>
+    </button>
+  </div>
+
+  <div id="more-panel" hidden class="card fixed inset-x-2 bottom-[4.5rem] z-50 max-h-[calc(100vh-6rem)] overflow-y-auto p-2 shadow-lg md:inset-x-auto md:bottom-3 md:left-[4.5rem] md:max-h-[calc(100vh-1.5rem)] md:w-72">
+    {% if can.dashboard or can.hr or can.logistics or can.ai or can.email or can.users_manage %}
+    <div class="space-y-0.5">
+      {% if can.purchases %}
+      <a href="{% url 'purchases:list' %}" data-skeleton="tabla" class="menu-link md:hidden"{% if namespace == 'purchases' %} aria-current="page"{% endif %}>
+        <svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg>Compras
+      </a>
+      {% endif %}
+      {% if can.dashboard %}
+      <a href="{% url 'dashboard' %}" data-skeleton="tablero" class="menu-link"{% if view_name == 'dashboard' %} aria-current="page"{% endif %}>
+        <svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Inicio
+      </a>
+      {% endif %}
+      {% if can.hr %}
+      <a href="{% url 'hr:employee_list' %}" data-skeleton="tabla" class="menu-link"{% if namespace == 'hr' %} aria-current="page"{% endif %}>
+        <svg class="ic" aria-hidden="true"><use href="#i-people"/></svg>RRHH
+      </a>
+      {% endif %}
+      {% if can.logistics %}
+      <a href="{% url 'logistics:shipment_list' %}" data-skeleton="tabla" class="menu-link"{% if namespace == 'logistics' %} aria-current="page"{% endif %}>
+        <svg class="ic" aria-hidden="true"><use href="#i-truck"/></svg>Logística
+      </a>
+      {% endif %}
+      {% if can.ai %}
+      <a href="{% url 'ai_engine:assistant' %}" data-skeleton="generico" class="menu-link"{% if namespace == 'ai_engine' %} aria-current="page"{% endif %}>
+        <svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg>Asistente IA
+      </a>
+      {% endif %}
+      {% if can.email %}
+      <a href="{% url 'notifications:inbox' %}" data-skeleton="lista" class="menu-link"{% if namespace == 'notifications' %} aria-current="page"{% endif %}>
+        <svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg>Correo
+      </a>
+      {% endif %}
+      {% if can.users_manage %}
+      <a href="{% url 'users:user_list' %}" data-skeleton="tabla" class="menu-link"{% if view_name == 'users:user_list' %} aria-current="page"{% endif %}>
+        <svg class="ic" aria-hidden="true"><use href="#i-team"/></svg>Equipo
+      </a>
+      <a href="{% url 'users:branch_list' %}" data-skeleton="tabla" class="menu-link"{% if view_name == 'users:branch_list' %} aria-current="page"{% endif %}>
+        <svg class="ic" aria-hidden="true"><use href="#i-building"/></svg>Sucursales
+      </a>
+      <a href="{% url 'users:business_types' %}" data-skeleton="formulario" class="menu-link"{% if view_name == 'users:business_types' %} aria-current="page"{% endif %}>
+        <svg class="ic" aria-hidden="true"><use href="#i-box"/></svg>Giros del negocio
+      </a>
+      {% endif %}
+    </div>
+    <div class="my-2 border-t border-line"></div>
+    {% endif %}
+
+    <div class="space-y-1 px-3 py-1 text-sm">
+      {% if current_organization %}<p class="truncate font-semibold text-ink">{{ current_organization.name }}</p>{% endif %}
+      {% if current_branch %}<p class="truncate text-mute">Sucursal: {{ current_branch.name }}</p>{% endif %}
+      {% if user_role_label %}<span class="pill">{{ user_role_label }}</span>{% endif %}
+    </div>
+    <div class="my-2 border-t border-line"></div>
+
+    <a href="{% url 'user_profile' %}" data-skeleton="formulario" class="menu-link"{% if view_name == 'user_profile' %} aria-current="page"{% endif %}>
+      <svg class="ic" aria-hidden="true"><use href="#i-user"/></svg><span class="truncate">{{ user.get_full_name|default:user.username }}</span>
+    </a>
+    <form method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button type="submit" class="menu-link w-full text-left">
+        <svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg>Cerrar sesión
+      </button>
+    </form>
+  </div>
+</nav>
+{% endwith %}

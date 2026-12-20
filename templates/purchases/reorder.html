@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block title %}Compras - Por pedir{% endblock %}
+{% block content %}
+{% include 'purchases/_head.html' %}
+
+{% if sent %}
+<div class="card mb-4 p-5">
+    <h2 class="card-title">Pedido a {{ sent.supplier.name }} anotado</h2>
+    <p class="page-sub mb-2">Se abre WhatsApp con este mensaje escrito; tú lo envías.</p>
+    <p class="rounded-[10px] border border-line p-3 text-sm whitespace-pre-line">{{ message }}</p>
+    <a class="btn btn-primary mt-3" href="{{ whatsapp }}" target="_blank" rel="noopener" data-no-progress>Abrir WhatsApp</a>
+    {% if not phone %}<p class="page-sub mt-2">No tienes su número, así que WhatsApp te dejará elegir el contacto. Anótalo en <a class="font-semibold text-brand-700 underline" href="{% url 'purchases:supplier_edit' sent.supplier.pk %}">Proveedores</a>.</p>{% endif %}
+</div>
+{% endif %}
+
+<p class="page-sub mb-3">Productos en su mínimo o por debajo, juntos según a quién se los compraste la última vez.</p>
+
+{% if groups %}
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    {% for group in groups %}
+    <div class="card self-start p-5">
+        <h2 class="card-title">{% if group.supplier %}{{ group.supplier.name }}{% else %}Todavía sin proveedor{% endif %}</h2>
+        <p class="page-sub mb-2">Sucursal {{ group.branch.name }}</p>
+        {% if group.supplier %}
+        <form method="post" action="{% url 'purchases:order_create' %}?{{ period.query }}" data-single>
+            {% csrf_token %}
+            <input type="hidden" name="branch" value="{{ group.branch.pk }}">
+            <input type="hidden" name="supplier" value="{{ group.supplier.pk }}">
+            {% for row in group.rows %}
+            <div class="flex items-center justify-between gap-3 border-t border-line py-3">
+                <div class="min-w-0">
+                    <p class="font-semibold">{{ row.product.name }}</p>
+                    <p class="text-sm text-gray-500">Quedan {{ row.left }} {{ row.product.base_unit }} · mínimo {{ row.minimum }}</p>
+                </div>
+                <label class="flex shrink-0 items-center gap-2 text-sm">
+                    <input class="field w-20" name="qty_{{ row.product.pk }}" value="{{ row.suggested }}" inputmode="decimal" autocomplete="off" aria-label="Cantidad de {{ row.product.name }} a pedir">
+                    <span class="w-14">{{ row.unit|lower }}</span>
+                </label>
+            </div>
+            {% endfor %}
+            <button type="submit" class="btn btn-primary mt-2 w-full">Mandar pedido por WhatsApp</button>
+        </form>
+        {% else %}
+        {% for row in group.rows %}
+        <div class="border-t border-line py-3">
+            <p class="font-semibold">{{ row.product.name }}</p>
+            <p class="text-sm text-gray-500">Quedan {{ row.left }} {{ row.product.base_unit }} · mínimo {{ row.minimum }}</p>
+        </div>
+        {% endfor %}
+        <p class="page-sub border-t border-line pt-3">Cuando registres una compra de estos productos, aparecerán junto a su proveedor.</p>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card"><p class="empty">Nada por pedir: lo demás está por encima de su mínimo.</p></div>
+{% endif %}
+
+{% if waiting %}
+<div class="card mt-4 p-5">
+    <h2 class="card-title mb-2">Pedidos en camino</h2>
+    {% for row in waiting %}
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line py-3">
+        <div class="min-w-0">
+            <p class="font-semibold">{{ row.order.supplier.name }}</p>
+            <p class="text-sm text-gray-500">Pedido el {{ row.order.date|date:"j M"|lower }} · {{ row.summary }} · {{ row.order.branch.name }}</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <a class="btn btn-secondary" href="{% url 'purchases:new' %}?pedido={{ row.order.pk }}&{{ period.query }}" data-skeleton="formulario">Ya llegó</a>
+            <a class="btn btn-ghost" href="{% url 'purchases:reorder' %}?pedido={{ row.order.pk }}&{{ period.query }}">Ver mensaje</a>
+            <form method="post" action="{% url 'purchases:order_cancel' row.order.pk %}?{{ period.query }}" data-single>
+                {% csrf_token %}
+                <button type="submit" class="btn btn-ghost" data-confirm="¿Cancelar el pedido {{ row.order.number }} a {{ row.order.supplier.name }}?">Cancelar</button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+<script src="/static/js/purchase-actions.js"></script>
+{% endblock %}

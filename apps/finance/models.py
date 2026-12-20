@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from django.db import models
 from core.models import TenantAwareModel
 from apps.crm.models import Customer
@@ -195,22 +195,54 @@ class InvoiceItem(TenantAwareModel):
         'inventory.Product', on_delete=models.SET_NULL, null=True, blank=True
     )
     description = models.CharField(max_length=500)
-    quantity = models.DecimalField(max_digits=10, decimal_places=2, default=1)
-    unit_price = models.DecimalField(max_digits=10, decimal_places=2)
-    discount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    quantity = models.DecimalField(max_digits=12, decimal_places=3, default=1)
+    unit_label = models.CharField(max_length=100, blank=True)
+    # Sin impuesto, igual que discount.
+    unit_price = models.DecimalField(max_digits=18, decimal_places=6)
+    discount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     subtotal = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=16)
     tax_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     clave_prod_serv = models.CharField(max_length=20, default='01010101')
     clave_unidad = models.CharField(max_length=10, default='H87')
+    # True: subtotal y tax_amount se copiaron de la venta y no se recalculan.
+    fixed_amounts = models.BooleanField(default=False)
 
     def save(self, *args, **kwargs):
-        self.subtotal = (self.quantity * self.unit_price) - self.discount
-        self.tax_amount = self.subtotal * (Decimal(str(self.tax_rate)) / Decimal('100'))
+        if not self.fixed_amounts:
+            quantity, unit_price, discount, rate = (
+                Decimal(str(value)) for value in
+                (self.quantity, self.unit_price, self.discount, self.tax_rate)
+            )
+            cent = Decimal('0.01')
+            base = quantity * unit_price - discount
+            self.subtotal = base.quantize(cent, rounding=ROUND_HALF_UP)
+            self.tax_amount = (self.subtotal * rate / 100).quantize(cent, rounding=ROUND_HALF_UP)
         super().save(*args, **kwargs)
 
 
-class Income(TenantAwareModel):
+class Movement(models.Model):
+    """Lo común de un ingreso y un gasto: de qué sucursal es, quién lo anotó y si se anuló."""
+
+    branch = models.ForeignKey(
+        'users.Branch', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='%(class)ss', verbose_name='Sucursal',
+    )
+    created_by = models.ForeignKey(
+        'users.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    # Nada se borra: lo anulado se queda a la vista y deja de contar.
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by = models.ForeignKey(
+        'users.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    cancel_reason = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        abstract = True
+
+
+class Income(Movement, TenantAwareModel):
     INCOME_TYPE_CHOICES = [
         ('sale', 'Venta'),
         ('service', 'Servicio'),
@@ -234,8 +266,9 @@ class Income(TenantAwareModel):
         return f"Ingreso: ${self.amount} ({self.date})"
 
 
-class Expense(TenantAwareModel):
+class Expense(Movement, TenantAwareModel):
     CATEGORY_CHOICES = [
+        ('merchandise', 'Mercancía'),
         ('salaries', 'Salarios'),
         ('rent', 'Renta'),
         ('utilities', 'Servicios'),

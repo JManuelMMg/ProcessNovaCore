@@ -6,10 +6,11 @@ from django.template.loader import render_to_string
 from django.utils.http import urlsafe_base64_encode
 from django.utils.encoding import force_bytes
 from django.conf import settings
+from apps.inventory.profiles import BUSINESS_CHOICES, GENERAL
 from .models import User, Membership, Branch, UserInvitation
 
 
-INPUT_CLASS = 'w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500'
+INPUT_CLASS = 'w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500'
 
 
 class UsernameRecoveryForm(forms.Form):
@@ -67,10 +68,35 @@ class CustomUserCreationForm(UserCreationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
-            field.widget.attrs.update({'class': INPUT_CLASS})
+            # Un campo que ya declara su clase (las fichas de giros) la conserva.
+            field.widget.attrs.setdefault('class', INPUT_CLASS)
 
 
-class OrganizationRegistrationForm(CustomUserCreationForm):
+def business_types_field() -> forms.MultipleChoiceField:
+    """Las casillas de giros; las comparten el registro y la pantalla «Giros del negocio»."""
+    return forms.MultipleChoiceField(
+        choices=BUSINESS_CHOICES,
+        label='Giros de tu negocio',
+        widget=forms.CheckboxSelectMultiple(attrs={'class': 'sr-only'}),
+        error_messages={'required': 'Elige al menos un giro.'},
+    )
+
+
+class BusinessTypesCleanMixin:
+    def clean_business_types(self) -> list[str]:
+        """Sin repetidos, en el orden del catálogo, y sin «general» si hay algún giro."""
+        chosen = set(self.cleaned_data['business_types'])
+        keys = [key for key, _ in BUSINESS_CHOICES if key in chosen]
+        specific = [key for key in keys if key != GENERAL]
+        return specific or keys
+
+
+class BusinessTypesForm(BusinessTypesCleanMixin, forms.Form):
+    business_types = business_types_field()
+
+
+class OrganizationRegistrationForm(BusinessTypesCleanMixin, CustomUserCreationForm):
+    business_types = business_types_field()
     organization_name = forms.CharField(max_length=255, label='Nombre de la empresa')
     rfc = forms.CharField(max_length=13, label='RFC')
     razon_social = forms.CharField(max_length=255, label='Razón social')

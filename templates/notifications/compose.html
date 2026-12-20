@@ -2,7 +2,7 @@
 {% block title %}Redactar correo{% endblock %}
 {% block content %}
 <div class="mb-8">
-    <a href="{% url 'notifications:inbox' %}" class="text-blue-600">← Volver a bandeja</a>
+    <a href="{% url 'notifications:inbox' %}" class="text-brand-600">← Volver a bandeja</a>
     <h1 class="text-3xl font-bold text-gray-800 mt-4">Redactar correo</h1>
 </div>
 <div class="bg-white rounded-xl shadow-md p-8 max-w-2xl">
@@ -14,7 +14,7 @@
             {{ field }}
         </div>
         {% endfor %}
-        <button type="submit" class="px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-semibold">Enviar correo</button>
+        <button type="submit" class="px-6 py-3 bg-brand-600 text-white rounded-xl hover:bg-brand-700 font-semibold">Enviar correo</button>
     </form>
 </div>
 {% endblock %}

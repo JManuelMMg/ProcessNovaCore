@@ -1,0 +1,27 @@
+{% comment %}
+  Mes (si show_month) y sucursal que se están mirando. Recibe `period` y `base_url`.
+{% endcomment %}
+{% if show_month %}
+<div class="flex items-center gap-1">
+    <a href="{{ base_url }}?{{ period.prev_query }}" class="btn btn-secondary w-11 px-0" aria-label="Mes anterior"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg></a>
+    <span class="min-w-36 text-center font-semibold">{{ period.month|date:"F Y"|capfirst }}</span>
+    {% if period.next %}
+    <a href="{{ base_url }}?{{ period.next_query }}" class="btn btn-secondary w-11 px-0" aria-label="Mes siguiente"><svg class="ic rotate-180" aria-hidden="true"><use href="#i-left"/></svg></a>
+    {% else %}
+    <span class="btn btn-secondary w-11 px-0 text-gray-400" aria-hidden="true"><svg class="ic rotate-180"><use href="#i-left"/></svg></span>
+    {% endif %}
+</div>
+{% endif %}
+{% if period.branches|length > 1 %}
+<form method="get" action="{{ base_url }}">
+    {% if show_month %}<input type="hidden" name="mes" value="{{ period.month|date:'Y-m' }}">{% endif %}
+    <label for="f-branch" class="sr-only">Sucursal</label>
+    <select id="f-branch" name="sucursal" class="field w-auto" onchange="this.form.submit()">
+        <option value="">Todas las sucursales</option>
+        {% for item in period.branches %}
+        <option value="{{ item.pk }}"{% if period.branch.pk == item.pk %} selected{% endif %}>{{ item.name }}</option>
+        {% endfor %}
+    </select>
+    <noscript><button type="submit" class="btn btn-secondary">Ver</button></noscript>
+</form>
+{% endif %}

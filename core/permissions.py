@@ -21,7 +21,11 @@ MODULE_PERMISSIONS = {
     'inventory_edit': [ROLE_ADMIN, ROLE_BRANCH_MANAGER],
     'sales_history': [ROLE_ADMIN, ROLE_BRANCH_MANAGER],
     'crm': [ROLE_ADMIN, ROLE_BRANCH_MANAGER, ROLE_EMPLOYEE],
+    # Cuánto compra cada cliente, y eliminar clientes: el empleado de caja no.
+    'crm_amounts': [ROLE_ADMIN, ROLE_BRANCH_MANAGER],
+    'crm_delete': [ROLE_ADMIN, ROLE_BRANCH_MANAGER],
     'finance': [ROLE_ADMIN, ROLE_BRANCH_MANAGER],
+    'purchases': [ROLE_ADMIN, ROLE_BRANCH_MANAGER],
     'hr': [ROLE_ADMIN],
     'hr_view': [ROLE_ADMIN, ROLE_BRANCH_MANAGER],
     'hr_create': [ROLE_ADMIN, ROLE_BRANCH_MANAGER],

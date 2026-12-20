@@ -8,7 +8,7 @@
     </div>
     <div class="flex gap-2 flex-wrap">
         <a href="{% url 'users:user_invite' %}" class="px-4 lg:px-6 py-2 lg:py-3 bg-green-600 text-white rounded-xl hover:bg-green-700 font-semibold transition text-sm lg:text-base">✉ Invitar</a>
-        <a href="{% url 'users:user_create' %}" class="px-4 lg:px-6 py-2 lg:py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-semibold transition text-sm lg:text-base">+ Crear</a>
+        <a href="{% url 'users:user_create' %}" class="px-4 lg:px-6 py-2 lg:py-3 bg-brand-600 text-white rounded-xl hover:bg-brand-700 font-semibold transition text-sm lg:text-base">+ Crear</a>
     </div>
 </div>
 
@@ -70,11 +70,11 @@
             <tr class="hover:bg-gray-50 {% if not m.is_active %}opacity-50{% endif %}">
                 <td class="px-6 py-4 font-medium">
                     {{ m.user.get_full_name|default:m.user.username }}
-                    {% if m.user == user %}<span class="ml-1 text-xs text-blue-500">(tú)</span>{% endif %}
+                    {% if m.user == user %}<span class="ml-1 text-xs text-brand-500">(tú)</span>{% endif %}
                 </td>
                 <td class="px-6 py-4 text-gray-600">{{ m.user.email }}</td>
                 <td class="px-6 py-4">
-                    <span class="px-2 py-1 {% if m.role == 'admin_central' %}bg-purple-100 text-purple-800{% elif m.role == 'branch_manager' %}bg-blue-100 text-blue-800{% else %}bg-gray-100 text-gray-700{% endif %} rounded-full text-sm">
+                    <span class="px-2 py-1 {% if m.role == 'admin_central' %}bg-purple-100 text-purple-800{% elif m.role == 'branch_manager' %}bg-brand-100 text-brand-800{% else %}bg-gray-100 text-gray-700{% endif %} rounded-full text-sm">
                         {{ m.get_role_display }}
                     </span>
                 </td>
@@ -89,7 +89,7 @@
                 <td class="px-6 py-4">
                     <div class="flex gap-2 flex-wrap">
                         {% if m.user != user %}
-                        <a href="{% url 'users:user_edit' m.user.id %}" class="text-sm text-blue-600 hover:text-blue-800 font-medium">Editar</a>
+                        <a href="{% url 'users:user_edit' m.user.id %}" class="text-sm text-brand-600 hover:text-brand-800 font-medium">Editar</a>
                         <form method="post" action="{% url 'users:user_deactivate' m.user.id %}" class="inline" onsubmit="return confirm('¿Confirmar cambio de estado?')">
                             {% csrf_token %}
                             <button type="submit" class="text-sm {% if m.is_active %}text-red-500 hover:text-red-700{% else %}text-green-600 hover:text-green-800{% endif %} font-medium">
