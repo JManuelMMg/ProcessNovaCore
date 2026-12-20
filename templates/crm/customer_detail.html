@@ -102,7 +102,7 @@
 
 <div class="card mt-4 p-5">
     <h2 class="card-title mb-1">Datos</h2>
-    <dl class="kv-2 grid grid-cols-1 gap-x-3 sm:grid-cols-2">
+    <dl class="kv-2 grid grid-cols-1 gap-x-10 sm:grid-cols-2">
         <div class="kv"><dt>Celular</dt><dd>{% if customer.phone %}{{ customer.phone }}{% else %}<span class="pill pill-warn">Falta</span>{% endif %}</dd></div>
         <div class="kv"><dt>Correo</dt><dd>{{ customer.email|default:"—" }}</dd></div>
         <div class="kv"><dt>RFC</dt><dd>{{ customer.rfc|default:"—" }}</dd></div>

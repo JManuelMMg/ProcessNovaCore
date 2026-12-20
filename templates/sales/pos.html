@@ -453,6 +453,7 @@ function focusScanner(keepView = false) {
         return;
     }
     if (windowOpen()) return;
+    if (posCustomer?.busy()) return;
     const input = byId('barcode-scan');
     input.focus({ preventScroll: keepView });
     input.select();

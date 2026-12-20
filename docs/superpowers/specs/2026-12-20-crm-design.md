@@ -28,7 +28,7 @@ Una sección «Clientes» con tres pestañas, la captura y la caja:
 - Administrador: ve montos de todas las sucursales y puede filtrar por una. Encargado: ve a todos los clientes, pero montos y compras solo de su sucursal. Empleado: ve nombre, celular, segmento, última compra y notas; ningún monto, compra ni «lo que más compra».
 - Eliminar: solo administrador y encargado, con confirmación en la ficha, solo por POST. Las ventas y los ingresos se quedan sin nombre. Si el cliente tiene facturas o pedidos de logística no se elimina (hoy se borrarían en cascada): se avisa.
 - «Compraron en 30 días» y «Sin venir» cuentan solo ventas pagadas. Quien nunca compró no está en «Sin venir».
-- Dos clientes no pueden compartir celular (se compara solo por dígitos). En la caja, un celular que ya existe usa a ese cliente.
+- Dos clientes no pueden compartir celular (se comparan los últimos 10 dígitos, sin importar espacios, guiones ni la lada). En la caja, un celular que ya existe usa a ese cliente.
 - El celular, si se escribe, lleva de 10 a 15 dígitos (con lada); es lo que pide WhatsApp.
 - El sistema no manda nada: abre WhatsApp con el texto escrito y la persona lo envía.
 - Las ventas dejan de crear la nota «Venta completada»; las que ya existen se esconden de la ficha. Las compras salen de las ventas.

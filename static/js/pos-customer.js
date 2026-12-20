@@ -244,13 +244,22 @@
             state.chosen = null;
             state.draft = { name, phone };
             show(form, false);
+            byId('customer-new-name').blur();
+            byId('customer-new-phone').blur();
             paint();
             announce(`Cliente nuevo: ${name}`);
             focusScanner();
         });
 
+        // Quien está escribiendo un cliente no pierde el foco cuando la caja termina otra cosa.
+        function busy() {
+            const field = document.activeElement;
+            if (field === input) return input.value.trim() !== '';
+            return field === byId('customer-new-name') || field === byId('customer-new-phone');
+        }
+
         paint();
-        return { payload: () => payloadOf(state), reset: clear };
+        return { payload: () => payloadOf(state), reset: clear, busy };
     }
 
     const api = { init, payloadOf, prefill, phoneOk };

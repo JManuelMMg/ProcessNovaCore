@@ -674,6 +674,19 @@ class PosScreenTests(PageTestCase):
         self.assertEqual(out['sent'][0]['new_customer'], {'name': 'Doña Lupe', 'phone': '(722) 555-0101'})
         self.assertNotIn('customer_id', out['sent'][0])
 
+    def test_scanner_does_not_take_the_focus_from_someone_typing_a_customer(self):
+        out = self.run_page('''
+            const input = pos.el('customer-input');
+            input.focus();
+            pos.type('customer-input', 'an');
+            pos.run('focusScanner()');
+            const typing = pos.document.activeElement.id;
+            pos.type('customer-input', '');
+            pos.run('focusScanner()');
+            return {typing, empty: pos.document.activeElement.id};
+        ''')
+        self.assertEqual((out['typing'], out['empty']), ('customer-input', 'barcode-scan'))
+
     def test_a_typed_phone_fills_the_phone_of_the_new_customer(self):
         out = self.run_page('''
             const prefill = (text) => pos.run(`PosCustomer.prefill(${JSON.stringify(text)})`);
