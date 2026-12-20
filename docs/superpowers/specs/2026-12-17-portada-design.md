@@ -1,10 +1,10 @@
 # Portada nueva
 
-Fecha: 2026-12-17. Estado: pendiente de aprobación. Maqueta: `2026-12-17-portada-maqueta.html` (misma carpeta).
+Fecha: 2026-12-17. Estado: **aprobado por el usuario el 2026-12-17** sobre la maqueta `2026-12-17-portada-maqueta.html` (misma carpeta, sin versionar).
 
 ## Intención
 
-Que el dueño de una tienda pequeña con sucursales entienda en segundos que aquí se vende como en su mostrador, y que lo que lea sea cierto hoy. El usuario pidió diseño y colores nuevos para la pantalla inicial y aprobó el 2026-12-17 empezar por ella.
+Que el dueño de una tienda pequeña con sucursales entienda en segundos que aquí se vende como en su mostrador, y que lo que lea sea cierto hoy. El usuario pidió diseño y colores nuevos para la pantalla inicial y aprobó empezar por ella.
 
 ## Metas
 
@@ -16,9 +16,9 @@ Que el dueño de una tienda pequeña con sucursales entienda en segundos que aqu
 
 ## No metas y anti-metas
 
-No se toca `empresa.html`, el registro, el inicio de sesión ni los módulos. Anti-meta: prometer algo que el sistema no hace.
+No se rediseña `empresa.html`, el registro, el inicio de sesión ni los módulos. A `empresa.html` solo se le quita el enlace «Impacto», que apuntaba a una sección que ya no existe. Anti-meta: prometer algo que el sistema no hace.
 
-## Qué cambia respecto a la portada de hoy
+## Qué cambia respecto a la portada anterior
 
 | Se quita | Por qué |
 |---|---|
@@ -37,11 +37,11 @@ Se conservan: el lema «Automatiza tu empresa.», precios, datos de contacto, el
 
 1. **Reescribir `templates/landing.html` con su propio CSS y los colores del sistema (elegido, decisión del constructor).** Independiente del CSS compilado, no choca con la fase 2.
 2. Usar el Tailwind compilado del sistema: comparte componentes, pero cada cambio recompila el mismo archivo que la fase 2 está modificando.
-3. Solo recolorear la actual: barato, pero deja el largo, las promesas y el formulario roto.
+3. Solo recolorear la anterior: barato, pero deja el largo, las promesas y el formulario roto.
 
 ## Restricciones
 
-Rama `portada-nueva`, en la carpeta de trabajo aparte `.claude/worktrees/portada-nueva`, que sale de `rediseno-fase-1a`: la portada anuncia la caja y los giros nuevos, así que se publica junto con ellos o después. Nada se fusiona ni se sube sin permiso. Pruebas con `manage.py test apps --settings=config.settings_test`. La política de seguridad sigue permitiendo solo el mapa.
+Rama `portada-nueva`, que sale de `rediseno-fase-1a`: la portada anuncia la caja y los giros nuevos, así que se publica junto con ellos o después. Nada se fusiona ni se sube sin permiso. Pruebas con `manage.py test apps --settings=config.settings_test`. La política de seguridad sigue permitiendo solo el mapa.
 
 ## Supuestos por confirmar
 
@@ -52,3 +52,13 @@ Rama `portada-nueva`, en la carpeta de trabajo aparte `.claude/worktrees/portada
 ## Queda a criterio del constructor
 
 Nombres de clases, si el CSS y el script van dentro de la plantilla o en `static/`, la resolución de la captura y las pruebas concretas (como mínimo: sin errores de consola, mapa permitido, sin promesas retiradas y la cuenta de venta por monto igual a la de la caja).
+
+## Cambios durante la construcción (2026-12-17)
+
+La maqueta prometía más de lo que funciona. Se abrió cada pantalla sin parámetros y se buscaron las plantillas que faltan:
+
+- Clientes: prospectos, oportunidades y campañas dan error 500 (sin plantilla). Quedan como «Próximamente».
+- Logística: el alta y el detalle de vehículos dan 500. «Vehículos» pasa a «Próximamente».
+- Reportes: las pantallas de analítica dan 500. La caja promete las ventas del día, la semana y el mes, que sí muestra el panel.
+- Correo: se quitó de la portada. Lee una sola cuenta del servidor para todas las empresas.
+
