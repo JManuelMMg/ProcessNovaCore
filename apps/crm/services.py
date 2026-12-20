@@ -27,6 +27,8 @@ SPENT_DAYS = 90
 GONE_CHOICES = (15, 30, 60)
 SNOOZE_DAYS = 7
 LIST_LIMIT = 100
+NOTE_DEDUP_SECONDS = 10
+WHATSAPP_NOTE = 'Se le escribió desde «Sin venir».'
 
 
 # ---------------------------------------------------------------------------
@@ -242,6 +244,26 @@ def segment_rows(rows, segments):
 # ---------------------------------------------------------------------------
 # Ficha
 # ---------------------------------------------------------------------------
+def favorites(scope, customers):
+    """{id del cliente: [los 2 productos que más compra]}, en una sola consulta."""
+    if not scope.show_amounts or not customers:
+        return {}
+    sales = Sale.objects.for_org(scope.organization).filter(
+        status='paid', customer__in=[customer.pk for customer in customers])
+    if scope.branch is not None:
+        sales = sales.filter(branch=scope.branch)
+    items = (SaleItem.objects.filter(organization=scope.organization, sale__in=sales)
+             .values('sale__customer_id', 'product__name')
+             .annotate(times=Count('sale', distinct=True))
+             .order_by('sale__customer_id', '-times', 'product__name'))
+    result = {}
+    for item in items:
+        names = result.setdefault(item['sale__customer_id'], [])
+        if len(names) < 2:
+            names.append(item['product__name'])
+    return result
+
+
 def ficha(scope, customer):
     """Últimas 5 compras, lo que más compra y el ticket promedio (solo de la sucursal que se mira)."""
     empty = {'recent': [], 'top': [], 'orders': 0, 'average': None}

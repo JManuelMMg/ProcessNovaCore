@@ -3,19 +3,24 @@
 Los tres roles entran; el empleado de caja no ve montos y solo el administrador y el encargado
 eliminan (`services.Scope` y los permisos `crm_amounts` y `crm_delete`).
 """
+from datetime import timedelta
 from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from apps.inventory.purchasing import whatsapp_url
 
 from core.permissions import permission_required, tenant_required
 
 from . import services
 from .forms import CustomerForm, SegmentForm
-from .models import Customer, Segment
+from .models import Customer, Interaction, Segment
 
 
 def _crm(view):
@@ -65,8 +70,40 @@ def gone_list(request):
     if days not in services.GONE_CHOICES:
         days = services.ACTIVE_DAYS
     cards = services.gone_rows(rows, days, timezone.now())
+    liked = services.favorites(scope, [row.customer for row in cards])
+    for row in cards:
+        row.favorites = liked.get(row.customer.pk, [])
+        row.can_whatsapp = services.can_whatsapp(row.customer.phone)
+        row.message = services.whatsapp_text(row.customer, scope.organization)
+        row.wa_base = whatsapp_url(row.customer.phone, '')
     return render(request, 'crm/gone_list.html', _context(
         scope, 'gone', rows, cards=cards, days=days, choices=services.GONE_CHOICES))
+
+
+@_crm
+@require_POST
+def customer_whatsapp(request, pk):
+    """Anota que se le escribió por WhatsApp (lo esconde de «Sin venir» una semana).
+
+    Con JavaScript la pantalla abre WhatsApp y aquí solo se anota; sin él, se anota y se redirige
+    a WhatsApp con el mensaje escrito. El sistema nunca envía nada.
+    """
+    customer = get_object_or_404(Customer.objects.for_org(request.organization), pk=pk)
+    fetched = request.headers.get('X-Requested-With') == 'fetch'
+    if not services.can_whatsapp(customer.phone):
+        if fetched:
+            return JsonResponse({'ok': False, 'error': 'Este cliente no tiene un celular válido.'}, status=400)
+        messages.error(request, 'Este cliente no tiene un celular válido para WhatsApp.')
+        return redirect('crm:customer_detail', pk=customer.pk)
+    recent = timezone.now() - timedelta(seconds=services.NOTE_DEDUP_SECONDS)
+    if not Interaction.objects.filter(customer=customer, type='whatsapp', created_at__gte=recent).exists():
+        Interaction.objects.create(
+            organization=request.organization, customer=customer, type='whatsapp',
+            notes=services.WHATSAPP_NOTE, created_by=request.user)
+    if fetched:
+        return JsonResponse({'ok': True})
+    text = request.POST.get('message', '').strip()[:1000] or services.whatsapp_text(customer, request.organization)
+    return redirect(whatsapp_url(customer.phone, text))
 
 
 @login_required

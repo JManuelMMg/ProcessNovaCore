@@ -274,3 +274,20 @@ class ServicesTests(TenantTestCase):
                          (True, self.branch, True, None, []))
         e = Scope.from_request(self.request_for(employee))
         self.assertEqual((e.restricted, e.show_amounts), (True, False))
+
+    def test_favorites_pick_two_most_bought_products_per_customer(self):
+        from apps.inventory.models import Product
+        eggs = Product.objects.create(organization=self.org, name='Huevo', price=Decimal('30'))
+        milk = Product.objects.create(organization=self.org, name='Leche', price=Decimal('27'))
+        a = self.customer_named('A')
+        b = self.customer_named('B')
+        for days, products in ((1, [eggs, milk]), (2, [eggs]), (3, [eggs, milk, self.product])):
+            sale = self.sale(a, days=days)
+            for product in products:
+                SaleItem.objects.create(organization=self.org, sale=sale, product=product, quantity=1,
+                                        base_quantity=Decimal('1'), unit_price=Decimal('1'))
+        self.sale(b, days=1)
+        favorites = services.favorites(self.scope(), [a, b])
+        self.assertEqual(favorites[a.pk], ['Huevo', 'Leche'])
+        self.assertNotIn(b.pk, favorites)
+        self.assertEqual(services.favorites(self.scope(amounts=False), [a]), {})
