@@ -22,6 +22,7 @@ from apps.inventory.services import StockError, lock_stock, move_stock
 from apps.inventory.units import (
     MAX_QUANTITY, THOUSANDTH, UNIT_CHOICES, QuantityError, format_quantity,
 )
+from apps.crm import services as crm
 from apps.crm.models import Customer
 from apps.finance.models import Income
 from apps.users.models import Organization
@@ -149,6 +150,23 @@ def _read_sale_type(value):
     if isinstance(value, str) and value in VALID_SALE_TYPES:
         return value
     raise CartError('Tipo de venta no válido.')
+
+
+def _read_new_customer(value):
+    """El cliente nuevo que escribe el cajero: (nombre, celular). El celular puede faltar."""
+    if not isinstance(value, dict):
+        raise CartError('Los datos del cliente nuevo no son válidos.')
+    name = value.get('name')
+    name = ' '.join(name.split()) if isinstance(name, str) else ''
+    if not name:
+        raise CartError('Escribe el nombre del cliente nuevo.')
+    if len(name) > 255:
+        raise CartError('El nombre del cliente es demasiado largo.')
+    phone = value.get('phone')
+    phone = '' if phone is None else phone
+    if not isinstance(phone, str) or (phone.strip() and not crm.phone_ok(phone)) or len(phone.strip()) > 20:
+        raise CartError('El celular lleva de 10 a 15 dígitos, con lada.')
+    return name, phone.strip()
 
 
 def _parse_money(value):
@@ -303,7 +321,6 @@ def pos_view(request):
     )
     from apps.inventory.models import Category
     categories = Category.objects.for_org(request.organization)
-    customers = Customer.objects.for_org(request.organization)
     branches = []
     if request.user_role == 'admin_central':
         from apps.users.models import Branch
@@ -311,7 +328,6 @@ def pos_view(request):
     return render(request, 'sales/pos.html', {
         'products': products,
         'categories': categories,
-        'customers': customers,
         'branches': branches,
         'can_create_products': request.user_role in ('admin_central', 'branch_manager'),
         'unit_choices': UNIT_CHOICES,
@@ -462,8 +478,14 @@ def api_checkout(request):
     amount_paid = _read_amount_paid(data.get('amount_paid'))
     sale_type = _read_sale_type(data.get('sale_type'))
     customer = None
+    new_customer = None
     customer_id = data.get('customer_id')
-    if customer_id is not None and customer_id != '':
+    has_id = customer_id is not None and customer_id != ''
+    if data.get('new_customer') is not None:
+        if has_id:
+            raise CartError('Elige un cliente o crea uno nuevo, no los dos.')
+        new_customer = _read_new_customer(data['new_customer'])
+    elif has_id:
         customer = Customer.objects.for_org(request.organization).filter(
             id=_read_id(customer_id, 'Cliente'),
         ).first()
@@ -490,6 +512,12 @@ def api_checkout(request):
             amount_paid = sale.total
         if amount_paid < sale.total:
             raise CartError(f'Pago insuficiente. Faltan ${sale.total - amount_paid:.2f}')
+
+        if new_customer:
+            # Se crea con la venta: si algo falla antes, no queda un cliente suelto.
+            name, phone = new_customer
+            customer = (crm.find_by_phone(request.organization, phone) if phone else None) \
+                or Customer.objects.create(organization=request.organization, name=name, phone=phone)
 
         for item in items:
             move_stock(
@@ -520,6 +548,7 @@ def api_checkout(request):
         'total': float(sale.total),
         'amount_paid': float(amount_paid),
         'change': float(change),
+        'customer_id': customer.pk if customer else None,
         'cart_cleared': True,
     })
 

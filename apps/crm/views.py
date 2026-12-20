@@ -12,7 +12,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from apps.inventory.purchasing import whatsapp_url
 
@@ -209,3 +209,12 @@ def customer_delete(request, pk):
     customer.delete()
     messages.success(request, f'«{name}» eliminado. Sus ventas se quedan guardadas, sin su nombre.')
     return redirect('crm:customer_list')
+
+
+@login_required
+@tenant_required
+@permission_required('pos')
+@require_GET
+def api_customer_search(request):
+    """Los clientes que coinciden, para el buscador de la caja."""
+    return JsonResponse({'customers': services.pos_matches(request.organization, request.GET.get('q', ''))})

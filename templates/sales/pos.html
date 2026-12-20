@@ -20,13 +20,36 @@
             </div>
             <p id="local-sale-notice" class="hidden mb-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">Venta capturada sin conexion: al cobrarla se envia al servidor. El cliente seleccionado no se incluye.</p>
             <p id="pending-changes" class="hidden mb-2 break-words rounded-md bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-700" role="status"></p>
-            <label for="customer-select" class="sr-only">Cliente</label>
-            <select id="customer-select" class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-brand-500">
-                <option value="">Cliente general</option>
-                {% for customer in customers %}
-                <option value="{{ customer.id }}">{{ customer.name }}</option>
-                {% endfor %}
-            </select>
+            <div id="customer-box" class="relative" data-search-url="{% url 'crm:api_customer_search' %}">
+                <div id="customer-chip" class="hidden rounded-lg border border-brand-200 bg-brand-50">
+                    <div class="flex items-center justify-between gap-2 pl-3">
+                        <span class="min-w-0 truncate text-sm font-semibold text-brand-700"><span class="font-normal">Cliente: </span><span id="customer-chip-name"></span></span>
+                        <button type="button" id="customer-remove" aria-label="Quitar cliente" class="min-h-11 min-w-11 rounded-lg text-lg font-bold text-brand-700 hover:bg-brand-100">&times;</button>
+                    </div>
+                </div>
+                <div id="customer-finder">
+                    <label for="customer-input" class="sr-only">Cliente</label>
+                    <input id="customer-input" type="text" role="combobox" aria-expanded="false" aria-controls="customer-list" aria-autocomplete="list" aria-activedescendant="" autocomplete="off" placeholder="Cliente general: busca por nombre o celular" class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-brand-500">
+                    <ul id="customer-list" role="listbox" aria-label="Clientes" class="absolute inset-x-0 top-12 z-20 hidden max-h-64 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg"></ul>
+                </div>
+                <form id="customer-new" class="hidden space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3" novalidate>
+                    <p class="text-sm font-semibold">Cliente nuevo <span class="font-normal text-slate-500">(se guarda al cobrar)</span></p>
+                    <div>
+                        <label for="customer-new-name" class="text-xs font-medium text-slate-600">Nombre</label>
+                        <input id="customer-new-name" type="text" maxlength="255" autocomplete="off" class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-brand-500">
+                    </div>
+                    <div>
+                        <label for="customer-new-phone" class="text-xs font-medium text-slate-600">Celular (opcional)</label>
+                        <input id="customer-new-phone" type="text" inputmode="tel" maxlength="20" autocomplete="off" class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-brand-500">
+                    </div>
+                    <p id="customer-new-error" class="hidden text-xs font-semibold text-red-700" role="alert"></p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" id="customer-new-cancel" class="min-h-11 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-100">Cancelar</button>
+                        <button type="submit" class="min-h-11 rounded-lg bg-brand-600 text-sm font-semibold text-white hover:bg-brand-700">Usar este cliente</button>
+                    </div>
+                </form>
+                <p id="customer-status" class="sr-only" role="status"></p>
+            </div>
         </div>
 
         <div class="min-h-[7rem] flex-1 overflow-y-auto p-4" id="cart-items"></div>
@@ -237,6 +260,7 @@
 <script src="/static/js/pos-cart.js"></script>
 <script src="/static/js/pos-offline.js"></script>
 <script src="/static/js/pos-keypad.js"></script>
+<script src="/static/js/pos-customer.js"></script>
 <script src="/static/js/html5-qrcode.min.js"></script>
 <script src="/static/js/barcode-scanner.js"></script>
 <script>
@@ -267,6 +291,7 @@ let pendingChanges = [];         // lo pedido que la venta en pantalla todavía 
 let optimisticChanges = [];      // agregar o quitar, pintado antes de que el servidor conteste
 let payHeld = false;             // se pulsó Cobrar con algo pendiente: avisar al terminar
 let typedChanges = 0;            // cantidades escritas sin aplicar: Cobrar las espera
+let posCustomer = null;          // el buscador de cliente (pos-customer.js)
 let requestQueue = Promise.resolve();
 let syncProblem = '';
 let serverBranchId = null;       // sucursal activa según el último envío de pendientes
@@ -309,6 +334,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (lineWindow) closeLineWindow();
         else if (windowOpen()) closeQuickCreate();
     });
+    posCustomer = PosCustomer.init({ request: (url) => apiRequest(url), focusScanner });
     const branchSelect = byId('branch-select');
     if (branchSelect) selectedBranch = branchSelect.value;
     render();
@@ -1031,7 +1057,7 @@ function addPaidAmount(amount) {
 
 function resetPaymentForm() {
     byId('amount-paid').value = '0';
-    byId('customer-select').value = '';
+    posCustomer?.reset();
     byId('change-display').classList.add('hidden');
     setKeypadTarget('quantity');
 }
@@ -1052,7 +1078,7 @@ function readPaymentForm() {
         payment_method: byId('payment-method').value,
         amount_paid: Number.isFinite(paid) && paid >= 0 ? paid : null,
         sale_type: currentSaleType,
-        customer_id: byId('customer-select').value,
+        ...(posCustomer ? posCustomer.payload() : { customer_id: '' }),
     };
 }
 

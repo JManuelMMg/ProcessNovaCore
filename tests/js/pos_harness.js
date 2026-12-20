@@ -183,6 +183,7 @@ function createDocument(elements) {
         element.className = spec.class || '';
         element.value = spec.value || '';
         element.text = spec.text || '';
+        element.dataset = { ...(spec.dataset || {}) };
         document.byId.set(spec.id, element);
     });
     return document;
@@ -286,11 +287,12 @@ function htmlResponse() {
 }
 
 function createServer(navigator, {
-    products = [], cart = [], syncErrors = {}, script = {}, branchId = null,
+    products = [], cart = [], syncErrors = {}, script = {}, branchId = null, customers = [],
 } = {}) {
     const server = {
         branchId,               // sucursal activa en la sesión del servidor
         products: clone(products),
+        customers: clone(customers),   // los que encuentra el buscador de clientes
         newProducts: [],        // aparecen en la caché al consultarlos
         lines: [],
         requests: [],
@@ -376,6 +378,7 @@ function createServer(navigator, {
                 success: true, sale_id: server.sales.length,
                 sale_number: `V-${server.sales.length}`, total, amount_paid: paid,
                 change: Math.round((paid - total) * 100) / 100,
+                customer_id: body.customer_id ? Number(body.customer_id) : null,
             });
         },
         'scan-product': (body) => {
@@ -410,13 +413,23 @@ function createServer(navigator, {
             return jsonResponse({ product, created: true });
         },
         'switch-branch': () => jsonResponse({ success: true }),
+        // Busca por nombre; responde como el servidor: a lo más cinco y sin montos.
+        search: (query) => {
+            const wanted = String(query.q || '').toLowerCase();
+            return jsonResponse({
+                customers: server.customers
+                    .filter((customer) => customer.name.toLowerCase().includes(wanted)).slice(0, 5),
+            });
+        },
     };
 
     server.fetch = async (url, init = {}) => {
         if (!navigator.onLine) throw new TypeError('Failed to fetch');
-        const route = Object.keys(handlers).find((name) => url.endsWith(`/${name}/`));
+        const [path, query] = url.split('?');
+        const route = Object.keys(handlers).find((name) => path.endsWith(`/${name}/`));
         if (!route) throw new Error(`Ruta desconocida: ${url}`);
-        const body = init.body ? JSON.parse(init.body) : null;
+        const body = init.body ? JSON.parse(init.body)
+            : query ? Object.fromEntries(new URLSearchParams(query)) : null;
         server.requests.push({
             path: url, method: init.method || 'GET', body, headers: init.headers || {},
         });

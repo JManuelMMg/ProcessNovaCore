@@ -28,6 +28,11 @@ ORIGIN = 'http://caja.test'
 needs_node = skipUnless(shutil.which('node'), 'node no está instalado')
 
 
+def camel(name):
+    first, *rest = name.split('-')
+    return first + ''.join(part.capitalize() for part in rest)
+
+
 class PageParser(HTMLParser):
     """Elementos con id (con su estado inicial) y scripts en orden."""
 
@@ -48,7 +53,9 @@ class PageParser(HTMLParser):
                 self._select['value'] = attrs.get('value', '')
         if 'id' in attrs:
             element = {'id': attrs['id'], 'tag': tag, 'class': attrs.get('class', ''),
-                       'value': attrs.get('value', '')}
+                       'value': attrs.get('value', ''),
+                       'dataset': {camel(key[5:]): value for key, value in attrs.items()
+                                   if key.startswith('data-')}}
             self.elements.append(element)
             if tag == 'select':
                 element['value'] = None
@@ -113,7 +120,7 @@ class PosPageTests(PageTestCase):
 
     @needs_node
     def test_static_scripts_have_valid_syntax(self):
-        for path in (JS_DIR / 'pos-cart.js', JS_DIR / 'pos-offline.js', SW_PATH):
+        for path in (JS_DIR / 'pos-cart.js', JS_DIR / 'pos-offline.js', JS_DIR / 'pos-customer.js', SW_PATH):
             result = subprocess.run(
                 ['node', '--check', str(path)], capture_output=True, text=True,
                 encoding='utf-8', timeout=60,
@@ -521,6 +528,160 @@ class PosScreenTests(PageTestCase):
             self.assertIn(text, receipt)
         self.assertIn('vacía', out['cart'])
         self.assertEqual((out['paid'], out['focus']), ('0', 'barcode-scan'))
+
+    # Cliente de la venta
+
+    CUSTOMERS = [
+        {'id': 7, 'name': 'Ana López', 'phone': '722 555 0101', 'segment': 'Mayoreo', 'last': 'hace 3 días'},
+        {'id': 8, 'name': 'Anselmo', 'phone': '', 'segment': '', 'last': 'sin compras'},
+    ]
+
+    def test_customer_search_waits_for_a_pause_and_asks_once(self):
+        out = self.run_page('''
+            const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+            pos.type('customer-input', 'a');
+            await wait(260);
+            const short = pos.server.sent('search').length;
+            for (const text of ['an', 'ana', 'ana ']) pos.type('customer-input', text);
+            await wait(260);
+            await settle();
+            const options = pos.el('customer-list').children.map((node) => node.textContent);
+            return {short, sent: pos.server.sent('search'), options,
+                    open: pos.visible('customer-list'),
+                    expanded: pos.el('customer-input').getAttribute('aria-expanded')};
+        ''', customers=self.CUSTOMERS)
+        self.assertEqual(out['short'], 0)
+        self.assertEqual(out['sent'], [{'q': 'ana'}])
+        self.assertEqual(len(out['options']), 2)
+        self.assertIn('Ana López', out['options'][0])
+        self.assertIn('722 555 0101 · hace 3 días · Mayoreo', out['options'][0])
+        self.assertIn('Nuevo cliente «ana»', out['options'][1])
+        self.assertEqual((out['open'], out['expanded']), (True, 'true'))
+
+    def test_customer_is_chosen_with_the_keyboard_and_goes_with_the_sale(self):
+        out = self.run_page('''
+            const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+            await pos.scan('SODA-1');
+            pos.type('customer-input', 'an');
+            await wait(260);
+            await settle();
+            const input = pos.el('customer-input');
+            input.dispatch('keydown', {key: 'ArrowDown'});
+            const active = input.getAttribute('aria-activedescendant');
+            input.dispatch('keydown', {key: 'Enter'});
+            const chip = {shown: pos.visible('customer-chip'), name: pos.text('customer-chip-name'),
+                          finder: pos.visible('customer-finder'), list: pos.visible('customer-list')};
+            const focus = pos.document.activeElement.id;
+            pos.el('amount-paid').value = '50';
+            pos.run('checkout()');
+            await settle();
+            return {active, chip, focus, sent: pos.server.sent('checkout'),
+                    after: {shown: pos.visible('customer-chip'), finder: pos.visible('customer-finder')}};
+        ''', customers=self.CUSTOMERS)
+        self.assertEqual(out['active'], 'customer-opt-0')
+        self.assertEqual(out['chip'], {'shown': True, 'name': 'Ana López', 'finder': False, 'list': False})
+        self.assertEqual(out['focus'], 'barcode-scan')
+        self.assertEqual(out['sent'][0]['customer_id'], '7')
+        self.assertNotIn('new_customer', out['sent'][0])
+        self.assertEqual(out['after'], {'shown': False, 'finder': True})
+
+    def test_removing_the_customer_sells_to_the_general_public(self):
+        out = self.run_page('''
+            const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+            pos.type('customer-input', 'ana');
+            await wait(260);
+            await settle();
+            pos.el('customer-list').children[0].click();
+            const chosen = pos.run('PosCustomer.payloadOf({chosen: {id: 7}, draft: null})');
+            pos.el('customer-remove').click();
+            await settle();
+            await pos.scan('SODA-1');
+            pos.run('checkout()');
+            await settle();
+            return {chosen, sent: pos.server.sent('checkout'), finder: pos.visible('customer-finder')};
+        ''', customers=self.CUSTOMERS)
+        self.assertEqual(out['chosen'], {'customer_id': '7'})
+        self.assertEqual(out['sent'][0]['customer_id'], '')
+        self.assertTrue(out['finder'])
+
+    def test_escape_closes_the_list_and_a_late_answer_does_not_reopen_it(self):
+        out = self.run_page('''
+            const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+            pos.type('customer-input', 'ana');
+            await wait(260);
+            await settle();
+            const opened = pos.visible('customer-list');
+            const escape = pos.el('customer-input').dispatch('keydown', {key: 'Escape'});
+            const closed = !pos.visible('customer-list');
+            const release = pos.server.hold('search');
+            pos.type('customer-input', 'anse');
+            await wait(260);
+            pos.type('customer-input', '');
+            release();
+            await settle();
+            return {opened, closed, prevented: escape.defaultPrevented, late: pos.visible('customer-list')};
+        ''', customers=self.CUSTOMERS)
+        self.assertEqual((out['opened'], out['closed'], out['prevented']), (True, True, True))
+        self.assertFalse(out['late'])
+
+    def test_search_failure_says_so_and_the_sale_can_still_go(self):
+        out = self.run_page('''
+            const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+            pos.server.fail('search', 'network');
+            pos.type('customer-input', 'ana');
+            await wait(260);
+            await settle();
+            return {text: pos.text('customer-list'), status: pos.text('customer-status'),
+                    payload: pos.run('posCustomer.payload()')};
+        ''', customers=self.CUSTOMERS)
+        self.assertIn('No se pudo buscar', out['text'])
+        self.assertIn('No se pudo buscar', out['status'])
+        self.assertEqual(out['payload'], {'customer_id': ''})
+
+    def test_new_customer_form_checks_name_and_phone_then_goes_with_the_sale(self):
+        out = self.run_page('''
+            const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+            await pos.scan('SODA-1');
+            pos.type('customer-input', 'Doña Lupe');
+            await wait(260);
+            await settle();
+            const rows = pos.el('customer-list').children;
+            rows[rows.length - 1].click();
+            const opened = {form: pos.visible('customer-new'), finder: pos.visible('customer-finder'),
+                            name: pos.el('customer-new-name').value, focus: pos.document.activeElement.id};
+            pos.el('customer-new-name').value = '   ';
+            pos.el('customer-new').dispatch('submit');
+            const noName = {error: pos.text('customer-new-error'), shown: pos.visible('customer-new-error'),
+                            form: pos.visible('customer-new')};
+            pos.el('customer-new-name').value = ' Doña   Lupe ';
+            pos.el('customer-new-phone').value = '123';
+            pos.el('customer-new').dispatch('submit');
+            const badPhone = pos.text('customer-new-error');
+            pos.el('customer-new-phone').value = '(722) 555-0101';
+            pos.el('customer-new').dispatch('submit');
+            const chip = {name: pos.text('customer-chip-name'), form: pos.visible('customer-new'),
+                          focus: pos.document.activeElement.id};
+            pos.el('amount-paid').value = '50';
+            pos.run('checkout()');
+            await settle();
+            return {opened, noName, badPhone, chip, sent: pos.server.sent('checkout')};
+        ''', customers=self.CUSTOMERS)
+        self.assertEqual(out['opened'], {'form': True, 'finder': False, 'name': 'Doña Lupe',
+                                         'focus': 'customer-new-phone'})
+        self.assertEqual(out['noName'], {'error': 'Escribe el nombre para usarlo.', 'shown': True, 'form': True})
+        self.assertIn('10 a 15 dígitos', out['badPhone'])
+        self.assertEqual(out['chip'], {'name': 'Doña Lupe (nuevo)', 'form': False, 'focus': 'barcode-scan'})
+        self.assertEqual(out['sent'][0]['new_customer'], {'name': 'Doña Lupe', 'phone': '(722) 555-0101'})
+        self.assertNotIn('customer_id', out['sent'][0])
+
+    def test_a_typed_phone_fills_the_phone_of_the_new_customer(self):
+        out = self.run_page('''
+            const prefill = (text) => pos.run(`PosCustomer.prefill(${JSON.stringify(text)})`);
+            return {phone: prefill('722 555 0101'), name: prefill('Luis 2'), plus: prefill('+52 722')};
+        ''')
+        self.assertEqual(out['phone'], {'name': '', 'phone': '722 555 0101'})
+        self.assertEqual(out['name'], {'name': 'Luis 2', 'phone': ''})
+        self.assertEqual(out['plus'], {'name': '', 'phone': '+52 722'})
 
     def test_product_text_is_never_read_as_html(self):
         name = '<img src=x onerror=alert(1)>"\''

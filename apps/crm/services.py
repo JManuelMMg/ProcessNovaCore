@@ -29,6 +29,8 @@ SNOOZE_DAYS = 7
 LIST_LIMIT = 100
 NOTE_DEDUP_SECONDS = 10
 WHATSAPP_NOTE = 'Se le escribió desde «Sin venir».'
+POS_LIMIT = 5
+POS_MIN_CHARS = 2
 
 
 # ---------------------------------------------------------------------------
@@ -289,3 +291,32 @@ def ficha(scope, customer):
         'orders': orders,
         'average': (totals['total'] / orders).quantize(Decimal('0.01')) if orders else None,
     }
+
+
+# ---------------------------------------------------------------------------
+# La caja
+# ---------------------------------------------------------------------------
+def pos_matches(organization, q, limit=POS_LIMIT):
+    """Hasta `limit` clientes para elegir al cobrar: nombre, celular, segmento y última compra.
+
+    Sin montos: la caja la usa también quien no puede ver el dinero de los clientes.
+    """
+    text = (q or '').strip()
+    if len(text) < POS_MIN_CHARS:
+        return []
+    needle, wanted = fold(text), digits(text)
+    found = [item for item in Customer.objects.for_org(organization).values('id', 'name', 'phone', 'segment__name')
+             if needle in fold(item['name']) or (len(wanted) >= 3 and wanted in digits(item['phone']))]
+    found.sort(key=lambda item: (not fold(item['name']).startswith(needle), fold(item['name'])))
+    found = found[:limit]
+
+    last = {item['customer_id']: item['last'] for item in
+            _paid(organization).filter(customer_id__in=[item['id'] for item in found])
+            .values('customer_id').annotate(last=Max('created_at')).order_by()}
+    today = timezone.localdate()
+    return [{
+        'id': item['id'], 'name': item['name'], 'phone': item['phone'],
+        'segment': item['segment__name'] or '',
+        'last': ago_text(max(0, (today - timezone.localtime(last[item['id']]).date()).days)
+                         if item['id'] in last else None),
+    } for item in found]
