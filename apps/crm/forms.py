@@ -82,10 +82,24 @@ class SegmentForm(forms.ModelForm):
     class Meta:
         model = Segment
         fields = ['name', 'description']
+        labels = {'name': 'Nombre', 'description': '¿Para qué lo usas?'}
         widgets = {
-            'name': forms.TextInput(attrs={'class': 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500'}),
-            'description': forms.Textarea(attrs={'class': 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500', 'rows': 3}),
+            'name': forms.TextInput(attrs={'class': 'field', 'placeholder': 'Ej. Restaurantes'}),
+            'description': forms.TextInput(attrs={'class': 'field', 'placeholder': 'Ej. Compran diario por mayoreo'}),
         }
+
+    def __init__(self, *args, organization=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.organization = organization
+        self.fields['name'].error_messages['required'] = 'Escribe el nombre del segmento.'
+
+    def clean_name(self):
+        name = ' '.join(self.cleaned_data['name'].split())
+        if not name:
+            raise forms.ValidationError('Escribe el nombre del segmento.')
+        if self.organization and Segment.objects.for_org(self.organization).filter(name__iexact=name).exists():
+            raise forms.ValidationError('Ya tienes un segmento con ese nombre.')
+        return name
 
 
 class OpportunityForm(forms.ModelForm):

@@ -263,3 +263,52 @@ class GoneListTests(CrmViewsCase):
         html = self.get('crm:gone_list', sucursal=self.other.pk).content.decode()
         self.assertIn(f'{reverse("crm:customer_list")}?sucursal={self.other.pk}', html)
         self.assertIn('Carmen', html)
+
+
+class SegmentTests(CrmViewsCase):
+    def test_segment_create_and_list_totals(self):
+        response = self.client.post(reverse('crm:segment_list'),
+                                    {'name': 'Mayoreo', 'description': 'Compran por caja'})
+        self.assertRedirects(response, reverse('crm:segment_list'))
+        seg = Segment.objects.get(name='Mayoreo')
+        self.assertEqual((seg.organization, seg.description), (self.org, 'Compran por caja'))
+        self.sale(self.person('A', segment=seg), total='70')
+        self.sale(self.person('B'), total='30')
+        data = {row['segment']: row for row in self.get('crm:segment_list').context['table']}
+        self.assertEqual((data[seg]['customers'], data[seg]['spent']), (1, Decimal('70')))
+        self.assertEqual((data[None]['customers'], data[None]['spent']), (2, Decimal('30')))
+
+    def test_segment_name_required_and_unique_per_org(self):
+        Segment.objects.create(organization=self.org, name='Mayoreo')
+        for name in ('', '  ', 'mayoreo'):
+            response = self.client.post(reverse('crm:segment_list'), {'name': name})
+            self.assertEqual(response.status_code, 200, name)
+            self.assertTrue(response.context['form'].errors, name)
+        self.assertEqual(Segment.objects.count(), 1)
+        foreign = Organization.objects.create(name='Otra', rfc='XAXX010101001', razon_social='O',
+                                              regimen_fiscal='601', codigo_postal='01000')
+        Segment.objects.create(organization=foreign, name='Frecuentes')
+        self.client.post(reverse('crm:segment_list'), {'name': 'Frecuentes'})
+        self.assertEqual(Segment.objects.filter(organization=self.org, name='Frecuentes').count(), 1)
+
+    def test_segment_link_filters_the_list(self):
+        seg = Segment.objects.create(organization=self.org, name='Mayoreo')
+        html = self.get('crm:segment_list').content.decode()
+        self.assertIn(f'{reverse("crm:customer_list")}?segmento={seg.pk}', html)
+        self.assertIn(f'{reverse("crm:customer_list")}?segmento=sin', html)
+
+    def test_employee_segments_show_no_money_and_can_still_create(self):
+        seg = Segment.objects.create(organization=self.org, name='Mayoreo')
+        self.sale(self.person('A', segment=seg), total='70.00')
+        self.login_as('employee')
+        html = self.get('crm:segment_list').content.decode()
+        self.assertIn('Mayoreo', html)
+        self.assertNotIn('70.00', html)
+        self.assertNotIn('Comprado en 90 días', html)
+        self.client.post(reverse('crm:segment_list'), {'name': 'Frecuentes'})
+        self.assertTrue(Segment.objects.filter(name='Frecuentes').exists())
+
+    def test_segment_names_are_escaped(self):
+        Segment.objects.create(organization=self.org, name='<i>x</i>')
+        html = self.get('crm:segment_list').content.decode()
+        self.assertNotIn('<i>x</i>', html)

@@ -165,10 +165,19 @@ def customer_delete(request, pk):
     return render(request, 'confirm_delete.html', {'object': customer, 'title': 'Eliminar Cliente'})
 
 
-@login_required
-@tenant_required
-@permission_required('crm')
+@_crm
 def segment_list(request):
-    segments = Segment.objects.for_org(request.organization).prefetch_related('customers')
-    return render(request, 'crm/segment_list.html', {'segments': segments})
-
+    scope = services.Scope.from_request(request)
+    form = SegmentForm(request.POST or None, organization=scope.organization)
+    if request.method == 'POST' and form.is_valid():
+        segment = form.save(commit=False)
+        segment.organization = scope.organization
+        segment.save()
+        messages.success(request, f'Segmento «{segment.name}» guardado. Ya lo puedes elegir en la ficha de cada cliente.')
+        return redirect(_url('crm:segment_list', scope))
+    rows = services.customer_rows(scope)
+    table = services.segment_rows(rows, Segment.objects.for_org(scope.organization).order_by('name'))
+    for line in table:
+        key = line['segment'].pk if line['segment'] else 'sin'
+        line['url'] = _url('crm:customer_list', scope, segmento=key)
+    return render(request, 'crm/segment_list.html', _context(scope, 'segments', rows, form=form, table=table))
