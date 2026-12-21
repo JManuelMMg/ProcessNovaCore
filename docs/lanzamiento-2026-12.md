@@ -33,6 +33,14 @@ Probado en una copia limpia de la punta de la rama: el paso de `collectstatic` d
 
 **Lo que no se pudo probar:** construir la imagen con Docker (no hay Docker en esa máquina) ni correr las migraciones en PostgreSQL. Por eso, **antes del push, el respaldo de Neon**: si una migración falla en PostgreSQL, las anteriores quedan aplicadas.
 
+### Estado al 2026-12-21: el push `dcc8ca9c` no llegó a estar en línea
+
+Revisando solo páginas públicas de producción, comparando la huella de sus archivos con la de cada commit, **producción sigue sirviendo `0fe5d8b9`**: `tailwind.css`, `pos-offline.js`, `pos-cart.js` y `sw.js` coinciden con ese commit, la portada es la anterior y `portada-caja.webp` (solo existe en `dcc8ca9c`) da 404. El despliegue de `dcc8ca9c` falló o no se lanzó; el motivo solo está en el panel del servicio (Events y el log de ese despliegue). GitHub no recibe de Render el estado del commit, así que desde fuera no se ve.
+
+**`DEBUG` está encendido en el servicio.** Una ruta inexistente muestra la página de depuración de Django, aunque `render.yaml` diga `False`: el servicio no toma ese archivo (el interruptor es la variable `DEBUG` del panel; el código solo lo enciende con el texto exacto `True`). Con `DEBUG` encendido, un error 500 muestra detalles de la configuración. **No lo apagues antes de que la imagen nueva esté en línea**: con `DEBUG` apagado WhiteNoise sirve solo `staticfiles/`, y la copia vieja que guarda git no trae los scripts de la caja. Con la imagen nueva sí: probado en una copia con `DEBUG=False`, https por el proxy y el host público, `http` redirige a `https`, el 404 ya no muestra depuración, el host no permitido da 400, 14 pantallas con sesión dan 200 y sus 12 archivos estáticos se sirven.
+
+**Cómo saber qué versión sirve producción** (sin entrar): pedir `/static/css/tailwind.css`, `/static/js/pos-offline.js` y `/static/img/portada-caja.webp` y comparar su huella con la de `git show <commit>:static/...`.
+
 ## 1. Qué se lanza
 
 Producción hoy está **antes de la etapa 1**. Esta entrega trae, de golpe:
