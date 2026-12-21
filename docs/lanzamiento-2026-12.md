@@ -4,6 +4,31 @@ Este documento completa la sección **«Actualizar a la etapa 1»** del README, 
 
 **Merge o push a `main` (o Manual Deploy en Render) es lanzar.** No lo hagas hasta terminar las secciones 2 y 3.
 
+## 0. Corrección (2026-12-20): producción corre con Docker y no ejecuta `migrate`
+
+Esta guía y la sección «Actualizar a la etapa 1» del README suponían que el despliegue usa `build.sh`, que sí ejecuta `migrate`. **No es así.** El primer push de `main` (`0fe5d8b9`) dejó producción caída para todo usuario con sesión iniciada, con este error en `core/middleware.py`:
+
+```
+django.db.utils.ProgrammingError: column users_organization.business_types does not exist
+```
+
+Las rutas del error (`/app/...`, `/usr/local/lib/python3.12/...`) son las de la imagen del `Dockerfile`, y su `CMD` solo arranca gunicorn: no ejecuta `migrate` ni `collectstatic`. Código nuevo sobre una base sin migrar. Lo que sí está comprobado:
+
+- Con el código de `0fe5d8b9` sobre una copia sin migrar sale el mismo error, en la misma línea.
+- Con las 15 migraciones aplicadas, esas pantallas abren bien con la copia de `staticfiles/` que guarda git, así que no falta `collectstatic`.
+- Sin sesión iniciada (portada, login) no se toca esa consulta. Con sesión, cualquier pantalla falla. El alta de empresas nuevas también falla.
+
+**Dónde corre de verdad** (Docker en Render u otro servicio) no se puede ver desde el repositorio: míralo en el panel del servicio. Mientras tanto, donde esta guía o el README digan «el build ejecuta `migrate`» o «verás las líneas `Applying ...` en el log del build», no aplica: **`migrate` es un paso manual**.
+
+**Si producción está caída por migraciones sin aplicar.** La base sigue en el esquema viejo, así que no se perdió nada. Hay dos salidas:
+
+1. **Regresar el despliegue (sin riesgo para los datos).** Vuelve a desplegar el commit anterior (`3f61a775`) con el rollback del servicio. El código viejo funciona con la base intacta. Después lanzas con calma, con respaldo y ensayo (secciones 4 y 5).
+2. **Migrar ahora.** Respaldo de Neon primero (una rama nueva, README 1.2). Luego `python manage.py migrate --no-input` contra la base de producción, desde la consola del servicio si la tiene o desde tu equipo con la cadena en `Read-Host` (como en el ensayo del README, pasos 2 y 3). No hace falta redesplegar: al terminar, las pantallas vuelven. La «ventana sin ventas» del README, sección 4, vale hasta que termine.
+
+**Orden correcto en adelante:** respaldo, `migrate`, y solo entonces desplegar el código. Si se despliega primero, todo usuario con sesión recibe error hasta que termina `migrate` (lo que pasó). Si se migra primero, la versión vieja sigue leyendo y solo falla al guardar (README, sección 4).
+
+**Pendiente de decisión:** que la imagen aplique las migraciones sola (`migrate` en el `CMD` del `Dockerfile`, o el comando previo al despliegue de Render, si el plan lo permite). Sin eso, cada despliegue que cambie modelos repite este problema.
+
 ## 1. Qué se lanza
 
 Producción hoy está **antes de la etapa 1**. Esta entrega trae, de golpe:
@@ -77,14 +102,14 @@ Ninguna usa SQL a mano: todas pasan por el ORM. Cuatro mueven datos: `finance 00
 4. **Cómo lanzar (recomendado): por Pull Request.** Así, regresar es el botón *Revert* de GitHub (README, «Si hay que regresar»). Con un avance rápido directo a `main` no existe ese botón.
    - `git push -u origin integracion-central` sube una rama. Render despliega `main`; confirma en el panel del servicio (Settings, Branch) que sea `main` y que no haya otra rama con despliegue automático.
    - En GitHub abre el Pull Request de `integracion-central` hacia `main` y revisa que traiga solo lo esperado (212 archivos, 15 migraciones).
-   - **Mezclar ese Pull Request es el lanzamiento.**
+   - **Mezclar ese Pull Request es el lanzamiento.** Como la imagen no migra sola, corre `migrate` antes de mezclarlo (sección 0).
 
 ## 5. El día
 
 Sigue README, sección 4, con estas diferencias:
 
 - Hasta que Render marque **Live**, además de lo que dice el README, **no registres empresas nuevas**: la versión vieja no sabe llenar `users_organization.business_types` (columna obligatoria) y fallaría.
-- En el log de Render vas a ver 15 líneas `Applying ...`. Si el build falla antes de `migrate`, la base no se tocó.
+- `migrate` no corre solo (sección 0): córrelo tú y comprueba que salgan 15 líneas `Applying ...`. Si una falla, las anteriores quedan aplicadas y esa se deshace completa.
 - Cuando Render marque Live: Ctrl+F5 en cada caja **en línea** (README, 5.1).
 
 ## 6. Después: revisión de 10 minutos
