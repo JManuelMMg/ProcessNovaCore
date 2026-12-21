@@ -83,9 +83,17 @@ class LandingTests(SimpleTestCase):
         for text in pending:
             self.assertIn('Próximamente', text)
         rest = re.sub(r'<p class="soon">.*?</p>', '', self.html, flags=re.S).lower()
-        for word in ('timbrado', 'nómina', 'asistencia', 'proveedores', 'paqueterías',
+        for word in ('timbrado', 'nómina', 'asistencia', 'paqueterías',
                      'prospectos', 'oportunidades', 'campañas', 'vehículos'):
             self.assertNotIn(word, rest)
+
+    def test_lo_que_ya_existe_no_sale_como_proximamente(self):
+        # Compras, proveedores y gastos ya están en el sistema: se anuncian como disponibles.
+        soon = ' '.join(re.findall(r'<p class="soon">(.*?)</p>', self.html, re.S)).lower()
+        rest = re.sub(r'<p class="soon">.*?</p>', '', self.html, flags=re.S).lower()
+        for word in ('proveedores', 'compras', 'gastos'):
+            self.assertNotIn(word, soon)
+            self.assertIn(word, rest)
 
     def test_no_carga_nada_de_otros_dominios(self):
         external = re.findall(r'<(?:link|script|img)\b[^>]*?\s(?:href|src)="(https?:[^"]+)"', self.html)
