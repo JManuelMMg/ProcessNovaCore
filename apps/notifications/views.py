@@ -2,15 +2,44 @@ from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 
-from core.permissions import permission_required, tenant_required
+from django.core.paginator import Paginator
+from django.db.models import Q
+
+from apps.inventory.models import Stock
+from apps.sales.models import Sale
+from core.permissions import has_permission, permission_required, tenant_required
 from core.mail_service import send_email, fetch_inbox, is_email_configured
 from .forms import ComposeEmailForm
+from .models import Notification
 
 
 @login_required
 @tenant_required
 def notification_list(request):
-    return render(request, 'notifications/notification_list.html')
+    # Con el mismo instante de creación, el id decide: así una página no repite ni salta avisos.
+    notices = _visible_notifications(request).order_by('-created_at', '-pk')
+    page = Paginator(notices, 30).get_page(request.GET.get('page'))
+    return render(request, 'notifications/notification_list.html', {'page_obj': page, 'notifications': page})
+
+
+def _visible_notifications(request):
+    """Los avisos de la empresa que esta persona puede ver, del más nuevo al más viejo.
+
+    El administrador central ve todos los de la empresa. El resto ve los dirigidos a ella, los del
+    sistema y, de su sucursal, las ventas (si puede ver el historial) y las existencias bajas.
+    Clientes, permisos y envíos quedan para el administrador: estos avisos no traen sucursal.
+    """
+    own = Notification.objects.for_org(request.organization).filter(channel='in_app')
+    if request.user_role == 'admin_central':
+        return own.filter(Q(user=request.user) | Q(user__isnull=True))
+    allowed = Q(user=request.user) | Q(user__isnull=True, type='system')
+    if request.branch:
+        branch_stock = Stock.objects.for_org(request.organization).filter(branch=request.branch).values('pk')
+        allowed |= Q(user__isnull=True, type='stock_alert', related_id__in=branch_stock)
+        if has_permission(request.user, 'sales_history'):
+            branch_sales = Sale.objects.for_org(request.organization).filter(branch=request.branch).values('pk')
+            allowed |= Q(user__isnull=True, type='sale', related_id__in=branch_sales)
+    return own.filter(allowed)
 
 
 @login_required

@@ -6,7 +6,10 @@
         <h1 class="page-title">Vehículos</h1>
         <p class="page-sub">Con lo que repartes y quién los maneja</p>
     </div>
-    <a href="{% url 'logistics:vehicle_create' %}" data-skeleton="formulario" class="btn btn-primary"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Nuevo vehículo</a>
+    <div class="flex flex-wrap items-center gap-2">
+        <a href="{% url 'logistics:logistics_analytics' %}" data-skeleton="tablero" class="btn btn-secondary">Análisis</a>
+        <a href="{% url 'logistics:vehicle_create' %}" data-skeleton="formulario" class="btn btn-primary"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Nuevo vehículo</a>
+    </div>
 </div>
 <div class="card overflow-x-auto">
     {% if vehicles %}

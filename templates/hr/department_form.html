@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}{% if editing %}Editar {{ department.name }}{% else %}Nuevo departamento{% endif %}{% endblock %}
+{% block content %}
+<a href="{% url 'hr:department_list' %}" data-skeleton="tabla" class="back-link"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Departamentos</a>
+<div class="page-head"><h1 class="page-title">{% if editing %}Editar departamento{% else %}Nuevo departamento{% endif %}</h1></div>
+<div class="card max-w-xl p-5">
+    <form method="post" class="space-y-4">
+        {% csrf_token %}
+        {% if form.errors %}<div class="alert alert-error" role="alert">Revisa los campos marcados.</div>{% endif %}
+        {% for field in form %}{% include 'partials/form_field.html' with field=field %}{% endfor %}
+        <div class="flex flex-wrap justify-end gap-2">
+            <a href="{% url 'hr:department_list' %}" class="btn btn-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-primary">Guardar departamento</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

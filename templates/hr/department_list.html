@@ -1,10 +1,41 @@
 {% extends 'base.html' %}
 {% block title %}RRHH - Departamentos{% endblock %}
 {% block content %}
-<div class="mb-8">
-    <h1 class="text-3xl font-bold text-gray-800 mb-2">Departamentos</h1>
+<a href="{% url 'hr:employee_list' %}" data-skeleton="tabla" class="back-link"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Empleados</a>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Departamentos</h1>
+        <p class="page-sub">Cómo se reparte tu equipo</p>
+    </div>
+    {% if can.hr_create %}
+    <a href="{% url 'hr:department_create' %}" data-skeleton="formulario" class="btn btn-primary"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Nuevo departamento</a>
+    {% endif %}
 </div>
-<div class="bg-white rounded-xl shadow-md p-8 text-center">
-    <p class="text-gray-500 text-lg mb-4">Módulo en desarrollo</p>
+<div class="card overflow-x-auto">
+    {% if departments %}
+    <table class="tabla">
+        <thead>
+            <tr><th>Departamento</th><th>Responsable</th><th class="num">Personas</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for department in departments %}
+            <tr>
+                <td>
+                    <span class="font-semibold">{{ department.name }}</span>
+                    {% if department.description %}<span class="block text-sm text-mute">{{ department.description }}</span>{% endif %}
+                </td>
+                <td data-th="Responsable">{% if department.manager %}{{ department.manager.first_name }} {{ department.manager.last_name }}{% else %}<span class="text-mute">Sin responsable</span>{% endif %}</td>
+                <td data-th="Personas" class="num">{{ department.headcount }}</td>
+                <td class="num">{% if can.hr_edit %}<a href="{% url 'hr:department_edit' department.pk %}" data-skeleton="formulario" class="row-link">Editar</a>{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty">
+        <p>Todavía no hay departamentos.</p>
+        {% if can.hr_create %}<a href="{% url 'hr:department_create' %}" data-skeleton="formulario" class="btn btn-primary mt-3">Crear el primero</a>{% endif %}
+    </div>
+    {% endif %}
 </div>
 {% endblock %}

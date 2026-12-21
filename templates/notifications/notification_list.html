@@ -1,10 +1,40 @@
 {% extends 'base.html' %}
-{% block title %}Notificaciones{% endblock %}
+{% block title %}Avisos{% endblock %}
 {% block content %}
-<div class="mb-8">
-    <h1 class="text-3xl font-bold text-gray-800 mb-2">Notificaciones</h1>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Avisos</h1>
+        <p class="page-sub">Lo que el sistema registró y te toca ver</p>
+    </div>
 </div>
-<div class="bg-white rounded-xl shadow-md p-8 text-center">
-    <p class="text-gray-500 text-lg mb-4">Módulo en desarrollo</p>
+<div class="card">
+    {% if notifications %}
+    <ul class="divide-y divide-line">
+        {% for notice in notifications %}
+        <li class="flex flex-wrap items-start justify-between gap-3 p-4">
+            <div class="min-w-0 flex-1">
+                <p class="font-semibold">{{ notice.title }}</p>
+                <p class="break-words text-sm text-mute">{{ notice.message }}</p>
+                <p class="mt-1 text-xs text-mute">{{ notice.created_at|date:"d/m/Y H:i" }}</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="pill {% if notice.priority == 'urgent' or notice.priority == 'high' %}pill-warn{% endif %}">{{ notice.get_type_display }}</span>
+                {% if notice.link|slice:":1" == "/" and notice.link|slice:":2" != "//" %}<a href="{{ notice.link }}" data-skeleton="detalle" class="row-link">Ver</a>{% endif %}
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% if page_obj.has_other_pages %}
+    <div class="flex items-center justify-between gap-3 border-t border-line px-4 py-3">
+        <span class="text-sm text-mute">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+        <div class="flex gap-2">
+            {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}" data-skeleton="tabla" class="btn btn-secondary">Anterior</a>{% endif %}
+            {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}" data-skeleton="tabla" class="btn btn-secondary">Siguiente</a>{% endif %}
+        </div>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="empty"><p>No hay avisos.</p></div>
+    {% endif %}
 </div>
 {% endblock %}

@@ -4,6 +4,26 @@ from .models import Employee, Department, Position
 INPUT = 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500'
 
 
+class DepartmentForm(forms.ModelForm):
+    """Alta y cambio de un departamento; el responsable solo puede ser alguien de la misma empresa."""
+
+    class Meta:
+        model = Department
+        fields = ['name', 'description', 'manager']
+        labels = {'name': 'Nombre', 'description': 'Descripción', 'manager': 'Responsable'}
+        widgets = {
+            'name': forms.TextInput(attrs={'class': 'field', 'autocomplete': 'off'}),
+            'description': forms.Textarea(attrs={'class': 'field', 'rows': 3}),
+            'manager': forms.Select(attrs={'class': 'field'}),
+        }
+        error_messages = {'name': {'required': 'Escribe el nombre del departamento.'}}
+
+    def __init__(self, *args, organization, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['manager'].queryset = Employee.objects.for_org(organization)
+        self.fields['manager'].empty_label = 'Sin responsable'
+
+
 class EmployeeForm(forms.ModelForm):
     class Meta:
         model = Employee

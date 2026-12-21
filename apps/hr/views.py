@@ -8,8 +8,8 @@ from django.utils import timezone
 from datetime import timedelta
 
 from core.permissions import permission_required, tenant_required
-from .models import Employee, Attendance, LeaveRequest, Payroll
-from .forms import EmployeeForm
+from .models import Department, Employee, Attendance, LeaveRequest, Payroll
+from .forms import DepartmentForm, EmployeeForm
 
 
 @login_required
@@ -65,7 +65,43 @@ def employee_edit(request, pk):
 @tenant_required
 @permission_required('hr_view')
 def department_list(request):
-    return render(request, 'hr/department_list.html')
+    departments = (
+        Department.objects.for_org(request.organization)
+        .select_related('manager')
+        .annotate(headcount=Count('employees'))
+        .order_by('name')
+    )
+    return render(request, 'hr/department_list.html', {'departments': departments})
+
+
+def _department_form(request, department=None):
+    editing = department is not None
+    if request.method == 'POST':
+        form = DepartmentForm(request.POST, instance=department, organization=request.organization)
+        if form.is_valid():
+            saved = form.save(commit=False)
+            saved.organization = request.organization
+            saved.save()
+            messages.success(request, 'Departamento guardado.')
+            return redirect('hr:department_list')
+    else:
+        form = DepartmentForm(instance=department, organization=request.organization)
+    return render(request, 'hr/department_form.html', {'form': form, 'editing': editing, 'department': department})
+
+
+@login_required
+@tenant_required
+@permission_required('hr_create')
+def department_create(request):
+    return _department_form(request)
+
+
+@login_required
+@tenant_required
+@permission_required('hr_edit')
+def department_edit(request, pk):
+    department = get_object_or_404(Department.objects.for_org(request.organization), pk=pk)
+    return _department_form(request, department)
 
 
 @login_required
