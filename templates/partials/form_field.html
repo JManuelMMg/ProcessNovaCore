@@ -1,0 +1,7 @@
+{% comment %}Un campo de formulario: etiqueta, control, ayuda y errores debajo. Recibe `field` y, si hace falta, `wrapper_class`.{% endcomment %}
+<div{% if wrapper_class %} class="{{ wrapper_class }}"{% endif %}>
+    <label for="{{ field.id_for_label }}" class="label">{{ field.label }}</label>
+    {{ field }}
+    {% for e in field.errors %}<p class="mt-1 text-sm text-err" role="alert">{{ e }}</p>{% endfor %}
+    {% if field.help_text %}<div class="mt-1 text-xs text-mute">{{ field.help_text|safe }}</div>{% endif %}
+</div>

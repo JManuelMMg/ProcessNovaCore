@@ -10,7 +10,7 @@ from apps.inventory.profiles import BUSINESS_CHOICES, GENERAL
 from .models import User, Membership, Branch, UserInvitation
 
 
-INPUT_CLASS = 'w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500'
+INPUT_CLASS = 'field'
 
 
 class UsernameRecoveryForm(forms.Form):
@@ -109,6 +109,18 @@ class OrganizationRegistrationForm(BusinessTypesCleanMixin, CustomUserCreationFo
         extra_fields = ['organization_name', 'rfc', 'razon_social', 'regimen_fiscal', 'codigo_postal', 'branch_name']
         for name in extra_fields:
             self.fields[name].widget.attrs.update({'class': INPUT_CLASS})
+        # Lo que la pantalla le dice a quien se registra; los errores se muestran con estas etiquetas.
+        labels = {
+            'organization_name': 'Nombre comercial', 'branch_name': 'Sucursal principal',
+            'first_name': 'Nombre', 'last_name': 'Apellido', 'username': 'Usuario',
+            'email': 'Correo electrónico', 'password1': 'Contraseña', 'password2': 'Confirmar contraseña',
+        }
+        for name, label in labels.items():
+            self.fields[name].label = label
+        self.fields['username'].widget.attrs.update({'autocomplete': 'username', 'autocapitalize': 'none'})
+        self.fields['email'].widget.attrs['autocomplete'] = 'email'
+        self.fields['password1'].widget.attrs['autocomplete'] = 'new-password'
+        self.fields['password2'].widget.attrs['autocomplete'] = 'new-password'
 
     def clean_rfc(self):
         rfc = self.cleaned_data.get('rfc').upper()
