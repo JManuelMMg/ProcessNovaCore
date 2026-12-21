@@ -202,7 +202,8 @@
             .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     }
 
-    // Mismas reglas que summarize, para los renglones del detalle, más la búsqueda por texto.
+    // Mismas reglas que summarize, para los renglones del detalle, más la búsqueda por texto
+    // (sin acentos ni mayúsculas) sobre concepto, nota y sucursal.
     function filterRows(rows, filters, query) {
         const wanted = filters || {};
         const needle = plain(query).trim();
@@ -210,7 +211,7 @@
             if (wanted.branch !== undefined && wanted.branch !== null && row.branchId !== wanted.branch) return false;
             if (wanted.category && !(row.kind === 'e' && row.cat === wanted.category)) return false;
             if (wanted.method && !(row.kind === 'i' && row.methods.includes(wanted.method))) return false;
-            return !needle || plain(`${row.concept} ${row.branch}`).includes(needle);
+            return !needle || plain(`${row.concept} ${row.note || ''} ${row.branch}`).includes(needle);
         });
     }
 
@@ -254,7 +255,7 @@
             lines.push([
                 csvText(row.date),
                 row.kind === 'e' ? 'Salió' : 'Entró',
-                csvText(row.concept),
+                csvText(row.note ? `${row.concept} - ${row.note}` : row.concept),
                 csvText(row.branch),
                 csvAmount(row.kind === 'e' ? -row.cents : row.cents),
             ].join(','));

@@ -156,8 +156,9 @@
 
     function seriesOf(summary) {
         const shown = [];
-        if (summary.cards.entered !== null) shown.push('entered');
-        if (summary.cards.spent !== null) shown.push('spent');
+        // Con un filtro que deja fuera las entradas (o las salidas), esa serie no se dibuja ni se anuncia.
+        if (summary.cards.entered.cur !== null) shown.push('entered');
+        if (summary.cards.spent.cur !== null) shown.push('spent');
         return shown.length ? shown : ['entered', 'spent'];
     }
 
@@ -169,7 +170,7 @@
         const shown = seriesOf(summary);
         legend('daily', shown);
         Charts.renderLine($('[data-host]', section('daily')), summary.daily, {
-            series: shown, format: money, title: 'Entró y salió por día',
+            series: shown, format: money,
         });
         fillTable('daily', summary.daily.map((day) => [
             String(Number(day.d.slice(8, 10))), money(day.entered), money(day.spent)]), '');
@@ -180,7 +181,7 @@
         legend('months', shown);
         Charts.renderBars($('[data-host]', section('months')),
             summary.months.map((month) => ({ c: month.m, values: [month.entered, month.spent] })),
-            { series: shown, format: money, labelOf: monthName, title: 'Entró y salió en los últimos 6 meses' });
+            { series: shown, format: money, labelOf: monthName });
         fillTable('months', summary.months.map((month) => [
             `${monthName(month.m)} ${month.m.slice(0, 4)}`, money(month.entered), money(month.spent)]), '');
     }
@@ -277,6 +278,7 @@
         date: row.dataset.date,
         cents: Number(row.dataset.cents),
         concept: $('[data-concept]', row).textContent,
+        note: ($('[data-note]', row) || { textContent: '' }).textContent,
         branch: $('[data-branch-name]', row).textContent,
     })) : [];
 

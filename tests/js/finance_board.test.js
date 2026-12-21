@@ -169,3 +169,26 @@ test('cardRows reads the four cards of a summary in display order', () => {
     assert.deepEqual(rows.map((row) => row.key), ['entered', 'spent', 'left', 'sales']);
     assert.equal(rows[0].value, '$180.00');
 });
+
+// Hallazgo del recorrido en navegador: la descripción de un gasto (la nota) también se busca y viaja al CSV.
+test('search also reads the note of a row', () => {
+    const rows = [
+        { kind: 'e', cat: 'rent', branchId: 1, methods: [], date: '2026-12-02', concept: 'Renta', note: 'Local de la esquina', branch: 'Matriz', cents: 100 },
+        { kind: 'e', cat: 'rent', branchId: 1, methods: [], date: '2026-12-03', concept: 'Renta', note: '', branch: 'Matriz', cents: 200 },
+    ];
+    assert.deepEqual(filterRows(rows, {}, 'ESQUINA').map((row) => row.cents), [100]);
+    assert.deepEqual(filterRows(rows, {}, 'renta').map((row) => row.cents), [100, 200]);
+});
+
+test('csv puts the note after the concept and leaves rows without a note alone', () => {
+    const rows = [
+        { kind: 'e', concept: 'Renta', note: 'Local, esquina', branch: 'Matriz', date: '2026-12-02', cents: 150000 },
+        { kind: 'i', concept: 'Ventas de la caja', note: '', branch: 'Matriz', date: '2026-12-03', cents: 5000 },
+        { kind: 'e', concept: 'Otro', note: '=1+1', branch: 'Matriz', date: '2026-12-04', cents: 100 },
+    ];
+    const lines = toCsv(rows).replace('\uFEFF', '').split('\r\n');
+    assert.equal(lines[1], '2026-12-02,Salió,"Renta - Local, esquina",Matriz,-1500.00');
+    assert.equal(lines[2], '2026-12-03,Entró,Ventas de la caja,Matriz,50.00');
+    // La nota que empieza con = no se vuelve fórmula: la guarda actúa sobre la celda completa.
+    assert.equal(lines[3], '2026-12-04,Salió,Otro - =1+1,Matriz,-1.00');
+});
