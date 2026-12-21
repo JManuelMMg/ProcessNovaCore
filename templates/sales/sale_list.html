@@ -1,99 +1,84 @@
 {% extends 'base.html' %}
-{% block title %}Historial de Ventas - ProcessNova{% endblock %}
+{% load money %}
+{% block title %}Ventas - ProcessNova{% endblock %}
 {% block content %}
-<div class="mb-8 flex justify-between items-center">
+<div class="page-head">
     <div>
-        <h1 class="text-3xl font-bold text-gray-800">Historial de Ventas</h1>
-        <p class="text-gray-600">Revisa y exporta los registros de ventas del sistema</p>
+        <h1 class="page-title">Ventas</h1>
+        <p class="page-sub">Lo que se cobró en tus cajas</p>
     </div>
-    {% if can.pos %}
-    <a href="{% url 'sales:pos' %}" class="px-6 py-3 bg-green-600 text-white rounded-xl hover:bg-green-700 font-semibold shadow-md shadow-green-100 hover:shadow-lg transition">Nueva Venta</a>
-    {% endif %}
+    <div class="flex flex-wrap items-center gap-2">
+        <a href="{% url 'sales:sales_analytics' %}" data-skeleton="tablero" class="btn btn-secondary">Análisis</a>
+        {% if can.pos %}
+        <a href="{% url 'sales:pos' %}" data-skeleton="caja" class="btn btn-primary">Nueva venta</a>
+        {% endif %}
+    </div>
 </div>
 
-<!-- Filtros y Exportación -->
-<div class="bg-white rounded-2xl shadow-md p-6 mb-6 border border-gray-100">
-    <form method="get" class="flex flex-wrap gap-4 items-end">
-        <div class="flex-1 min-w-[200px]">
-            <label class="block text-sm font-medium text-gray-700 mb-1">Fecha de Inicio</label>
-            <input type="date" name="from" value="{{ date_from }}" class="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 focus:outline-none transition">
+<form method="get" class="card mb-4 p-4">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div>
+            <label for="f-from" class="label">Desde</label>
+            <input type="date" name="from" id="f-from" value="{{ date_from }}" class="field">
         </div>
-        <div class="flex-1 min-w-[200px]">
-            <label class="block text-sm font-medium text-gray-700 mb-1">Fecha de Fin</label>
-            <input type="date" name="to" value="{{ date_to }}" class="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 focus:outline-none transition">
+        <div>
+            <label for="f-to" class="label">Hasta</label>
+            <input type="date" name="to" id="f-to" value="{{ date_to }}" class="field">
         </div>
-        <div class="flex gap-2 w-full sm:w-auto">
-            <button type="submit" class="flex-1 sm:flex-initial px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-semibold transition">
-                Filtrar
-            </button>
-            <a href="{% url 'sales:sale_list' %}" class="px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-semibold transition text-center">
-                Limpiar
-            </a>
-            <button type="submit" name="export" value="csv" class="px-4 py-2.5 bg-brand-50 hover:bg-brand-100 text-brand-700 rounded-xl font-semibold transition flex items-center justify-center gap-1.5 border border-brand-100">
-                📥 Exportar CSV
-            </button>
+        <div>
+            <label for="f-status" class="label">Estado</label>
+            <select name="status" id="f-status" class="field">
+                <option value="paid"{% if status == 'paid' %} selected{% endif %}>Cobradas</option>
+                <option value="cancelled"{% if status == 'cancelled' %} selected{% endif %}>Canceladas</option>
+            </select>
         </div>
-    </form>
-</div>
+    </div>
+    <div class="mt-4 flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary">Filtrar</button>
+        <a href="{% url 'sales:sale_list' %}" class="btn btn-secondary">Limpiar</a>
+        <button type="submit" name="export" value="csv" class="btn btn-ghost">Exportar CSV</button>
+    </div>
+</form>
 
-<div class="bg-white rounded-2xl shadow-md overflow-hidden border border-gray-100">
+<div class="card overflow-x-auto">
     {% if sales %}
-    <table class="w-full">
-        <thead class="bg-gray-50 border-b border-gray-100">
-            <tr>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Número</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Fecha</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Sucursal</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Cajero</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Total</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Acciones</th>
-            </tr>
+    <table class="tabla">
+        <thead>
+            <tr><th>Folio</th><th>Fecha</th><th>Sucursal</th><th>Cajero</th><th class="num">Total</th></tr>
         </thead>
-        <tbody class="divide-y divide-gray-100">
+        <tbody>
             {% for sale in sales %}
-            <tr class="hover:bg-gray-50/50 transition">
-                <td class="px-6 py-4 font-bold text-gray-800">{{ sale.number|default:sale.id }}</td>
-                <td class="px-6 py-4 text-sm text-gray-600">{{ sale.created_at|date:"d/m/Y H:i" }}</td>
-                <td class="px-6 py-4 text-sm text-gray-800">
-                    <span class="inline-flex items-center gap-1">
-                        📍 {{ sale.branch.name|default:"General" }}
-                    </span>
+            <tr>
+                <td>
+                    <a href="{% url 'sales:sale_detail' sale.pk %}" data-skeleton="detalle" class="row-link">{{ sale.number|default:sale.id }}</a>
+                    {% if sale.status == 'cancelled' %}<span class="pill pill-err ml-2">Cancelada</span>{% endif %}
                 </td>
-                <td class="px-6 py-4 text-sm text-gray-600">{{ sale.created_by.get_full_name|default:sale.created_by.username }}</td>
-                <td class="px-6 py-4 font-semibold text-green-600">${{ sale.total }}</td>
-                <td class="px-6 py-4">
-                    <a href="{% url 'sales:sale_detail' sale.pk %}" class="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-800 transition">
-                        Ver ticket
-                    </a>
-                </td>
+                <td data-th="Fecha">{{ sale.created_at|date:"d/m/Y H:i" }}</td>
+                <td data-th="Sucursal">{{ sale.branch.name|default:"General" }}</td>
+                <td data-th="Cajero">{{ sale.created_by.get_full_name|default:sale.created_by.username }}</td>
+                <td data-th="Total" class="num">{{ sale.total|money }}</td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
 
-    <!-- Paginación -->
     {% if page_obj.has_other_pages %}
-    <div class="px-6 py-4 bg-gray-50/50 border-t border-gray-100 flex justify-between items-center">
-        <span class="text-sm text-gray-500">
-            Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}
-        </span>
+    <div class="flex items-center justify-between gap-3 border-t border-line px-4 py-3">
+        <span class="text-sm text-mute">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
         <div class="flex gap-2">
             {% if page_obj.has_previous %}
-            <a href="?page={{ page_obj.previous_page_number }}{% if date_from %}&from={{ date_from }}{% endif %}{% if date_to %}&to={{ date_to }}{% endif %}" class="px-4 py-2 bg-white border border-gray-300 rounded-xl text-sm font-semibold text-gray-700 hover:bg-gray-50 transition">
-                Anterior
-            </a>
+            <a href="?{% if page_query %}{{ page_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}" data-skeleton="tabla" class="btn btn-secondary">Anterior</a>
             {% endif %}
             {% if page_obj.has_next %}
-            <a href="?page={{ page_obj.next_page_number }}{% if date_from %}&from={{ date_from }}{% endif %}{% if date_to %}&to={{ date_to }}{% endif %}" class="px-4 py-2 bg-white border border-gray-300 rounded-xl text-sm font-semibold text-gray-700 hover:bg-gray-50 transition">
-                Siguiente
-            </a>
+            <a href="?{% if page_query %}{{ page_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}" data-skeleton="tabla" class="btn btn-secondary">Siguiente</a>
             {% endif %}
         </div>
     </div>
     {% endif %}
-
     {% else %}
-    <div class="px-6 py-16 text-center text-gray-500">No se encontraron ventas para los filtros aplicados.</div>
+    <div class="empty">
+        <p>No hay ventas con estos filtros.</p>
+    </div>
     {% endif %}
 </div>
 {% endblock %}

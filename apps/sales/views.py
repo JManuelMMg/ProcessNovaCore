@@ -819,7 +819,9 @@ def sale_list(request):
     from django.core.paginator import Paginator
     from datetime import date
 
-    sales = _sales_qs(request).filter(status='paid').prefetch_related('items__product')
+    # Las canceladas no cuentan como venta, pero se pueden consultar con su filtro.
+    status = 'cancelled' if request.GET.get('status') == 'cancelled' else 'paid'
+    sales = _sales_qs(request).filter(status=status).select_related('branch', 'created_by')
 
     # Date filters
     date_from = request.GET.get('from')
@@ -868,7 +870,16 @@ def sale_list(request):
         'page_obj': page_obj,
         'date_from': date_from or '',
         'date_to': date_to or '',
+        'status': status,
+        'page_query': _without_page(request.GET),
     })
+
+
+def _without_page(params):
+    """Los filtros de la lista tal como van en un enlace, sin el número de página."""
+    params = params.copy()
+    params.pop('page', None)
+    return params.urlencode()
 
 
 def _visible_notes(notes):

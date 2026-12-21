@@ -93,13 +93,16 @@ def dashboard(request):
         if request.organization:
             from apps.inventory.models import Product, Stock
             from apps.sales.models import Sale, SaleItem
-            from django.db.models import Sum, Count, Q
+            from django.db.models import F, Sum, Count, Q
             from django.utils import timezone
             from datetime import timedelta
             from django.core.cache import cache
 
             # Usar cache por 5 minutos
-            cache_key = f'dashboard_{request.organization.id}_{request.branch.id if request.branch else "all"}'
+            # El administrador central ve toda la empresa aunque tenga una sucursal activa: su
+            # tablero no puede compartir caché con el de un usuario de esa sucursal.
+            scope = 'all' if request.user_role == 'admin_central' or not request.branch else request.branch.id
+            cache_key = f'dashboard_{request.organization.id}_{scope}'
             cached = cache.get(cache_key)
             if cached:
                 return render(request, 'dashboard.html', cached)
@@ -129,9 +132,13 @@ def dashboard(request):
             # Inventario - 2 queries
             try:
                 context['total_products'] = Product.objects.for_org(request.organization).count()
+                # La misma regla que la pantalla de existencias bajas: el mínimo de cada
+                # producto y, fuera del administrador central, solo la sucursal propia.
                 low_stock_qs = Stock.objects.for_org(request.organization).filter(
-                    quantity__lte=5
-                ).select_related('product', 'branch')
+                    quantity__lte=F('min_quantity')
+                ).select_related('product', 'branch').order_by('product__name')
+                if request.user_role != 'admin_central' and request.branch:
+                    low_stock_qs = low_stock_qs.filter(branch=request.branch)
                 context['low_stock'] = low_stock_qs.count()
                 context['low_stock_items'] = list(low_stock_qs[:5])
             except Exception as e:
