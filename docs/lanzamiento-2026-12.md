@@ -15,7 +15,7 @@ django.db.utils.ProgrammingError: column users_organization.business_types does 
 Las rutas del error (`/app/...`, `/usr/local/lib/python3.12/...`) son las de la imagen del `Dockerfile`, y su `CMD` solo arranca gunicorn: no ejecuta `migrate` ni `collectstatic`. Código nuevo sobre una base sin migrar. Lo que sí está comprobado:
 
 - Con el código de `0fe5d8b9` sobre una copia sin migrar sale el mismo error, en la misma línea.
-- Con las 15 migraciones aplicadas, esas pantallas abren bien con la copia de `staticfiles/` que guarda git, así que no falta `collectstatic`.
+- Con las 15 migraciones aplicadas, esas pantallas abren (200), **pero esa imagen no serviría los scripts nuevos**: la copia de `staticfiles/` que guarda git está vieja y la imagen no la regenera. Caja, Compras y Clientes quedarían sin sus scripts y sin logo (8 archivos con 404).
 - Sin sesión iniciada (portada, login) no se toca esa consulta. Con sesión, cualquier pantalla falla. El alta de empresas nuevas también falla.
 
 **Dónde corre de verdad** (Docker en Render u otro servicio) no se puede ver desde el repositorio: míralo en el panel del servicio. Mientras tanto, donde esta guía o el README digan «el build ejecuta `migrate`» o «verás las líneas `Applying ...` en el log del build», no aplica: **`migrate` es un paso manual**.
@@ -27,7 +27,11 @@ Las rutas del error (`/app/...`, `/usr/local/lib/python3.12/...`) son las de la 
 
 **Orden correcto en adelante:** respaldo, `migrate`, y solo entonces desplegar el código. Si se despliega primero, todo usuario con sesión recibe error hasta que termina `migrate` (lo que pasó). Si se migra primero, la versión vieja sigue leyendo y solo falla al guardar (README, sección 4).
 
-**Pendiente de decisión:** que la imagen aplique las migraciones sola (`migrate` en el `CMD` del `Dockerfile`, o el comando previo al despliegue de Render, si el plan lo permite). Sin eso, cada despliegue que cambie modelos repite este problema.
+**Corregido en el `Dockerfile`:** al construir la imagen corre `collectstatic --clear`, y al arrancar corre `migrate` antes de gunicorn. Si `migrate` falla, el contenedor no arranca y el despliegue nuevo no queda en línea.
+
+Probado en una copia limpia de la punta de la rama: el paso de `collectstatic` deja `staticfiles/` al día; `migrate` aplica las 15 migraciones sobre la base vieja; 18 pantallas dan 200 y los 13 archivos estáticos se sirven (antes, 8 daban 404).
+
+**Lo que no se pudo probar:** construir la imagen con Docker (no hay Docker en esa máquina) ni correr las migraciones en PostgreSQL. Por eso, **antes del push, el respaldo de Neon**: si una migración falla en PostgreSQL, las anteriores quedan aplicadas.
 
 ## 1. Qué se lanza
 
