@@ -1,0 +1,111 @@
+# Lanzamiento a producción — entrega de diciembre de 2026
+
+Este documento completa la sección **«Actualizar a la etapa 1»** del README, que sigue vigente (respaldo, ensayo en una copia de Neon, consultas A–E, ventana sin ventas y cómo regresar). Aquí está lo que esta entrega agrega y lo que ya se verificó.
+
+**Merge o push a `main` (o Manual Deploy en Render) es lanzar.** No lo hagas hasta terminar las secciones 2 y 3.
+
+## 1. Qué se lanza
+
+Producción hoy está **antes de la etapa 1**. Esta entrega trae, de golpe:
+
+- Etapa 1: unidades de medida, presentaciones, venta por peso o monto y precios con IVA incluido (conversión de precios una sola vez, sin vuelta atrás).
+- Rediseño: menú nuevo, caja nueva y perfiles por giro.
+- Gastos e ingresos (anotar, corregir, anular).
+- Proveedores y compras (registrar, pagar, anular, «Por pedir» y pedidos por WhatsApp).
+- Clientes: búsqueda, segmentos, «Sin venir» con WhatsApp, ficha con compras y buscador en la caja.
+- Portada nueva y página de empresa.
+- Cierre del correo: «Correo» solo lo ve el superusuario de la plataforma.
+
+Son **15 migraciones nuevas**:
+
+| App | Migraciones |
+| --- | --- |
+| crm | 0006 |
+| users | 0010 |
+| finance | 0006, 0007, 0008 |
+| inventory | 0009, 0010, 0011, 0012 |
+| sales | 0008, 0009, 0010, 0011 |
+| logistics | 0007, 0008 |
+
+Ninguna usa SQL a mano: todas pasan por el ORM. Cuatro mueven datos: `finance 0008` (sucursal de los ingresos viejos), `inventory 0010` (conversión de precios), `sales 0009` (copia de cantidades) y `sales 0011` (borra carritos abiertos sin pagos).
+
+## 2. Qué ya se verificó
+
+| Comprobación | Resultado |
+| --- | --- |
+| Suite completa (`manage.py test apps`) | 741 pruebas OK, sin migraciones pendientes |
+| **Ensayo de actualización con datos viejos** (esquema de producción actual, con productos con IVA, ventas, borradores, ingresos, factura, pedido y una compra capturada a mano; luego las 15 migraciones) | Sin errores. Consulta A igual antes y después; B: de 3 borradores solo se borraron los 2 sin pagos; D: 2 cambios de precio = los 2 que debían cambiar, 0 que no coinciden |
+| Pantallas con la **configuración de producción** (`DEBUG` apagado, almacenamiento con manifiesto, CSP) sobre esos datos actualizados | 35 pantallas en 200; ningún archivo estático falta |
+| `collectstatic --clear` como lo hace `build.sh` | Termina bien (170 archivos, 822 procesados) |
+| `check --deploy` | Solo avisos que se apagaron a propósito para probar por http |
+| Recorrido en navegador (dueña, cajera y superusuario; 1280 y 375 px) | 44 pantallas sin error; venta con cliente ligada a su ficha; cajera sin montos ni eliminar; solo el superusuario ve Correo |
+| Secretos en archivos rastreados | Ninguno. `render.yaml` ya no lleva la clave de Redis |
+
+## 3. Lo que NO se pudo verificar (hazlo en el ensayo)
+
+- **PostgreSQL / Neon.** Todo se probó en SQLite. El ensayo en la copia de Neon (README, sección 2) es el que cubre esto. Marca el tiempo que tarda `migrate`: sirve para planear la ventana.
+- Tu volumen de datos real: los números del ensayo local son de juguete.
+- El WhatsApp real (el navegador de prueba bloquea la ventana emergente) y cobrar sin conexión con cliente (las ventas sin conexión no llevan cliente).
+- Versiones nuevas de paquetes: casi todo en `requirements.txt` es `>=`, así que Render instala lo más nuevo. `django-unfold` (tema del `/admin/`) se probó en 0.100.0 y hoy existe 0.110.1; `django-ninja` se probó en 1.6.2 y hoy existe 1.8.0. Revisa el log del último build exitoso en Render y fija esas versiones si quieres cero sorpresas.
+
+## 4. Antes del día del lanzamiento
+
+1. **Redis** (README, 1.1): rota la contraseña en Upstash y pon la nueva `REDIS_URL` en el panel de Render.
+2. **Respaldo** de Neon (README, 1.2) y **ensayo en una copia** (README, 2 y 3). Con esta entrega, además de A, B, C y D, corre estas dos consultas en la copia:
+
+   **F. Compras capturadas a mano** (antes de migrar)
+
+   ```sql
+   SELECT status, count(*) AS compras, COALESCE(sum(total), 0) AS total
+   FROM inventory_purchaseorder
+   GROUP BY status
+   ORDER BY status;
+   ```
+
+   Las compras en `received` aparecen en la pantalla nueva de Compras como **«Por pagar»** y suman a «Debes» (se vio en el ensayo). Decide con el dueño qué hacer con cada una: «Ya la pagué» (crea su gasto de Mercancía) o «Anular».
+
+   **G. Ingresos de ventas sin sucursal** (después de migrar)
+
+   ```sql
+   SELECT count(*) AS ingresos_de_venta_sin_sucursal
+   FROM finance_income
+   WHERE sale_id IS NOT NULL AND branch_id IS NULL;
+   ```
+
+   Debe dar 0, salvo ingresos de ventas que nunca tuvieron sucursal.
+3. Revisa `precios.csv` del ensayo (README, 2.6) con el dueño.
+4. **Cómo lanzar (recomendado): por Pull Request.** Así, regresar es el botón *Revert* de GitHub (README, «Si hay que regresar»). Con un avance rápido directo a `main` no existe ese botón.
+   - `git push -u origin integracion-central` sube una rama. Render despliega `main`; confirma en el panel del servicio (Settings, Branch) que sea `main` y que no haya otra rama con despliegue automático.
+   - En GitHub abre el Pull Request de `integracion-central` hacia `main` y revisa que traiga solo lo esperado (212 archivos, 15 migraciones).
+   - **Mezclar ese Pull Request es el lanzamiento.**
+
+## 5. El día
+
+Sigue README, sección 4, con estas diferencias:
+
+- Hasta que Render marque **Live**, además de lo que dice el README, **no registres empresas nuevas**: la versión vieja no sabe llenar `users_organization.business_types` (columna obligatoria) y fallaría.
+- En el log de Render vas a ver 15 líneas `Applying ...`. Si el build falla antes de `migrate`, la base no se tocó.
+- Cuando Render marque Live: Ctrl+F5 en cada caja **en línea** (README, 5.1).
+
+## 6. Después: revisión de 10 minutos
+
+1. Consultas A, B, D, E (README) y G (arriba). Genera `precios-produccion.csv` (README, 5.2).
+2. **Caja:** una venta de principio a fin con un cliente elegido. El total cobrado debe ser el precio mostrado; la venta aparece en la ficha del cliente.
+3. **Compras:** registra una compra pagada; en Finanzas aparece su gasto «De una compra» (sin Corregir ni Anular). Revisa las compras viejas de la consulta F.
+4. **Finanzas:** anota un gasto y anúlalo con motivo.
+5. **Clientes:** busca por nombre y por celular, abre una ficha, revisa «Sin venir».
+6. **Permisos:** con un usuario cajero no se ven Compras, Finanzas, RRHH, Correo ni montos de clientes.
+7. **Público:** `/` y `/empresa/` cargan con el logo y sin errores de consola; `/admin/` entra.
+8. **Correo:** solo el superusuario lo ve.
+
+## 7. Si hay que regresar
+
+Igual que en el README: no se revierten migraciones. Se pone de vuelta el código anterior (con el *Revert* del Pull Request) **antes** de restaurar la base desde el respaldo de Neon, en ese orden, y se recargan las cajas. Se pierde lo vendido después del respaldo.
+
+## 8. Pendientes que no bloquean el lanzamiento
+
+- El entorno virtual `.venv` está dentro del repositorio desde 2026-07-15 (14 535 archivos, ya en `origin/main`). No lo causa esta entrega ni rompe el despliegue, pero infla el repositorio. Sácalo aparte, no el día del lanzamiento: `git rm -r --cached .venv` y agrega `.venv/` a `.gitignore`.
+- Timbrado de CFDI simulado. Las facturas no llevan sucursal y su fecha se calcula en UTC. Dos personas facturando la misma venta a la vez pueden duplicarla.
+- Compras: volver a escanear el mismo código no suma cantidad; anular una compra restaura el costo pero no el precio de venta que se cambió; el folio solo se genera bien hasta `C-99999`.
+- Las ventas sin conexión no llevan cliente.
+- El navegador integrado de las pruebas no registra el *service worker* («unknown error fetching the script»); `sw.js` no cambió respecto a `main` y se sirve bien.
