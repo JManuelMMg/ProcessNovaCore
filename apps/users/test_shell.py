@@ -61,7 +61,7 @@ LINKS = {   # nombre de ruta -> roles que lo ven (según core.permissions.MODULE
     'hr:employee_list': {'admin_central'},
     'logistics:shipment_list': {'admin_central', 'branch_manager', 'employee'},
     'ai_engine:assistant': {'admin_central', 'branch_manager', 'employee'},
-    'notifications:inbox': {'admin_central', 'branch_manager'},
+    'notifications:inbox': set(),  # el buzón es de la plataforma: ningún rol de empresa lo ve
     'users:user_list': {'admin_central'},
     'users:branch_list': {'admin_central'},
 }
@@ -106,7 +106,8 @@ class ShellTests(TenantTestCase):
         main_part, more_part = rail.split('id="more-panel"')
         for label in ('Caja', 'Ventas', 'Inventario', 'Clientes', 'Finanzas'):
             self.assertIn(label, main_part)
-        for text in ('RRHH', 'Logística', 'Asistente IA', 'Correo', 'Equipo', 'Sucursales',
+        self.assertNotIn('Correo', more_part)
+        for text in ('RRHH', 'Logística', 'Asistente IA', 'Equipo', 'Sucursales',
                      'Org', 'Matriz', 'Administrador Central', 'Cerrar sesión'):
             self.assertIn(text, more_part)
         self.assertRegex(more_part, r'<form[^>]*method="post"[^>]*action="/logout/"')
