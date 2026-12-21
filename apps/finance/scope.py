@@ -3,10 +3,16 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from urllib.parse import urlencode
 
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.users.models import Branch
 from core.permissions import ROLE_ADMIN, get_user_role
+
+from .models import Income
+
+# Lo que vino de la caja: ventas y sus cancelaciones.
+FROM_SALES = Q(sale__isnull=False) | Q(type='sale')
 
 
 def active(queryset):
@@ -28,6 +34,19 @@ def visible_branch(user, organization):
 def limit(queryset, user, organization):
     restricted, branch = visible_branch(user, organization)
     return queryset.filter(branch=branch) if restricted else queryset
+
+
+def editable(model, period):
+    """Los que se pueden corregir o anular desde Finanzas.
+
+    Los de la caja se cancelan en Ventas y los de una compra, en Compras.
+    """
+    queryset = model.objects.for_org(period.organization)
+    if period.restricted:
+        queryset = queryset.filter(branch=period.branch)
+    if model is Income:
+        return queryset.exclude(FROM_SALES)
+    return queryset.filter(purchase__isnull=True)
 
 
 def month_after(month):

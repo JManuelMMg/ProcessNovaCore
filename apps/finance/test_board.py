@@ -1,8 +1,12 @@
 """Tablero de Finanzas: los hechos que alimentan las gráficas, el resumen y el detalle."""
+import json
 from datetime import timedelta
 from decimal import Decimal
+from unittest import mock
 
-from django.test import RequestFactory
+from django.conf import settings
+from django.test import RequestFactory, SimpleTestCase
+from django.urls import reverse
 
 from apps.sales.models import Sale, SalesPayment
 
@@ -136,3 +140,124 @@ class LabelsTests(BoardCase):
         manager = self.manager_in(self.loma)
         names = board.labels(self.period(user=manager))
         self.assertEqual(names['branches'], {str(self.loma.pk): 'La Loma', 'null': 'Sin sucursal'})
+
+
+CASES_PATH = settings.BASE_DIR / 'tests' / 'board_cases.json'
+
+
+def shared_cases():
+    return json.loads(CASES_PATH.read_text(encoding='utf-8'))
+
+
+class SummarizeTests(SimpleTestCase):
+    def test_shared_cases(self):
+        for case in shared_cases():
+            with self.subTest(case['name']):
+                result = board.summarize(case['facts'], case['month'], case['filters'], case['today'])
+                self.assertEqual(result, case['expected'])
+
+    def test_previous_period_of_a_past_month_is_the_whole_previous_month(self):
+        facts = shared_cases()[0]['facts']
+        # Diciembre ya pasó: se compara con noviembre completo, incluido el gasto del 25.
+        past = board.summarize(facts, '2026-12', today='2027-01-15')
+        self.assertEqual(past['cards']['spent']['prev'], 13999)
+        # Diciembre en curso al día 20: solo los días 1 a 20 de noviembre.
+        current = board.summarize(facts, '2026-12', today='2026-12-20')
+        self.assertEqual(current['cards']['spent']['prev'], 4000)
+
+    def test_today_defaults_to_the_local_date(self):
+        from django.utils import timezone
+        month = f'{timezone.localdate():%Y-%m}'
+        self.assertEqual(board.summarize([], month)['daily'][-1]['d'], timezone.localdate().isoformat())
+
+
+class DetailTests(BoardCase):
+    def test_detail_groups_cash_sales_and_lists_manual_rows(self):
+        sale = self.paid_sale()
+        self.pay(sale, 'cash', '100')
+        income = self.income('30')
+        expense = self.expense('40', description='Renta de diciembre')
+        detail = board.detail_rows(self.period())
+        self.assertFalse(detail['capped'])
+        rows = {row['kind'] + ':' + row['cat']: row for row in detail['rows']}
+        self.assertEqual(len(detail['rows']), 3)
+
+        cash = rows['i:sale']
+        self.assertEqual(cash['concept'], 'Ventas de la caja')
+        self.assertEqual((cash['cents'], cash['count'], cash['methods']), (10000, 1, ['cash']))
+        self.assertEqual((cash['branch'], cash['branch_id']), ('Matriz', self.branch.pk))
+        self.assertIsNone(cash['edit_url'])
+        day = self.today.isoformat()
+        self.assertEqual(cash['sales_url'], f'{reverse("sales:sale_list")}?from={day}&to={day}')
+
+        manual = rows['i:service']
+        self.assertEqual((manual['concept'], manual['cents'], manual['edit_url']),
+                         ('Servicio', 3000, reverse('finance:income_edit', args=[income.pk])))
+        self.assertIsNone(manual['sales_url'])
+
+        spent = rows['e:rent']
+        self.assertEqual((spent['concept'], spent['note'], spent['cents']), ('Renta', 'Renta de diciembre', 4000))
+        self.assertEqual(spent['edit_url'], reverse('finance:expense_edit', args=[expense.pk]))
+
+    def test_cash_sales_with_different_payment_methods_stay_in_separate_rows(self):
+        first, second = self.paid_sale(), self.paid_sale()
+        self.pay(first, 'cash', '100')
+        self.pay(second, 'cash', '60')
+        self.pay(second, 'card_debit', '40')
+        rows = board.detail_rows(self.period())['rows']
+        self.assertEqual(sorted((row['methods'], row['count']) for row in rows),
+                         [(['card_debit', 'cash'], 1), (['cash'], 1)])
+
+    def test_expense_from_a_purchase_cannot_be_edited_here(self):
+        from apps.inventory.models import PurchaseOrder, Supplier
+        supplier = Supplier.objects.create(organization=self.org, name='Proveedor')
+        bought = self.expense('50', category='merchandise')
+        PurchaseOrder.objects.create(
+            organization=self.org, supplier=supplier, number='C-1', date=self.today, expense=bought)
+        loose = self.expense('10')
+        rows = {row['cents']: row for row in board.detail_rows(self.period())['rows']}
+        self.assertIsNone(rows[5000]['edit_url'])
+        self.assertEqual(rows[1000]['edit_url'], reverse('finance:expense_edit', args=[loose.pk]))
+
+    def test_detail_totals_match_facts(self):
+        sale = self.paid_sale()
+        self.pay(sale, 'cash', '100')
+        self.income('30.25')
+        self.expense('40.10')
+        self.expense('5', category='supplies')
+        self.expense('9', date=self.last_month)
+        period = self.period()
+        month = f'{self.today:%Y-%m}'
+        from_facts = {'i': 0, 'e': 0}
+        for row in board.facts(period):
+            if row['d'][:7] == month and row['k'] in from_facts:
+                from_facts[row['k']] += row['a']
+        from_detail = {'i': 0, 'e': 0}
+        for row in board.detail_rows(period)['rows']:
+            from_detail[row['kind']] += row['cents']
+        self.assertEqual(from_detail, from_facts)
+        self.assertEqual(from_detail, {'i': 13025, 'e': 4510})
+
+    def test_detail_is_capped(self):
+        for _ in range(5):
+            self.expense('1')
+        with mock.patch.object(board, 'DETAIL_LIMIT', 3):
+            detail = board.detail_rows(self.period())
+        self.assertEqual(len(detail['rows']), 3)
+        self.assertTrue(detail['capped'])
+
+    def test_detail_text_is_not_trusted(self):
+        self.expense('5', description='<img src=x onerror=alert(1)>')
+        rows = board.detail_rows(self.period())['rows']
+        self.assertEqual(rows[0]['note'], '<img src=x onerror=alert(1)>')
+
+    def test_board_bundles_facts_labels_summary_and_detail(self):
+        self.expense('30')
+        data = board.board(self.period())
+        self.assertEqual(data['month'], f'{self.today:%Y-%m}')
+        self.assertEqual(data['today'], self.today.isoformat())
+        self.assertFalse(data['restricted'])
+        self.assertEqual(data['facts'], board.facts(self.period()))
+        self.assertEqual(data['labels'], board.labels(self.period()))
+        self.assertEqual(data['summary']['cards']['spent']['cur'], 3000)
+        self.assertEqual(len(data['detail']['rows']), 1)

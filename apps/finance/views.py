@@ -14,16 +14,12 @@ from apps.sales.models import Sale
 from apps.users.models import Branch
 from .models import Invoice, Income, Expense, Payment
 from .forms import ExpenseForm, IncomeForm, InvoiceFromSaleForm
-from .scope import Period, active, limit
+from .scope import FROM_SALES, Period, active, editable, limit
 from . import cfdi as cfdi_service
 
 
 def _invoices_qs(request):
     return Invoice.objects.for_org(request.organization).select_related('customer', 'sale')
-
-
-# Lo que vino de la caja: ventas y sus cancelaciones.
-FROM_SALES = Q(sale__isnull=False) | Q(type='sale')
 
 
 def _total(queryset):
@@ -147,12 +143,7 @@ def _editable(kind, period):
 
     Los de la caja se cancelan en Ventas y los de una compra, en Compras.
     """
-    queryset = kind.model.objects.for_org(period.organization)
-    if period.restricted:
-        queryset = queryset.filter(branch=period.branch)
-    if kind.model is Income:
-        return queryset.exclude(FROM_SALES)
-    return queryset.filter(purchase__isnull=True)
+    return editable(kind.model, period)
 
 
 def _income_rows(period, movements):

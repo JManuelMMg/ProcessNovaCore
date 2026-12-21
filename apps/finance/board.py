@@ -1,16 +1,19 @@
 """Tablero de Finanzas: los hechos que el servidor entrega a las tarjetas, gráficas y detalle."""
+import calendar
 from collections import defaultdict
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from django.db.models import Q, Sum
+from django.db.models import Count, Q, Sum
 from django.db.models.functions import TruncDate
+from django.urls import reverse
+from django.utils import timezone
 
 from apps.sales.models import Sale, SalesPayment
 from apps.users.models import Branch
 
 from .models import Expense, Income
-from .scope import active, month_after
+from .scope import FROM_SALES, active, editable, month_after
 
 WINDOW_MONTHS = 6
 DETAIL_LIMIT = 2000
@@ -26,6 +29,19 @@ def window_start(month):
 
 def cents(amount):
     return int((amount * 100).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+
+
+def _payments_by_sale(organization, sale_ids):
+    """{venta: {forma de pago: lo pagado}} de las ventas que dan estas subconsultas de ids."""
+    condition = Q()
+    for ids in sale_ids:
+        condition |= Q(sale__in=ids)
+    payments = (SalesPayment.objects.for_org(organization).filter(condition)
+                .order_by().values('sale_id', 'method').annotate(total=Sum('amount')))
+    by_sale = defaultdict(dict)
+    for payment in payments:
+        by_sale[payment['sale_id']][payment['method']] = payment['total']
+    return by_sale
 
 
 def facts(period):
@@ -47,13 +63,10 @@ def facts(period):
         status='paid', created_at__date__gte=first, created_at__date__lt=until))
 
     # Las formas de pago de cada venta: las de las ventas contadas y las de las que dieron un ingreso.
-    income_sales = incomes.filter(sale__isnull=False).order_by().values('sale_id')
-    payments = (SalesPayment.objects.for_org(organization)
-                .filter(Q(sale__in=sales.order_by().values('pk')) | Q(sale__in=income_sales))
-                .order_by().values('sale_id', 'method').annotate(total=Sum('amount')))
-    by_sale = defaultdict(dict)
-    for payment in payments:
-        by_sale[payment['sale_id']][payment['method']] = payment['total']
+    by_sale = _payments_by_sale(organization, [
+        sales.order_by().values('pk'),
+        incomes.filter(sale__isnull=False).order_by().values('sale_id'),
+    ])
 
     grouped = defaultdict(int)
 
@@ -105,4 +118,167 @@ def labels(period):
         'income_types': {code: str(name) for code, name in Income.INCOME_TYPE_CHOICES},
         'methods': {code: str(name) for code, name in SalesPayment.PAYMENT_METHODS},
         'branches': names,
+    }
+
+
+def _shift(month, by):
+    """El mes 'AAAA-MM' que queda `by` meses antes (negativo) o después."""
+    year, number = divmod(int(month[:4]) * 12 + int(month[5:7]) - 1 + by, 12)
+    return f'{year:04d}-{number + 1:02d}'
+
+
+def _wanted(row, branch, category, method):
+    """Si el hecho cuenta con estos filtros: una categoría deja solo gastos; una forma de pago, solo ventas."""
+    if branch is not None and row['b'] != branch:
+        return False
+    kind = row['k']
+    if category:
+        return kind == 'e' and row['c'] == category
+    if method:
+        if kind == 'e':
+            return False
+        if kind == 'p':
+            return row['c'] == method
+        return method in row['m']
+    return True
+
+
+def summarize(facts, month, filters=None, today=None):
+    """Tarjetas y gráficas del mes a partir de los hechos. Se repite igual en finance-board-core.js."""
+    filters = filters or {}
+    branch, category, method = filters.get('branch'), filters.get('category'), filters.get('method')
+    today = today or timezone.localdate().isoformat()
+    current = today[:7] == month
+    # El mes en curso se compara con los mismos días del anterior; uno ya pasado, con el anterior completo.
+    through = int(today[8:10]) if current else 31
+    before = _shift(month, -1)
+
+    totals = {key: {'cur': 0, 'prev': 0} for key in ('entered', 'spent', 'sales')}
+    by_day, by_month = {}, {_shift(month, n): [0, 0] for n in range(1 - WINDOW_MONTHS, 1)}
+    by_category, by_method, by_branch = defaultdict(int), defaultdict(int), {}
+    empty = True
+
+    for row in facts:
+        if not _wanted(row, branch, category, method):
+            continue
+        day, kind, amount = row['d'], row['k'], row['a']
+        row_month = day[:7]
+        if kind in ('i', 'e') and row_month in by_month:
+            by_month[row_month][0 if kind == 'i' else 1] += amount
+        total = {'i': 'entered', 'e': 'spent', 'v': 'sales'}.get(kind)
+        if row_month == month:
+            if total:
+                empty = False
+                totals[total]['cur'] += amount
+            if kind in ('i', 'e'):
+                side = 0 if kind == 'i' else 1
+                by_day.setdefault(day, [0, 0])[side] += amount
+                by_branch.setdefault(row['b'], [0, 0])[side] += amount
+            if kind == 'e':
+                by_category[row['c']] += amount
+            if kind == 'p':
+                by_method[row['c']] += amount
+        elif total and row_month == before and int(day[8:10]) <= through:
+            totals[total]['prev'] += amount
+
+    def card(values, hidden):
+        return {'cur': None, 'prev': None} if hidden else dict(values)
+
+    entered, spent = totals['entered'], totals['spent']
+    left_hidden = bool(category or method)
+    cards = {
+        'entered': card(entered, bool(category)),
+        'spent': card(spent, bool(method)),
+        'left': card({'cur': entered['cur'] - spent['cur'], 'prev': entered['prev'] - spent['prev']},
+                     left_hidden),
+        'sales': card(totals['sales'], bool(category)),
+    }
+
+    year, number = int(month[:4]), int(month[5:7])
+    days = calendar.monthrange(year, number)[1]
+    if current:
+        days = min(days, through)
+    daily = []
+    for number_of_day in range(1, days + 1):
+        key = f'{month}-{number_of_day:02d}'
+        came, went = by_day.get(key, (0, 0))
+        daily.append({'d': key, 'entered': came, 'spent': went})
+
+    def ranked(amounts):
+        return [{'c': code, 'total': total}
+                for code, total in sorted(amounts.items(), key=lambda item: (-item[1], item[0]))]
+
+    return {
+        'cards': cards,
+        'daily': daily,
+        'categories': ranked(by_category),
+        'methods': ranked(by_method),
+        'months': [{'m': key, 'entered': came, 'spent': went} for key, (came, went) in by_month.items()],
+        'branches': [{'b': key, 'entered': came, 'spent': went}
+                     for key, (came, went) in sorted(by_branch.items(), key=lambda item: (item[0] is None, item[0] or 0))],
+        'empty': empty,
+    }
+
+
+def detail_rows(period):
+    """Lo del mes en renglones: las ventas de la caja juntas por día, sucursal y formas de pago; lo demás, uno por uno."""
+    limit = DETAIL_LIMIT
+    organization = period.organization
+    names = {branch.pk: branch.name for branch in Branch.objects.for_org(organization)}
+
+    def row(day, kind, cat, branch_id, concept, cents_, **extra):
+        return {'date': day, 'kind': kind, 'cat': cat, 'branch_id': branch_id,
+                'branch': names.get(branch_id, 'Sin sucursal'), 'methods': [], 'concept': concept,
+                'note': '', 'cents': cents_, 'edit_url': None, 'sales_url': None, 'count': 1, **extra}
+
+    incomes = active(period.movements(Income))
+    box = incomes.filter(FROM_SALES)
+    by_sale = _payments_by_sale(organization, [box.filter(sale__isnull=False).order_by().values('sale_id')])
+    groups = {}
+    for entry in (box.order_by().values('date', 'branch_id', 'type', 'sale_id')
+                  .annotate(total=Sum('amount'), sales=Count('pk'))):
+        methods = tuple(sorted(by_sale.get(entry['sale_id'], {})))
+        group = groups.setdefault((entry['date'], entry['branch_id'], methods), {'cents': 0, 'count': 0})
+        group['cents'] += cents(entry['total'])
+        if entry['type'] == 'sale':
+            group['count'] += entry['sales']
+
+    rows = []
+    for (day, branch_id, methods), group in sorted(
+            groups.items(), key=lambda item: (item[0][0], -1 if item[0][1] is None else item[0][1], item[0][2])):
+        sales_url = f"{reverse('sales:sale_list')}?from={day.isoformat()}&to={day.isoformat()}"
+        rows.append(row(day, 'i', 'sale', branch_id, 'Ventas de la caja', group['cents'],
+                        methods=list(methods), sales_url=sales_url, count=group['count']))
+
+    def manual(model, movements, kind, code, display, url_name):
+        # Basta con traer `limit + 1` de cada tipo: si hay más, ya se sabe que hay renglones de sobra.
+        found = list(movements.order_by('-date', '-pk')[:limit + 1])
+        can_edit = set(editable(model, period).filter(pk__in=[item.pk for item in found])
+                       .values_list('pk', flat=True))
+        for item in found:
+            rows.append(row(
+                item.date, kind, getattr(item, code), item.branch_id, getattr(item, display)(),
+                cents(item.amount), note=item.description,
+                edit_url=reverse(url_name, args=[item.pk]) if item.pk in can_edit else None))
+
+    manual(Income, incomes.exclude(FROM_SALES), 'i', 'type', 'get_type_display', 'finance:income_edit')
+    manual(Expense, active(period.movements(Expense)), 'e', 'category', 'get_category_display',
+           'finance:expense_edit')
+
+    rows.sort(key=lambda item: item['date'], reverse=True)
+    return {'rows': rows[:limit], 'capped': len(rows) > limit}
+
+
+def board(period):
+    """Todo lo que la pantalla necesita: hechos, nombres, resumen sin filtros y detalle."""
+    data = facts(period)
+    month, today = f'{period.month:%Y-%m}', period.today.isoformat()
+    return {
+        'facts': data,
+        'labels': labels(period),
+        'month': month,
+        'today': today,
+        'restricted': period.restricted,
+        'summary': summarize(data, month, None, today),
+        'detail': detail_rows(period),
     }
