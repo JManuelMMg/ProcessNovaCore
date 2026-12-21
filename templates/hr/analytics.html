@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% load money %}
+{% block title %}Análisis de recursos humanos{% endblock %}
+{% block content %}
+<a href="{% url 'hr:employee_list' %}" data-skeleton="tabla" class="back-link"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Empleados</a>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Análisis de recursos humanos</h1>
+        <p class="page-sub">Tu equipo y lo ocurrido en los últimos 30 días</p>
+    </div>
+</div>
+{% if total_employees %}
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div class="card self-start p-5">
+        <h2 class="card-title mb-3">Empleados</h2>
+        <dl class="text-sm">
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">En total</dt><dd>{{ total_employees }}</dd></div>
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Activos</dt><dd>{{ active_employees }}</dd></div>
+        </dl>
+    </div>
+    <div class="card self-start p-5">
+        <h2 class="card-title mb-3">Asistencias</h2>
+        <dl class="text-sm">
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Registradas</dt><dd>{{ total_attendances }}</dd></div>
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Con retardo</dt><dd>{{ late_attendances }}</dd></div>
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Faltas</dt><dd>{{ absent_attendances }}</dd></div>
+        </dl>
+    </div>
+    <div class="card self-start p-5">
+        <h2 class="card-title mb-3">Permisos</h2>
+        <dl class="text-sm">
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Solicitados</dt><dd>{{ total_leaves }}</dd></div>
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Por responder</dt><dd>{{ pending_leaves }}</dd></div>
+        </dl>
+    </div>
+    <div class="card self-start p-5">
+        <h2 class="card-title mb-3">Nómina</h2>
+        <dl class="text-sm">
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Sueldo neto de los periodos recientes</dt><dd>{{ total_payroll|money }}</dd></div>
+        </dl>
+    </div>
+</div>
+{% else %}
+<div class="card">
+    <div class="empty">
+        <p class="mb-4">Todavía no hay empleados.</p>
+        <a href="{% url 'hr:employee_create' %}" data-skeleton="formulario" class="btn btn-primary">Agregar un empleado</a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

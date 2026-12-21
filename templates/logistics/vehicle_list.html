@@ -1,7 +1,36 @@
 {% extends 'base.html' %}
 {% block title %}Logística - Vehículos{% endblock %}
 {% block content %}
-<div class="bg-white rounded-xl shadow-md p-8 text-center">
-    <p class="text-gray-500 text-lg mb-4">Módulo en desarrollo</p>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Vehículos</h1>
+        <p class="page-sub">Con lo que repartes y quién los maneja</p>
+    </div>
+    <a href="{% url 'logistics:vehicle_create' %}" data-skeleton="formulario" class="btn btn-primary"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Nuevo vehículo</a>
+</div>
+<div class="card overflow-x-auto">
+    {% if vehicles %}
+    <table class="tabla">
+        <thead>
+            <tr><th>Vehículo</th><th>Tipo</th><th>Estado</th><th>Conductor</th><th>Próximo mantenimiento</th></tr>
+        </thead>
+        <tbody>
+            {% for vehicle in vehicles %}
+            <tr>
+                <td><a href="{% url 'logistics:vehicle_detail' vehicle.pk %}" data-skeleton="detalle" class="row-link">{{ vehicle.name }}</a> <span class="text-gray-500">· {{ vehicle.plate }}</span></td>
+                <td data-th="Tipo">{{ vehicle.get_type_display }}</td>
+                <td data-th="Estado"><span class="pill {% if vehicle.status == 'available' %}pill-ok{% elif vehicle.status == 'maintenance' %}pill-warn{% elif vehicle.status == 'out_of_service' %}pill-err{% endif %}">{{ vehicle.get_status_display }}</span></td>
+                <td data-th="Conductor">{{ vehicle.driver_name|default:"—" }}</td>
+                <td data-th="Próximo mantenimiento">{% if vehicle.next_maintenance_date %}{{ vehicle.next_maintenance_date|date:"j \d\e F \d\e Y" }}{% else %}—{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty">
+        <p class="mb-4">Todavía no hay vehículos.</p>
+        <a href="{% url 'logistics:vehicle_create' %}" data-skeleton="formulario" class="btn btn-primary">Agregar el primero</a>
+    </div>
+    {% endif %}
 </div>
 {% endblock %}

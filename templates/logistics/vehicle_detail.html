@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% load quantities %}
+{% block title %}{{ vehicle.name }} - Vehículos{% endblock %}
+{% block content %}
+<a href="{% url 'logistics:vehicle_list' %}" data-skeleton="tabla" class="back-link"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Vehículos</a>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">{{ vehicle.name }}</h1>
+        <p class="page-sub">{{ vehicle.plate }} · {{ vehicle.get_type_display }}{% if vehicle.model %} · {{ vehicle.model }}{% endif %}{% if vehicle.year %} {{ vehicle.year }}{% endif %}</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        <span class="pill {% if vehicle.status == 'available' %}pill-ok{% elif vehicle.status == 'maintenance' %}pill-warn{% elif vehicle.status == 'out_of_service' %}pill-err{% endif %}">{{ vehicle.get_status_display }}</span>
+        <a href="{% url 'logistics:vehicle_edit' vehicle.pk %}" data-skeleton="formulario" class="btn btn-secondary">Editar</a>
+    </div>
+</div>
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div class="card self-start p-5">
+        <h2 class="card-title mb-3">Capacidad</h2>
+        <dl class="text-sm">
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Carga</dt><dd>{% if vehicle.capacity_kg %}{{ vehicle.capacity_kg|qty }} kg{% else %}—{% endif %}</dd></div>
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Volumen</dt><dd>{% if vehicle.capacity_volume %}{{ vehicle.capacity_volume|qty }} m³{% else %}—{% endif %}</dd></div>
+        </dl>
+    </div>
+    <div class="card self-start p-5">
+        <h2 class="card-title mb-3">Conductor</h2>
+        <dl class="text-sm">
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Nombre</dt><dd>{{ vehicle.driver_name|default:"—" }}</dd></div>
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Teléfono</dt><dd>{{ vehicle.driver_phone|default:"—" }}</dd></div>
+        </dl>
+    </div>
+    <div class="card self-start p-5">
+        <h2 class="card-title mb-3">Mantenimiento</h2>
+        <dl class="text-sm">
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Último</dt><dd>{% if vehicle.last_maintenance_date %}{{ vehicle.last_maintenance_date|date:"j \d\e F \d\e Y" }}{% else %}—{% endif %}</dd></div>
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Próximo</dt><dd>{% if vehicle.next_maintenance_date %}{{ vehicle.next_maintenance_date|date:"j \d\e F \d\e Y" }}{% else %}—{% endif %}</dd></div>
+        </dl>
+    </div>
+    {% if vehicle.notes %}
+    <div class="card self-start p-5">
+        <h2 class="card-title mb-3">Notas</h2>
+        <p class="whitespace-pre-line text-sm">{{ vehicle.notes }}</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

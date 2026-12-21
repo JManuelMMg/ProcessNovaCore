@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% load quantities %}
+{% block title %}Inventario - Existencias bajas{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Existencias bajas</h1>
+        <p class="page-sub">Lo que ya llegó a su mínimo o quedó por debajo</p>
+    </div>
+    {% if can.inventory_create %}
+    <a href="{% url 'inventory:stock_intake' %}" data-skeleton="formulario" class="btn btn-primary">Reabastecer</a>
+    {% endif %}
+</div>
+{% include 'inventory/_tabs.html' %}
+<div class="card overflow-x-auto">
+    {% if low_stock %}
+    <table class="tabla">
+        <thead>
+            <tr><th>Producto</th><th>Sucursal</th><th class="num">Hay</th><th class="num">Mínimo</th><th><span class="sr-only">Acciones</span></th></tr>
+        </thead>
+        <tbody>
+            {% for stock in low_stock %}
+            <tr>
+                <td><a href="{% url 'inventory:product_detail' stock.product.pk %}" data-skeleton="detalle" class="row-link">{{ stock.product.name }}</a></td>
+                <td data-th="Sucursal">{{ stock.branch.name|default:stock.location|default:"General" }}</td>
+                <td data-th="Hay" class="num"><span><span class="pill pill-err mr-2">Bajo</span>{{ stock.quantity|qty }} {{ stock.product.base_unit }}</span></td>
+                <td data-th="Mínimo" class="num">{{ stock.min_quantity|qty }} {{ stock.product.base_unit }}</td>
+                <td class="num">
+                    {% if can.inventory_create %}
+                    <a href="{% url 'inventory:stock_intake' %}?product={{ stock.product.pk }}" data-skeleton="formulario" class="btn btn-ghost">Reabastecer</a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty">
+        <p>Nada por reabastecer. Todo está por encima de su mínimo.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

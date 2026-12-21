@@ -7,9 +7,12 @@
         <h1 class="page-title">Existencias</h1>
         <p class="page-sub">Cuánto hay de cada producto por sucursal</p>
     </div>
-    {% if can.inventory_create %}
-    <a href="{% url 'inventory:stock_intake' %}" data-skeleton="formulario" class="btn btn-primary">Reabastecer</a>
-    {% endif %}
+    <div class="flex flex-wrap items-center gap-2">
+        <a href="{% url 'inventory:low_stock_alerts' %}" data-skeleton="tabla" class="btn btn-secondary">Solo las bajas</a>
+        {% if can.inventory_create %}
+        <a href="{% url 'inventory:stock_intake' %}" data-skeleton="formulario" class="btn btn-primary">Reabastecer</a>
+        {% endif %}
+    </div>
 </div>
 {% include 'inventory/_tabs.html' %}
 <div class="card overflow-x-auto">

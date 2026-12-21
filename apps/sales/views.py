@@ -987,7 +987,7 @@ def sales_analytics(request):
         day_date = today - timedelta(days=29 - i)
         day_total = sales_qs.filter(created_at__date=day_date).aggregate(Sum('total'))['total__sum'] or 0
         daily_sales.append({
-            'date': day_date.isoformat(),
+            'date': day_date,
             'total': float(day_total)
         })
 

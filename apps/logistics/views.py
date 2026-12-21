@@ -7,6 +7,7 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 from django.db.models import Sum, Count
 from core.permissions import permission_required, tenant_required
+from .forms import VehicleForm
 from .models import Shipment, Route, Carrier, Order, OrderItem, Vehicle
 from apps.inventory.models import Product
 from apps.inventory.services import StockError, lock_stock, move_stock
@@ -102,26 +103,14 @@ def vehicle_detail(request, pk):
 @tenant_required
 @permission_required('logistics')
 def vehicle_create(request):
-    if request.method == 'POST':
-        vehicle = Vehicle.objects.create(
-            organization=request.organization,
-            name=request.POST.get('name'),
-            plate=request.POST.get('plate'),
-            type=request.POST.get('type'),
-            status=request.POST.get('status'),
-            capacity_kg=request.POST.get('capacity_kg') or None,
-            capacity_volume=request.POST.get('capacity_volume') or None,
-            model=request.POST.get('model'),
-            year=request.POST.get('year') or None,
-            driver_name=request.POST.get('driver_name'),
-            driver_phone=request.POST.get('driver_phone'),
-            last_maintenance_date=request.POST.get('last_maintenance_date') or None,
-            next_maintenance_date=request.POST.get('next_maintenance_date') or None,
-            notes=request.POST.get('notes')
-        )
+    form = VehicleForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        vehicle = form.save(commit=False)
+        vehicle.organization = request.organization
+        vehicle.save()
         messages.success(request, 'Vehículo creado exitosamente!')
         return redirect('logistics:vehicle_detail', pk=vehicle.pk)
-    return render(request, 'logistics/vehicle_form.html', {'editing': False})
+    return render(request, 'logistics/vehicle_form.html', {'form': form, 'editing': False})
 
 
 @login_required
@@ -129,24 +118,12 @@ def vehicle_create(request):
 @permission_required('logistics')
 def vehicle_edit(request, pk):
     vehicle = get_object_or_404(Vehicle.objects.for_org(request.organization), pk=pk)
-    if request.method == 'POST':
-        vehicle.name = request.POST.get('name')
-        vehicle.plate = request.POST.get('plate')
-        vehicle.type = request.POST.get('type')
-        vehicle.status = request.POST.get('status')
-        vehicle.capacity_kg = request.POST.get('capacity_kg') or None
-        vehicle.capacity_volume = request.POST.get('capacity_volume') or None
-        vehicle.model = request.POST.get('model')
-        vehicle.year = request.POST.get('year') or None
-        vehicle.driver_name = request.POST.get('driver_name')
-        vehicle.driver_phone = request.POST.get('driver_phone')
-        vehicle.last_maintenance_date = request.POST.get('last_maintenance_date') or None
-        vehicle.next_maintenance_date = request.POST.get('next_maintenance_date') or None
-        vehicle.notes = request.POST.get('notes')
-        vehicle.save()
+    form = VehicleForm(request.POST or None, instance=vehicle)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
         messages.success(request, 'Vehículo actualizado exitosamente!')
         return redirect('logistics:vehicle_detail', pk=vehicle.pk)
-    return render(request, 'logistics/vehicle_form.html', {'editing': True, 'vehicle': vehicle})
+    return render(request, 'logistics/vehicle_form.html', {'form': form, 'editing': True, 'vehicle': vehicle})
 
 
 @login_required

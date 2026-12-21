@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% load money quantities %}
+{% block title %}Análisis de ventas{% endblock %}
+{% block content %}
+<a href="{% url 'sales:sale_list' %}" data-skeleton="tabla" class="back-link"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Ventas</a>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Análisis de ventas</h1>
+        <p class="page-sub">Ventas cobradas en los últimos 30 días</p>
+    </div>
+</div>
+{% if count_month %}
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div class="card self-start p-5">
+        <h2 class="card-title mb-3">Lo vendido</h2>
+        <dl class="text-sm">
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Hoy · {{ count_today }} venta{{ count_today|pluralize }}</dt><dd>{{ total_today|money }}</dd></div>
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Últimos 7 días · {{ count_week }} venta{{ count_week|pluralize }}</dt><dd>{{ total_week|money }}</dd></div>
+            <div class="mt-1 flex justify-between gap-3 border-t border-line py-2 text-base font-bold"><dt>Últimos 30 días · {{ count_month }} venta{{ count_month|pluralize }}</dt><dd>{{ total_month|money }}</dd></div>
+            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Venta promedio</dt><dd>{{ avg_order_value|money }}</dd></div>
+        </dl>
+    </div>
+
+    <div class="card self-start overflow-x-auto">
+        <h2 class="card-title px-4 py-3">Por sucursal</h2>
+        <table class="tabla">
+            <thead><tr><th>Sucursal</th><th class="num">Vendido</th></tr></thead>
+            <tbody>
+                {% for row in sales_by_branch %}
+                <tr><td class="font-semibold">{{ row.branch_name }}</td><td data-th="Vendido" class="num">{{ row.total|money }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card self-start overflow-x-auto">
+        <h2 class="card-title px-4 py-3">Lo más vendido</h2>
+        <table class="tabla">
+            <thead><tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Vendido</th></tr></thead>
+            <tbody>
+                {% for row in top_products %}
+                <tr>
+                    <td class="font-semibold">{{ row.product__name }}</td>
+                    <td data-th="Cantidad" class="num">{{ row.total_quantity|qty }} {{ row.product__base_unit }}</td>
+                    <td data-th="Vendido" class="num">{{ row.total_revenue|money }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card self-start overflow-x-auto">
+        <h2 class="card-title px-4 py-3">Día por día</h2>
+        <table class="tabla">
+            <thead><tr><th>Día</th><th class="num">Vendido</th></tr></thead>
+            <tbody>
+                {% for day in daily_sales reversed %}
+                {% if day.total %}
+                <tr><td>{{ day.date|date:"l j \d\e F" }}</td><td data-th="Vendido" class="num">{{ day.total|money }}</td></tr>
+                {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card">
+    <div class="empty">
+        <p class="mb-4">Todavía no hay ventas en los últimos 30 días.</p>
+        <a href="{% url 'sales:pos' %}" data-skeleton="caja" class="btn btn-primary">Abrir la caja</a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

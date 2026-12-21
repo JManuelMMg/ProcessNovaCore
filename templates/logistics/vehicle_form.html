@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}{% if editing %}Editar {{ vehicle.name }}{% else %}Nuevo vehículo{% endif %}{% endblock %}
+{% block content %}
+{% if editing %}
+<a href="{% url 'logistics:vehicle_detail' vehicle.pk %}" data-skeleton="detalle" class="back-link"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>{{ vehicle.name }}</a>
+{% else %}
+<a href="{% url 'logistics:vehicle_list' %}" data-skeleton="tabla" class="back-link"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Vehículos</a>
+{% endif %}
+<div class="page-head"><h1 class="page-title">{% if editing %}Editar vehículo{% else %}Nuevo vehículo{% endif %}</h1></div>
+<div class="card max-w-3xl p-5">
+    <form method="post" class="space-y-4">
+        {% csrf_token %}
+        {% if form.errors %}<div class="alert alert-error" role="alert">Revisa los campos marcados.</div>{% endif %}
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {% for field in form %}
+            <div{% if field.name == 'notes' %} class="md:col-span-2"{% endif %}>
+                <label for="{{ field.id_for_label }}" class="label">{{ field.label }}</label>
+                {{ field }}
+                {% for e in field.errors %}<p class="mt-1 text-sm text-err" role="alert">{{ e }}</p>{% endfor %}
+            </div>
+            {% endfor %}
+        </div>
+        <div class="flex flex-wrap justify-end gap-2">
+            <a href="{% if editing %}{% url 'logistics:vehicle_detail' vehicle.pk %}{% else %}{% url 'logistics:vehicle_list' %}{% endif %}" class="btn btn-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-primary">Guardar vehículo</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
