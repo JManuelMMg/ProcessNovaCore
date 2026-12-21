@@ -1,0 +1,74 @@
+[
+  {
+    "key": "entered",
+    "cur": 18000,
+    "prev": 8000,
+    "value": "$180.00",
+    "delta": "▲ 125 % contra el mes anterior",
+    "tone": "good"
+  },
+  {
+    "key": "spent",
+    "cur": 6500,
+    "prev": 4000,
+    "value": "$65.00",
+    "delta": "▲ 63 % contra el mes anterior",
+    "tone": "bad"
+  },
+  {
+    "key": "spent",
+    "cur": 3000,
+    "prev": 4000,
+    "value": "$30.00",
+    "delta": "▼ 25 % contra el mes anterior",
+    "tone": "good"
+  },
+  {
+    "key": "left",
+    "cur": 4000,
+    "prev": 8000,
+    "value": "$40.00",
+    "delta": "▼ 50 % contra el mes anterior",
+    "tone": "bad"
+  },
+  {
+    "key": "left",
+    "cur": -500,
+    "prev": 1000,
+    "value": "−$5.00",
+    "delta": "▼ 150 % contra el mes anterior",
+    "tone": "bad"
+  },
+  {
+    "key": "sales",
+    "cur": 2,
+    "prev": 1,
+    "value": "2",
+    "delta": "▲ 100 % contra el mes anterior",
+    "tone": "good"
+  },
+  {
+    "key": "entered",
+    "cur": 5000,
+    "prev": 0,
+    "value": "$50.00",
+    "delta": "—",
+    "tone": "flat"
+  },
+  {
+    "key": "entered",
+    "cur": 5000,
+    "prev": 5000,
+    "value": "$50.00",
+    "delta": "Sin cambio contra el mes anterior",
+    "tone": "flat"
+  },
+  {
+    "key": "spent",
+    "cur": null,
+    "prev": null,
+    "value": "—",
+    "delta": "",
+    "tone": "flat"
+  }
+]

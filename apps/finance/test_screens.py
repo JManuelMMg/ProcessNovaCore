@@ -1,4 +1,6 @@
 """Pantallas de Finanzas: resumen del mes, gastos, ingresos y facturas."""
+import json
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -10,7 +12,7 @@ from apps.users.testing import TenantTestCase
 
 from . import cfdi
 from .models import Expense, Income, Invoice
-from .templatetags.money import money
+from .templatetags.money import cents, money
 
 D = Decimal
 
@@ -59,6 +61,12 @@ class MoneyFilterTests(TenantTestCase):
         self.assertEqual(money(D('-5')), '−$5.00')
         self.assertEqual(money(0), '$0.00')
         self.assertEqual(money(None), '$0.00')
+
+    def test_cents_are_written_as_pesos(self):
+        self.assertEqual(cents(430000), '$4,300.00')
+        self.assertEqual(cents(-500), '−$5.00')
+        self.assertEqual(cents(5), '$0.05')
+        self.assertEqual(cents(None), '$0.00')
 
 
 class SummaryTests(MoneyCase):
@@ -328,3 +336,116 @@ class NoStampTests(TenantTestCase):
                 response, reverse('finance:invoice_detail', args=[invoice.pk]),
                 fetch_redirect_response=False)
         self.assertEqual(Invoice.objects.count(), 1)
+
+
+class BoardScreenTests(MoneyCase):
+    def page(self, query='', user=None):
+        response = self.client.get(reverse('finance:dashboard') + query)
+        self.assertEqual(response.status_code, 200)
+        return response
+
+    def payload(self, response):
+        match = re.search(
+            r'<script id="board-data" type="application/json">(.*?)</script>',
+            response.content.decode(), re.S)
+        self.assertIsNotNone(match, 'falta el JSON del tablero en la página')
+        return json.loads(match.group(1))
+
+    def test_summary_context_keys_survive_and_board_is_added(self):
+        self.expense('30')
+        context = self.page().context
+        for key in ('sales', 'other', 'entered', 'spent', 'left', 'categories', 'by_branch', 'period'):
+            self.assertIn(key, context)
+        self.assertIn('board', context)
+        self.assertEqual(context['board']['summary']['cards']['spent']['cur'], 3000)
+
+    def test_cards_match_the_expense_and_income_tabs(self):
+        self.paid_sale()
+        self.income('50')
+        self.expense('30')
+        cards = self.page().context['board']['summary']['cards']
+        income_total = self.client.get(reverse('finance:income_list')).context['total']
+        expense_total = self.client.get(reverse('finance:expense_list')).context['total']
+        self.assertEqual((cards['entered']['cur'], cards['spent']['cur']),
+                         (int(income_total * 100), int(expense_total * 100)))
+        self.assertEqual((cards['entered']['cur'], cards['spent']['cur'], cards['left']['cur'], cards['sales']['cur']),
+                         (15000, 3000, 12000, 1))
+
+    def test_cards_are_written_in_the_page_without_javascript(self):
+        self.income('50')
+        self.expense('30')
+        response = self.page()
+        self.assertContains(response, '$50.00')
+        self.assertContains(response, '$30.00')
+        self.assertContains(response, '$20.00')
+        self.assertContains(response, 'Quedó')
+
+    def test_board_data_is_in_the_page_and_json_is_safe(self):
+        hostile = '<img src=x onerror=alert(1)>'
+        sneaky = '</script><script>alert(1)</script>'
+        Branch.objects.filter(pk=self.loma.pk).update(name=hostile)
+        self.expense('30', description=sneaky)
+        self.expense('20', branch=self.loma, description=hostile)
+        response = self.page()
+        self.assertContains(response, 'id="board-data"')
+        self.assertNotContains(response, hostile)
+        self.assertNotContains(response, sneaky)
+        data = self.payload(response)
+        self.assertEqual(data['labels']['branches'][str(self.loma.pk)], hostile)
+        self.assertEqual(data['month'], f'{self.today:%Y-%m}')
+        self.assertEqual(sorted(row['b'] for row in data['facts']), sorted([self.branch.pk, self.loma.pk]))
+
+    def test_manager_payload_has_no_other_branch(self):
+        self.expense('30')
+        self.expense('20', branch=self.loma)
+        org, foreign = self.foreign_org()
+        Expense.objects.create(
+            organization=org, category='rent', amount=D('999'), date=self.today, branch=foreign)
+        self.manager_in(self.loma)
+        response = self.page()
+        data = self.payload(response)
+        self.assertEqual({row['b'] for row in data['facts']}, {self.loma.pk})
+        self.assertEqual(set(data['labels']['branches']), {str(self.loma.pk), 'null'})
+        self.assertTrue(data['restricted'])
+        self.assertFalse(data['branchesChart'])
+        self.assertNotContains(response, 'Ajena')
+        self.assertNotIn('Matriz', json.dumps(data))
+
+    def test_branches_chart_only_for_an_admin_looking_at_all_branches(self):
+        self.expense('30')
+        self.assertTrue(self.payload(self.page())['branchesChart'])
+        self.assertFalse(self.payload(self.page(f'?sucursal={self.loma.pk}'))['branchesChart'])
+
+    def test_empty_month_renders_an_empty_state(self):
+        response = self.page()
+        self.assertContains(response, 'Todavía no hay movimientos este mes')
+        self.assertEqual(response.context['board']['summary']['cards']['entered']['cur'], 0)
+        self.assertTrue(response.context['board']['summary']['empty'])
+
+    def test_no_javascript_view_has_all_fallback_tables(self):
+        self.paid_sale()
+        self.expense('30')
+        self.expense('20', 'merchandise', branch=self.loma)
+        response = self.page()
+        for caption in ('Día por día', 'Gastos por categoría', 'Últimos 6 meses', 'Cómo te pagan', 'Por sucursal'):
+            self.assertContains(response, caption)
+        for text in ('Renta', 'Mercancía', 'La Loma', 'Matriz', '$30.00', '$20.00'):
+            self.assertContains(response, text)
+
+    def test_detail_lists_every_movement_with_data_attributes(self):
+        self.expense('30', description='Renta de diciembre')
+        response = self.page()
+        self.assertContains(response, 'data-kind="e"')
+        self.assertContains(response, 'data-cat="rent"')
+        self.assertContains(response, f'data-branch="{self.branch.pk}"')
+        self.assertContains(response, 'data-cents="3000"')
+        self.assertContains(response, 'Renta de diciembre')
+
+    def test_detail_cap_shows_a_notice(self):
+        from unittest import mock
+        from . import board
+        for _ in range(3):
+            self.expense('1')
+        with mock.patch.object(board, 'DETAIL_LIMIT', 2):
+            response = self.page()
+        self.assertContains(response, 'Se muestran los 2 movimientos más recientes')
