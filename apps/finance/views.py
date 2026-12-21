@@ -15,6 +15,7 @@ from apps.users.models import Branch
 from .models import Invoice, Income, Expense, Payment
 from .forms import ExpenseForm, IncomeForm, InvoiceFromSaleForm
 from .scope import FROM_SALES, Period, active, editable, limit
+from . import board as finance_board
 from . import cfdi as cfdi_service
 
 
@@ -55,9 +56,21 @@ def dashboard(request):
         for code, total in expenses.values_list('category')
         .annotate(total=Sum('amount')).order_by('-total')
     ]
+    board = finance_board.board(period)
+    for row in board['detail']['rows']:
+        row['methods_text'] = ', '.join(board['labels']['methods'].get(code, code) for code in row['methods'])
     return render(request, 'finance/dashboard.html', {
         'period': period,
         'base_url': '',
+        'board': board,
+        'board_cards': finance_board.card_rows(board['summary']['cards']),
+        'board_tables': finance_board.tables(board['summary'], board['labels']),
+        'board_payload': {
+            'facts': board['facts'], 'labels': board['labels'], 'month': board['month'],
+            'today': board['today'], 'restricted': board['restricted'],
+            'branchesChart': not period.one_branch and len(period.branches) > 1,
+        },
+        'detail_limit': finance_board.DETAIL_LIMIT,
         'sales': sales,
         'other': entered - sales,
         'entered': entered,

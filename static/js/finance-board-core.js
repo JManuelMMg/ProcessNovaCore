@@ -168,6 +168,35 @@
         return `${rounded < 0 ? MINUS : ''}$${pesos}.${pad2(abs % 100)}`;
     }
 
+    const CARD_LABELS = { entered: 'Entró', spent: 'Salió', left: 'Quedó', sales: 'Ventas' };
+
+    // Una tarjeta como se ve: título, cifra, cambio y tono. Es la misma regla que card_view en board.py.
+    function cardView(key, cur, prev) {
+        const view = { key, label: CARD_LABELS[key], value: '—', delta: '', tone: 'flat', negative: false };
+        if (cur === null || cur === undefined) return view;
+        view.value = key === 'sales' ? String(cur) : formatMoney(cur);
+        view.negative = key === 'left' && cur < 0;
+        const change = percentChange(cur, prev);
+        if (change === null) {
+            view.delta = '—';
+            return view;
+        }
+        const shown = Math.floor(Math.abs(change) + 0.5);
+        if (shown === 0) {
+            view.delta = 'Sin cambio contra el mes anterior';
+            return view;
+        }
+        const up = change > 0;
+        view.delta = `${up ? '▲' : '▼'} ${shown} % contra el mes anterior`;
+        // Gastar más es malo; en lo demás, subir es bueno.
+        view.tone = up !== (key === 'spent') ? 'good' : 'bad';
+        return view;
+    }
+
+    function cardRows(cards) {
+        return ['entered', 'spent', 'left', 'sales'].map((key) => cardView(key, cards[key].cur, cards[key].prev));
+    }
+
     function plain(text) {
         return String(text === null || text === undefined ? '' : text)
             .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -234,7 +263,7 @@
     }
 
     const FinanceBoardCore = {
-        summarize, percentChange, toggleFilter, formatMoney, filterRows, sortRows, pageRows, toCsv,
+        summarize, percentChange, toggleFilter, formatMoney, cardView, cardRows, filterRows, sortRows, pageRows, toCsv,
     };
 
     if (typeof module !== 'undefined' && module.exports) {

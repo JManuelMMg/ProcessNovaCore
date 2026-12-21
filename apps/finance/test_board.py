@@ -261,3 +261,48 @@ class DetailTests(BoardCase):
         self.assertEqual(data['labels'], board.labels(self.period()))
         self.assertEqual(data['summary']['cards']['spent']['cur'], 3000)
         self.assertEqual(len(data['detail']['rows']), 1)
+
+
+# Los mismos casos que tests/js/finance_board.test.js: la tarjeta se ve igual con o sin JavaScript.
+CARD_CASES = json.loads((settings.BASE_DIR / 'tests' / 'card_cases.json').read_text(encoding='utf-8'))
+
+
+class CardViewTests(SimpleTestCase):
+    def test_card_text_and_tone(self):
+        for case in CARD_CASES:
+            with self.subTest(**{k: case[k] for k in ('key', 'cur', 'prev')}):
+                card = board.card_view(case['key'], case['cur'], case['prev'])
+                self.assertEqual(
+                    (card['value'], card['delta'], card['tone']), (case['value'], case['delta'], case['tone']))
+
+    def test_label_and_negative_flag(self):
+        self.assertEqual(board.card_view('left', -500, 1000)['label'], 'Quedó')
+        self.assertTrue(board.card_view('left', -500, 1000)['negative'])
+        self.assertFalse(board.card_view('left', 0, 1000)['negative'])
+        self.assertEqual([card['label'] for card in board.card_rows(shared_cases()[0]['expected']['cards'])],
+                         ['Entró', 'Salió', 'Quedó', 'Ventas'])
+
+
+class TablesTests(SimpleTestCase):
+    def test_text_tables_use_the_names_and_keep_every_figure(self):
+        expected = shared_cases()[0]['expected']
+        names = {
+            'categories': {'rent': 'Renta', 'merchandise': 'Mercancía'},
+            'methods': {'cash': 'Efectivo', 'card_debit': 'Tarjeta débito'},
+            'branches': {'1': 'Matriz', '2': 'La Loma', 'null': 'Sin sucursal'},
+        }
+        tables = board.tables(expected, names)
+        self.assertEqual(tables['categories'], [{'label': 'Renta', 'total': 4000}, {'label': 'Mercancía', 'total': 2500}])
+        self.assertEqual(tables['methods'][1], {'label': 'Tarjeta débito', 'total': 3000})
+        self.assertEqual(tables['branches'][0], {'label': 'Matriz', 'entered': 15000, 'spent': 4000, 'left': 11000})
+        self.assertEqual(len(tables['daily']), 20)
+        self.assertEqual(tables['daily'][4], {'day': 5, 'entered': 15000, 'spent': 4000})
+        self.assertEqual(tables['months'][-1], {'label': 'dic 2026', 'entered': 18000, 'spent': 6500})
+        self.assertEqual(len(tables['months']), 6)
+
+    def test_unknown_codes_and_the_unassigned_branch_still_get_a_name(self):
+        summary = {'daily': [], 'months': [], 'categories': [{'c': 'raro', 'total': 1}], 'methods': [],
+                   'branches': [{'b': None, 'entered': 0, 'spent': 5}]}
+        tables = board.tables(summary, {'categories': {}, 'methods': {}, 'branches': {'null': 'Sin sucursal'}})
+        self.assertEqual(tables['categories'][0]['label'], 'raro')
+        self.assertEqual(tables['branches'][0]['label'], 'Sin sucursal')

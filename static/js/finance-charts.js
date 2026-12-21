@@ -55,10 +55,10 @@
             if (!(item.total > 0)) continue;
             const fraction = item.total / total;
             if (fraction >= 1) {
-                const ring = (radius, sweep) => `M${outer - radius},${outer}`
+                const circle = (radius, sweep) => `M${outer - radius},${outer}`
                     + `A${radius},${radius} 0 1 ${sweep} ${outer + radius},${outer}`
                     + `A${radius},${radius} 0 1 ${sweep} ${outer - radius},${outer}Z`;
-                arcs.push({ c: item.c, d: ring(outer, 1) + ring(inner, 0), fraction });
+                arcs.push({ c: item.c, d: circle(outer, 1) + circle(inner, 0), fraction });
                 continue;
             }
             const end = start + fraction * 2 * Math.PI;
@@ -271,6 +271,7 @@
         element.setAttribute('aria-pressed', String(pressed));
         element.setAttribute('aria-label', label);
         element.setAttribute('class', 'chart-hit');
+        element.setAttribute('data-code', String(code));
         element.style.cursor = 'pointer';
         const select = () => { if (opts.onSelect) opts.onSelect(code); };
         element.addEventListener('click', select);

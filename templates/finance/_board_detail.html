@@ -1,0 +1,67 @@
+{% load money %}
+{# El detalle del mes. Cada renglón lleva sus datos en atributos data-*: finance-board.js filtra, ordena y pagina sin pedir nada al servidor. #}
+<section class="card board-card" id="board-detail" data-detail>
+    <div class="board-detail-head">
+        <h2 class="card-title">Detalle</h2>
+        <div class="board-tools" data-tools hidden>
+            <label for="board-q" class="sr-only">Buscar en el detalle</label>
+            <input id="board-q" type="search" class="field board-search" placeholder="Buscar concepto o sucursal" autocomplete="off">
+            <label for="board-sort" class="sr-only">Ordenar por</label>
+            <select id="board-sort" class="field board-sort">
+                <option value="date:desc">Más recientes primero</option>
+                <option value="date:asc">Más antiguos primero</option>
+                <option value="cents:desc">Monto, de mayor a menor</option>
+                <option value="cents:asc">Monto, de menor a mayor</option>
+                <option value="concept:asc">Concepto, de la A a la Z</option>
+                <option value="branch:asc">Sucursal, de la A a la Z</option>
+                <option value="kind:asc">Tipo: salidas, luego entradas</option>
+            </select>
+            <button type="button" class="btn btn-secondary" id="board-csv">Descargar CSV</button>
+        </div>
+    </div>
+    {% if board.detail.capped %}
+    <p class="page-sub board-capped">Se muestran los {{ detail_limit }} movimientos más recientes de este mes.</p>
+    {% endif %}
+    <div class="overflow-x-auto">
+        <table class="tabla" id="board-detail-table">
+            <thead>
+                <tr>
+                    <th scope="col" data-sort-head="date"><button type="button" class="th-sort" data-sort="date">Fecha</button></th>
+                    <th scope="col" data-sort-head="kind"><button type="button" class="th-sort" data-sort="kind">Tipo</button></th>
+                    <th scope="col" data-sort-head="concept"><button type="button" class="th-sort" data-sort="concept">Concepto</button></th>
+                    <th scope="col" data-sort-head="branch"><button type="button" class="th-sort" data-sort="branch">Sucursal</button></th>
+                    <th scope="col" class="num" data-sort-head="cents"><button type="button" class="th-sort" data-sort="cents">Monto</button></th>
+                    <th scope="col"><span class="sr-only">Acciones</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in board.detail.rows %}
+                <tr data-kind="{{ row.kind }}" data-cat="{{ row.cat }}" data-branch="{{ row.branch_id|default_if_none:'' }}" data-methods="{{ row.methods|join:',' }}" data-date="{{ row.date|date:'Y-m-d' }}" data-cents="{{ row.cents }}">
+                    <td data-th="Fecha">{{ row.date|date:"j M"|lower }}</td>
+                    <td data-th="Tipo"><span class="pill {% if row.kind == 'i' %}pill-ok{% else %}pill-err{% endif %}">{% if row.kind == 'i' %}Entró{% else %}Salió{% endif %}</span></td>
+                    <td>
+                        <span class="font-semibold" data-concept>{{ row.concept }}</span>
+                        {% if row.sales_url %}<span class="block text-gray-500" data-note>{{ row.count }} venta{{ row.count|pluralize }}{% if row.methods_text %} · {{ row.methods_text }}{% endif %}</span>
+                        {% elif row.note %}<span class="block text-gray-500" data-note>{{ row.note }}</span>{% endif %}
+                    </td>
+                    <td data-th="Sucursal" data-branch-name>{{ row.branch }}</td>
+                    <td data-th="Monto" class="num font-semibold{% if row.kind == 'e' or row.cents < 0 %} text-err{% endif %}">{% if row.kind == 'e' %}−{% endif %}{{ row.cents|cents }}</td>
+                    <td class="num">
+                        {% if row.sales_url %}<a href="{{ row.sales_url }}" class="row-link">Ver ventas</a>
+                        {% elif row.edit_url %}<a href="{{ row.edit_url }}?{{ period.query }}" class="row-link">Corregir</a>{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="board-pager" data-pager hidden>
+        <p class="page-sub" data-count></p>
+        <div class="flex items-center gap-2">
+            <button type="button" class="btn btn-secondary" data-prev>Anterior</button>
+            <span class="page-sub" data-page></span>
+            <button type="button" class="btn btn-secondary" data-next>Siguiente</button>
+        </div>
+    </div>
+    <p class="empty board-no-match" data-no-match hidden>Ningún movimiento coincide con lo que elegiste.</p>
+</section>

@@ -14,6 +14,7 @@ from apps.users.models import Branch
 
 from .models import Expense, Income
 from .scope import FROM_SALES, active, editable, month_after
+from .templatetags.money import cents as pesos
 
 WINDOW_MONTHS = 6
 DETAIL_LIMIT = 2000
@@ -281,4 +282,60 @@ def board(period):
         'restricted': period.restricted,
         'summary': summarize(data, month, None, today),
         'detail': detail_rows(period),
+    }
+
+
+MONTHS_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+CARD_LABELS = {'entered': 'Entró', 'spent': 'Salió', 'left': 'Quedó', 'sales': 'Ventas'}
+
+
+def percent_change(cur, prev):
+    """Cuánto cambió contra el período anterior, en %. None si no hay con qué comparar."""
+    if cur is None or prev is None or prev == 0:
+        return None
+    return (cur - prev) * 100 / abs(prev)
+
+
+def card_view(key, cur, prev):
+    """Una tarjeta como se ve: título, cifra, cambio y su tono. Se repite igual en finance-board-core.js."""
+    view = {'key': key, 'label': CARD_LABELS[key], 'value': '—', 'delta': '', 'tone': 'flat', 'negative': False}
+    if cur is None:
+        return view
+    view['value'] = str(cur) if key == 'sales' else pesos(cur)
+    view['negative'] = key == 'left' and cur < 0
+    change = percent_change(cur, prev)
+    if change is None:
+        view['delta'] = '—'
+        return view
+    shown = int(abs(change) + 0.5)
+    if shown == 0:
+        view['delta'] = 'Sin cambio contra el mes anterior'
+        return view
+    up = change > 0
+    view['delta'] = f"{'▲' if up else '▼'} {shown} % contra el mes anterior"
+    # Gastar más es malo; en lo demás, subir es bueno.
+    view['tone'] = 'good' if up != (key == 'spent') else 'bad'
+    return view
+
+
+def card_rows(cards):
+    return [card_view(key, cards[key]['cur'], cards[key]['prev']) for key in ('entered', 'spent', 'left', 'sales')]
+
+
+def tables(summary, names):
+    """Lo mismo que dibujan las gráficas, como tablas de texto (sin JavaScript y para lector de pantalla)."""
+    def named(group, code):
+        return names[group].get(code, code)
+
+    return {
+        'daily': [{'day': int(row['d'][8:10]), 'entered': row['entered'], 'spent': row['spent']}
+                  for row in summary['daily']],
+        'categories': [{'label': named('categories', row['c']), 'total': row['total']}
+                       for row in summary['categories']],
+        'methods': [{'label': named('methods', row['c']), 'total': row['total']} for row in summary['methods']],
+        'months': [{'label': f"{MONTHS_ES[int(row['m'][5:7]) - 1]} {row['m'][:4]}",
+                    'entered': row['entered'], 'spent': row['spent']} for row in summary['months']],
+        'branches': [{'label': names['branches'].get('null' if row['b'] is None else str(row['b']), 'Sin sucursal'),
+                      'entered': row['entered'], 'spent': row['spent'], 'left': row['entered'] - row['spent']}
+                     for row in summary['branches']],
     }

@@ -1,43 +1,146 @@
 {% extends 'base.html' %}
-{% load money %}
+{% load money static %}
 {% block title %}Finanzas{% endblock %}
 {% block content %}
 {% include 'finance/_head.html' %}
-<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-    <div class="card self-start p-5">
-        <h2 class="card-title mb-3">La cuenta del mes</h2>
-        <dl class="text-sm">
-            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Ventas de la caja</dt><dd>{{ sales|money }}</dd></div>
-            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Otros ingresos</dt><dd>{{ other|money }}</dd></div>
-            <div class="mt-1 flex justify-between gap-3 border-t border-line py-2 text-base font-bold"><dt>Entró</dt><dd>{{ entered|money }}</dd></div>
-            {% for label, total in categories %}
-            <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">{{ label }}</dt><dd>{{ total|money }}</dd></div>
-            {% empty %}
-            <div class="py-1 text-gray-500"><dt>Todavía no hay gastos anotados este mes.</dt></div>
-            {% endfor %}
-            <div class="mt-1 flex justify-between gap-3 border-t border-line py-2 text-base font-bold"><dt>Salió</dt><dd>{{ spent|money }}</dd></div>
-            <div class="mt-2 flex justify-between gap-3 rounded-[10px] px-3 py-3 text-lg font-bold {% if left < 0 %}bg-err-bg text-err{% else %}bg-brand-soft{% endif %}"><dt>Quedó</dt><dd>{{ left|money }}</dd></div>
-        </dl>
-        <p class="page-sub mt-3">Dinero que entró menos dinero que salió. No es la ganancia por producto.</p>
+{# El servidor pinta todo (tarjetas, tablas de texto, detalle); finance-board.js lo vuelve interactivo. #}
+<div id="board" class="board">
+    <div id="board-chips" class="board-chips">
+        <p id="board-hint" class="page-sub" hidden>Haz clic en una porción, una barra o una fila para filtrar todo el tablero. Otro clic lo quita.</p>
+    </div>
+    <p id="board-live" class="sr-only" role="status" aria-live="polite"></p>
+
+    <section class="board-kpis" aria-label="Totales del mes">
+        {% for card in board_cards %}
+        <div class="card kpi" data-kpi="{{ card.key }}">
+            <p class="kpi-label">{{ card.label }}</p>
+            <p class="kpi-value{% if card.negative %} kpi-neg{% endif %}{% if card.value == '—' %} kpi-off{% endif %}" data-value>{{ card.value }}</p>
+            <p class="kpi-delta kpi-{{ card.tone }}" data-delta>{{ card.delta }}</p>
+        </div>
+        {% endfor %}
+    </section>
+
+    <div id="board-empty" class="card empty"{% if not board.summary.empty %} hidden{% endif %}>
+        <p class="font-semibold text-ink">Todavía no hay movimientos este mes.</p>
+        <p>Cuando haya ventas, gastos o ingresos, aquí verás las gráficas.</p>
     </div>
 
-    {% if by_branch %}
-    <div class="card self-start overflow-x-auto">
-        <h2 class="card-title px-4 py-3">Por sucursal</h2>
-        <table class="tabla">
-            <thead><tr><th>Sucursal</th><th class="num">Entró</th><th class="num">Salió</th><th class="num">Quedó</th></tr></thead>
-            <tbody>
-                {% for row in by_branch %}
-                <tr>
-                    <td class="font-semibold">{{ row.name }}</td>
-                    <td data-th="Entró" class="num">{{ row.entered|money }}</td>
-                    <td data-th="Salió" class="num">{{ row.spent|money }}</td>
-                    <td data-th="Quedó" class="num">{{ row.left|money }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <div id="board-body"{% if board.summary.empty %} hidden{% endif %}>
+        <div class="board-grid board-grid-main">
+            <section class="card board-card" data-chart="daily">
+                <h2 class="card-title">Día por día</h2>
+                <p class="chart-legend" aria-hidden="true"><span data-series="entered"><i class="lg lg-in"></i>Entró</span><span data-series="spent"><i class="lg lg-out"></i>Salió</span></p>
+                <div class="chart-host" data-host></div>
+                <details class="board-table" open>
+                    <summary>Ver como tabla</summary>
+                    <div class="overflow-x-auto">
+                        <table class="tabla" data-table="daily">
+                            <caption class="sr-only">Día por día</caption>
+                            <thead><tr><th>Día</th><th class="num">Entró</th><th class="num">Salió</th></tr></thead>
+                            <tbody>
+                                {% for row in board_tables.daily %}
+                                <tr><td data-th="Día">{{ row.day }}</td><td data-th="Entró" class="num">{{ row.entered|cents }}</td><td data-th="Salió" class="num">{{ row.spent|cents }}</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </section>
+
+            <section class="card board-card" data-chart="categories">
+                <h2 class="card-title">En qué se fue el dinero</h2>
+                <div class="chart-host chart-host-donut" data-host></div>
+                <ul class="board-rows" data-list></ul>
+                <details class="board-table" open>
+                    <summary>Ver como tabla</summary>
+                    <div class="overflow-x-auto">
+                        <table class="tabla" data-table="categories">
+                            <caption class="sr-only">Gastos por categoría</caption>
+                            <thead><tr><th>Categoría</th><th class="num">Salió</th></tr></thead>
+                            <tbody>
+                                {% for row in board_tables.categories %}
+                                <tr><td data-th="Categoría">{{ row.label }}</td><td data-th="Salió" class="num">{{ row.total|cents }}</td></tr>
+                                {% empty %}
+                                <tr><td>Todavía no hay gastos anotados este mes.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </section>
+        </div>
+
+        <div class="board-grid board-grid-side">
+            <section class="card board-card" data-chart="months">
+                <h2 class="card-title">Últimos 6 meses</h2>
+                <p class="chart-legend" aria-hidden="true"><span data-series="entered"><i class="lg lg-in"></i>Entró</span><span data-series="spent"><i class="lg lg-out"></i>Salió</span></p>
+                <div class="chart-host" data-host></div>
+                <details class="board-table" open>
+                    <summary>Ver como tabla</summary>
+                    <div class="overflow-x-auto">
+                        <table class="tabla" data-table="months">
+                            <caption class="sr-only">Últimos 6 meses</caption>
+                            <thead><tr><th>Mes</th><th class="num">Entró</th><th class="num">Salió</th></tr></thead>
+                            <tbody>
+                                {% for row in board_tables.months %}
+                                <tr><td data-th="Mes">{{ row.label }}</td><td data-th="Entró" class="num">{{ row.entered|cents }}</td><td data-th="Salió" class="num">{{ row.spent|cents }}</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </section>
+
+            <section class="card board-card" data-chart="methods">
+                <h2 class="card-title">Cómo te pagan</h2>
+                <ul class="board-rows" data-list></ul>
+                <details class="board-table" open>
+                    <summary>Ver como tabla</summary>
+                    <div class="overflow-x-auto">
+                        <table class="tabla" data-table="methods">
+                            <caption class="sr-only">Cómo te pagan</caption>
+                            <thead><tr><th>Forma de pago</th><th class="num">Cobrado</th></tr></thead>
+                            <tbody>
+                                {% for row in board_tables.methods %}
+                                <tr><td data-th="Forma de pago">{{ row.label }}</td><td data-th="Cobrado" class="num">{{ row.total|cents }}</td></tr>
+                                {% empty %}
+                                <tr><td>Todavía no hay cobros de la caja este mes.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </section>
+
+            {% if board_payload.branchesChart %}
+            <section class="card board-card" data-chart="branches">
+                <h2 class="card-title">Por sucursal</h2>
+                <ul class="board-rows" data-list></ul>
+                <details class="board-table" open>
+                    <summary>Ver como tabla</summary>
+                    <div class="overflow-x-auto">
+                        <table class="tabla" data-table="branches">
+                            <caption class="sr-only">Por sucursal</caption>
+                            <thead><tr><th>Sucursal</th><th class="num">Entró</th><th class="num">Salió</th><th class="num">Quedó</th></tr></thead>
+                            <tbody>
+                                {% for row in board_tables.branches %}
+                                <tr><td data-th="Sucursal">{{ row.label }}</td><td data-th="Entró" class="num">{{ row.entered|cents }}</td><td data-th="Salió" class="num">{{ row.spent|cents }}</td><td data-th="Quedó" class="num">{{ row.left|cents }}</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </section>
+            {% endif %}
+        </div>
+
+        {% include 'finance/_board_detail.html' %}
     </div>
-    {% endif %}
+
+    <p class="page-sub board-note">Dinero que entró menos dinero que salió. No es la ganancia por producto. En el mes en curso, el cambio se compara con los mismos días del mes anterior.</p>
 </div>
+{{ board_payload|json_script:"board-data" }}
+<script src="{% static 'js/finance-board-core.js' %}"></script>
+<script src="{% static 'js/finance-charts.js' %}"></script>
+<script src="{% static 'js/finance-board.js' %}"></script>
 {% endblock %}

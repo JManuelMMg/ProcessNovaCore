@@ -140,3 +140,32 @@ test('toCsv does not let a text cell run as a spreadsheet formula', () => {
     const [, line] = csv.slice(1).split('\r\n');
     assert.equal(line, `2026-12-05,Salió,"'=HYPERLINK(""http://x"")",'+Matriz,-1.00`);
 });
+
+// Los mismos casos que apps/finance/test_board.py (CardViewTests): la tarjeta se ve igual con o sin JavaScript.
+const CARD_CASES = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'card_cases.json'), 'utf8'));
+
+test('card view matches the Python side for every shared case', () => {
+    assert.ok(CARD_CASES.length >= 9);
+    for (const item of CARD_CASES) {
+        const card = Core.cardView(item.key, item.cur, item.prev);
+        assert.deepEqual(
+            { value: card.value, delta: card.delta, tone: card.tone },
+            { value: item.value, delta: item.delta, tone: item.tone },
+            `${item.key} ${item.cur}/${item.prev}`,
+        );
+    }
+});
+
+test('card view flags a negative left and carries the label', () => {
+    assert.equal(Core.cardView('left', -500, 1000).negative, true);
+    assert.equal(Core.cardView('left', 0, 1000).negative, false);
+    assert.equal(Core.cardView('spent', -500, 1000).negative, false);
+    assert.deepEqual(['entered', 'spent', 'left', 'sales'].map((key) => Core.cardView(key, 1, 1).label),
+        ['Entró', 'Salió', 'Quedó', 'Ventas']);
+});
+
+test('cardRows reads the four cards of a summary in display order', () => {
+    const rows = Core.cardRows(CASES[0].expected.cards);
+    assert.deepEqual(rows.map((row) => row.key), ['entered', 'spent', 'left', 'sales']);
+    assert.equal(rows[0].value, '$180.00');
+});
