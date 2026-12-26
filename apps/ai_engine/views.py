@@ -94,7 +94,8 @@ def api_ai_chat(request):
         })
     except Exception as e:
         logger.error(f"Error en chat AI: {str(e)}", exc_info=True)
-        return JsonResponse({'error': str(e)}, status=500)
+        # El detalle queda en el registro: no se le muestra a quien pregunta.
+        return JsonResponse({'error': 'El asistente no está disponible en este momento.'}, status=500)
 
 
 @login_required

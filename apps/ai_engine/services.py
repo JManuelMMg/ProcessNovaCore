@@ -2,12 +2,16 @@ from openai import OpenAI
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 import json
+import logging
 from typing import List, Dict, Optional
 from .models import Conversation, Message
 from datetime import datetime, timedelta
 from django.utils import timezone
 from decimal import ROUND_HALF_UP, Decimal
 from apps.inventory.units import THOUSANDTH
+
+
+logger = logging.getLogger(__name__)
 
 
 # Configuración de permisos por rol
@@ -875,6 +879,9 @@ def generar_reporte_ventas(organization, periodo="monthly", fecha_inicio=None, f
 
 
 CHAT_HISTORY_ROLES = ('user', 'assistant')
+# Cuántos mensajes anteriores se le mandan al modelo: más es más lento y puede pasar su límite.
+CHAT_HISTORY_LIMIT = 20
+NO_ANSWER = 'No pude generar una respuesta. Intenta preguntarlo de otra forma.'
 
 
 def _clean_history(history):
@@ -886,7 +893,41 @@ def _clean_history(history):
         and item.get("role") in CHAT_HISTORY_ROLES
         and isinstance(item.get("content"), str)
         and item["content"]
-    ]
+    ][-CHAT_HISTORY_LIMIT:]
+
+
+def _run_tool(name, raw_args, user, organization):
+    """
+    Ejecuta la herramienta que pidió el modelo. Lo que escribe el modelo puede venir mal,
+    así que un fallo se le devuelve como dato en lugar de tumbar el chat.
+    """
+    if not (user and check_tool_permission(name, user)):
+        return False, {"error": "El usuario no tiene permiso para usar esta herramienta."}
+    tools = {
+        "analizar_inventario_y_sugerir_compras": analizar_inventario_y_sugerir_compras,
+        "analizar_cliente_crm": analizar_cliente_crm,
+        "analizar_finanzas": analizar_finanzas,
+        "recomendar_precios": recomendar_precios,
+        "analizar_rrhh": analizar_rrhh,
+        "analizar_logistica": analizar_logistica,
+        "obtener_ventas_recientes": obtener_ventas_recientes,
+        "obtener_productos_bajo_stock": obtener_productos_bajo_stock,
+        "obtener_clientes_top": obtener_clientes_top,
+        "generar_reporte_ventas": generar_reporte_ventas,
+    }
+    if name not in tools:
+        return False, {"error": "Esa herramienta no existe."}
+    try:
+        args = json.loads(raw_args or '{}')
+        if name == "analizar_finanzas":
+            # Del modelo solo se aceptan las fechas; quién pregunta lo pone el servidor.
+            args = {key: value for key, value in args.items()
+                    if key in ('periodo_inicio', 'periodo_fin')}
+            args['user'] = user
+        return True, tools[name](organization, **args)
+    except Exception:
+        logger.exception('Falló la herramienta %s con %r', name, raw_args)
+        return False, {"error": "No se pudo ejecutar la herramienta con esos datos."}
 
 
 def chat_with_ai(user_message, conversation_history=None, user=None, organization=None):
@@ -902,7 +943,7 @@ def chat_with_ai(user_message, conversation_history=None, user=None, organizatio
         )
     else:
         conversation = None
-    
+
     conversation_history = _clean_history(conversation_history)
     # Sin historial del cliente, cargar el de la BD
     if not conversation_history and conversation:
@@ -910,110 +951,42 @@ def chat_with_ai(user_message, conversation_history=None, user=None, organizatio
             list(conversation.messages.values("role", "content"))
         )
 
-    # Guardar mensaje de usuario
-    if conversation:
-        Message.objects.create(
-            conversation=conversation,
-            organization=organization,
-            role="user",
-            content=user_message
-        )
-    
+    def save(role, content, **fields):
+        if conversation:
+            Message.objects.create(
+                conversation=conversation, organization=organization,
+                role=role, content=content, **fields)
+
+    save("user", user_message)
     conversation_history.append({"role": "user", "content": user_message})
-    
+
     response_message = call_gemma_with_function_calling(conversation_history)
-    
-    conversation_history.append(response_message)
-    
-    tool_response = None
-    function_called = None
-    
+    function_called = tool_result = None
+
     if response_message.tool_calls:
-        tool_call = response_message.tool_calls[0]
-        function_name = tool_call.function.name
-        function_args = json.loads(tool_call.function.arguments)
-        allowed = bool(user) and check_tool_permission(function_name, user)
-
-        # Ejecutar la herramienta correspondiente
-        if not allowed:
-            tool_response = {"error": "El usuario no tiene permiso para usar esta herramienta."}
-        elif function_name == "analizar_inventario_y_sugerir_compras":
-            tool_response = analizar_inventario_y_sugerir_compras(organization, **function_args)
-        elif function_name == "analizar_cliente_crm":
-            tool_response = analizar_cliente_crm(organization, **function_args)
-        elif function_name == "analizar_finanzas":
-            # Del modelo solo se aceptan las fechas; quién pregunta lo pone el servidor.
-            periodo = {key: value for key, value in function_args.items()
-                       if key in ('periodo_inicio', 'periodo_fin')}
-            tool_response = analizar_finanzas(organization, user=user, **periodo)
-        elif function_name == "recomendar_precios":
-            tool_response = recomendar_precios(organization, **function_args)
-        elif function_name == "analizar_rrhh":
-            tool_response = analizar_rrhh(organization, **function_args)
-        elif function_name == "analizar_logistica":
-            tool_response = analizar_logistica(organization, **function_args)
-        elif function_name == "obtener_ventas_recientes":
-            tool_response = obtener_ventas_recientes(organization, **function_args)
-        elif function_name == "obtener_productos_bajo_stock":
-            tool_response = obtener_productos_bajo_stock(organization)
-        elif function_name == "obtener_clientes_top":
-            tool_response = obtener_clientes_top(organization, **function_args)
-        elif function_name == "generar_reporte_ventas":
-            tool_response = generar_reporte_ventas(organization, **function_args)
-        
-        function_called = function_name if allowed else None
-
-        if tool_response:
+        conversation_history.append(response_message)
+        # La API exige una respuesta por cada herramienta que el modelo pidió.
+        for tool_call in response_message.tool_calls:
+            name = tool_call.function.name
+            done, result = _run_tool(name, tool_call.function.arguments, user, organization)
             conversation_history.append({
                 "tool_call_id": tool_call.id,
                 "role": "tool",
-                "name": function_name,
-                "content": json.dumps(tool_response, ensure_ascii=False, default=str)
+                "name": name,
+                "content": json.dumps(result, ensure_ascii=False, default=str)
             })
-            
-            # Guardar mensaje de tool
-            if conversation and allowed:
-                Message.objects.create(
-                    conversation=conversation,
-                    organization=organization,
-                    role="tool",
-                    content="",
-                    tool_call_id=tool_call.id,
-                    tool_name=function_name,
-                    tool_result=tool_response
-                )
-            
-            final_response = call_gemma_with_function_calling(conversation_history)
-            conversation_history.append(final_response)
-            
-            # Guardar mensaje final del assistant
-            if conversation:
-                Message.objects.create(
-                    conversation=conversation,
-                    organization=organization,
-                    role="assistant",
-                    content=final_response.content
-                )
-            
-            return {
-                "response": final_response.content,
-                "function_called": function_called,
-                "tool_result": tool_response if allowed else None,
-                "conversation_id": conversation.id if conversation else None
-            }
-    
-    # Guardar mensaje del assistant sin function calling
-    if conversation:
-        Message.objects.create(
-            conversation=conversation,
-            organization=organization,
-            role="assistant",
-            content=response_message.content
-        )
-    
+            if done:
+                save("tool", "", tool_call_id=tool_call.id, tool_name=name,
+                     tool_result=json.loads(json.dumps(result, default=str)))
+                if function_called is None:
+                    function_called, tool_result = name, result
+        response_message = call_gemma_with_function_calling(conversation_history)
+
+    answer = response_message.content or NO_ANSWER
+    save("assistant", answer)
     return {
-        "response": response_message.content,
-        "function_called": None,
-        "tool_result": None,
+        "response": answer,
+        "function_called": function_called,
+        "tool_result": tool_result,
         "conversation_id": conversation.id if conversation else None
     }
