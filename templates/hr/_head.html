@@ -1,0 +1,11 @@
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Recursos humanos</h1>
+        <p class="page-sub">Expedientes de tu equipo y permisos por puesto dentro del sistema</p>
+    </div>
+    {% if tab == 'files' %}<a href="{% url 'hr:employee_create' %}" class="btn btn-primary" data-skeleton="formulario">Nuevo expediente</a>{% endif %}
+</div>
+<nav class="tabs" aria-label="Secciones de recursos humanos">
+    <a href="{% url 'hr:employee_list' %}" class="tab" data-skeleton="tabla"{% if tab == 'files' %} aria-current="page"{% endif %}>Expedientes</a>
+    <a href="{% url 'hr:permissions' %}" class="tab" data-skeleton="tabla"{% if tab == 'permissions' %} aria-current="page"{% endif %}>Permisos por puesto</a>
+</nav>

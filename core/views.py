@@ -7,7 +7,8 @@ from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db import transaction
-from django.http import FileResponse, Http404, HttpResponseServerError
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseServerError
+from django.urls import reverse
 from django.conf import settings
 
 from apps.inventory.profiles import BUSINESS_CHOICES, GENERAL, apply_profiles
@@ -62,6 +63,28 @@ def empresa_page(request):
     except Exception as e:
         logger.exception('Error en empresa page: %s', e)
         return HttpResponseServerError('Ocurrió un error, por favor intenta más tarde.')
+
+
+def favicon(request):
+    path = Path(settings.BASE_DIR) / 'static' / 'img' / 'favicon.png'
+    return FileResponse(open(path, 'rb'), content_type='image/png')
+
+
+PUBLIC_PAGES = ('landing', 'empresa', 'register', 'login', 'privacy', 'terms')
+
+
+def robots_txt(request):
+    lines = [
+        'User-agent: *', 'Disallow: /admin/', 'Disallow: /dashboard/',
+        f"Sitemap: {request.build_absolute_uri(reverse('sitemap'))}",
+    ]
+    return HttpResponse('\n'.join(lines) + '\n', content_type='text/plain')
+
+
+def sitemap_xml(request):
+    urls = ''.join(f'<url><loc>{request.build_absolute_uri(reverse(name))}</loc></url>' for name in PUBLIC_PAGES)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
+    return HttpResponse(xml, content_type='application/xml')
 
 
 def serve_sw(request):

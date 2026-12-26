@@ -1,0 +1,11 @@
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Logística</h1>
+        <p class="page-sub">Pedidos, su surtido y los envíos con su estado</p>
+    </div>
+    {% if tab == 'orders' %}<a href="{% url 'logistics:order_create' %}" class="btn btn-primary" data-skeleton="formulario">Nuevo pedido</a>{% endif %}
+</div>
+<nav class="tabs" aria-label="Secciones de logística">
+    <a href="{% url 'logistics:order_list' %}" class="tab" data-skeleton="tabla"{% if tab == 'orders' %} aria-current="page"{% endif %}>Pedidos</a>
+    <a href="{% url 'logistics:shipment_list' %}" class="tab" data-skeleton="tabla"{% if tab == 'shipments' %} aria-current="page"{% endif %}>Envíos</a>
+</nav>

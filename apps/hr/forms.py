@@ -1,7 +1,7 @@
 from django import forms
 from .models import Employee, Department, Position
 
-INPUT = 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500'
+INPUT = 'field'
 
 
 class EmployeeForm(forms.ModelForm):

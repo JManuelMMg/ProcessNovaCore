@@ -6,6 +6,7 @@ from django.db import transaction
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 from django.db.models import Sum, Count
+from django.db.models.functions import TruncDate
 from core.permissions import permission_required, tenant_required
 from .models import Shipment, Route, Carrier, Order, OrderItem, Vehicle
 from apps.inventory.models import Product
@@ -13,8 +14,49 @@ from apps.inventory.services import StockError, lock_stock, move_stock
 from apps.inventory.units import QuantityError, parse_quantity
 from apps.crm.models import Customer
 from apps.sales.models import Sale, SaleItem
+from apps.finance.templatetags.money import money
 from django.utils import timezone
 from datetime import timedelta
+
+
+def _counts(queryset, groups):
+    """Cuántos registros caen en cada grupo de estados: [{'label', 'value'}]."""
+    totals = dict(queryset.values_list('status').order_by().annotate(n=Count('pk')))
+    return [{'label': label, 'value': sum(totals.get(s, 0) for s in states)} for label, states in groups]
+
+
+ORDER_STAGES = (
+    ('Pendiente', ('pending',)),
+    ('Confirmado', ('confirmed',)),
+    ('En proceso', ('processing',)),
+    ('Enviado', ('shipped',)),
+    ('Entregado', ('delivered',)),
+)
+
+SHIPMENT_STAGES = (
+    ('Por salir', ('draft', 'ready')),
+    ('En camino', ('picked_up', 'in_transit', 'out_for_delivery')),
+    ('Entregado', ('delivered',)),
+    ('Con problema', ('failed', 'returned', 'cancelled')),
+)
+
+
+def _daily(queryset, days=14):
+    """Registros creados por día, del más antiguo a hoy, incluyendo los días en cero."""
+    today = timezone.localdate()
+    dates = [today - timedelta(days=n) for n in range(days - 1, -1, -1)]
+    totals = dict(
+        queryset.filter(created_at__date__gte=dates[0])
+        .annotate(day=TruncDate('created_at')).values_list('day').order_by().annotate(n=Count('pk'))
+    )
+    return [{'label': date.strftime('%d/%m'), 'value': totals.get(date, 0)} for date in dates]
+
+
+SOON = (
+    ('Vehículos', 'Tus unidades, su capacidad y mantenimiento.'),
+    ('Rutas', 'Recorridos de reparto con sus paradas.'),
+    ('Paqueterías', 'Envíos con transportistas externos.'),
+)
 
 
 @login_required
@@ -22,8 +64,13 @@ from datetime import timedelta
 @permission_required('logistics')
 def shipment_list(request):
     shipments = Shipment.objects.for_org(request.organization).select_related('order', 'carrier', 'route')
-    return render(request, 'logistics/shipment_list.html', {'shipments': shipments})
-
+    return render(request, 'logistics/shipment_list.html', {
+        'shipments': shipments,
+        'summary': [(row['label'], row['value']) for row in _counts(shipments, SHIPMENT_STAGES)],
+        'by_stage': _counts(shipments, SHIPMENT_STAGES),
+        'by_day': _daily(shipments),
+        'soon': SOON,
+    })
 
 @login_required
 @tenant_required
@@ -154,8 +201,25 @@ def vehicle_edit(request, pk):
 @permission_required('logistics')
 def order_list(request):
     orders = Order.objects.for_org(request.organization).select_related('customer')
-    return render(request, 'logistics/order_list.html', {'orders': orders})
-
+    by_stage = _counts(orders, ORDER_STAGES)
+    open_orders = orders.filter(status__in=FULFILLABLE_STATUSES)
+    board = [
+        {'label': label, 'orders': [o for o in orders if o.status in states]}
+        for label, states in ORDER_STAGES
+    ]
+    return render(request, 'logistics/order_list.html', {
+        'orders': orders,
+        'summary': (
+            ('Por surtir', open_orders.count()),
+            ('Monto por surtir', money(open_orders.aggregate(total=Sum('total'))['total'] or 0)),
+            ('Enviados', orders.filter(status='shipped').count()),
+            ('Entregados', orders.filter(status='delivered').count()),
+        ),
+        'by_stage': by_stage,
+        'by_day': _daily(orders),
+        'board': board,
+        'soon': SOON,
+    })
 
 @login_required
 @tenant_required

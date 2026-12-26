@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Permisos por puesto - Recursos humanos{% endblock %}
+{% block content %}
+{% include 'hr/_head.html' with tab='permissions' %}
+<div class="card overflow-x-auto">
+    <table class="tabla">
+        <thead><tr><th>Qué puede hacer</th>{% for role in roles %}<th>{{ role }}</th>{% endfor %}</tr></thead>
+        <tbody>
+            {% for row in rows %}
+            <tr>
+                <td class="font-semibold">{{ row.label }}</td>
+                {% for cell in row.cells %}
+                <td data-th="{{ cell.role }}">{% if cell.allowed %}<span class="pill pill-ok">Sí</span>{% else %}<span class="pill">No</span>{% endif %}</td>
+                {% endfor %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<p class="page-sub mt-3">Los permisos vienen con cada puesto; aquí solo se consultan.</p>
+{% if can.users_manage %}<a href="{% url 'users:user_list' %}" class="row-link" data-skeleton="tabla">Cambiar el puesto de una persona</a>{% endif %}
+{% include 'partials/soon.html' with items=soon %}
+{% endblock %}

@@ -9,8 +9,9 @@
         {% if form.errors %}
         <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded mb-4">
             Por favor corrige los errores a continuación.
-            {% for field, errors in form.errors.items %}
-                {% for error in errors %}<p class="text-sm">{{ field }}: {{ error }}</p>{% endfor %}
+            {% for error in form.non_field_errors %}<p class="text-sm">{{ error }}</p>{% endfor %}
+            {% for field in form %}
+                {% for error in field.errors %}<p class="text-sm">{{ field.label }}: {{ error }}</p>{% endfor %}
             {% endfor %}
         </div>
         {% endif %}
@@ -75,6 +76,15 @@
                     {{ form.password2 }}
                 </div>
             </div>
+
+            <div class="hidden" aria-hidden="true">
+                <label for="id_sitio_web">No llenes este campo</label>
+                <input type="text" name="sitio_web" id="id_sitio_web" tabindex="-1" autocomplete="off">
+            </div>
+            <label class="flex items-start gap-2 text-sm text-gray-700">
+                <input type="checkbox" name="acepta" required class="mt-1" {% if form.acepta.value %}checked{% endif %}>
+                <span>Acepto el <a href="{% url 'privacy' %}" class="text-brand-600 underline" target="_blank">aviso de privacidad</a> y los <a href="{% url 'terms' %}" class="text-brand-600 underline" target="_blank">términos</a>.</span>
+            </label>
 
             <button type="submit" class="w-full bg-brand-600 text-white font-semibold py-3 rounded-lg hover:bg-brand-700 transition mt-4">
                 Crear mi empresa

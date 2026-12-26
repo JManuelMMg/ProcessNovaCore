@@ -97,3 +97,11 @@ class OrderTests(TenantTestCase):
         })
         self.assertContains(response, 'Revisa las cantidades del pedido.')
         self.assertEqual(Order.objects.count(), 0)
+
+    def test_order_list_feeds_the_charts_and_board(self):
+        self.make_order(2)
+        context = self.client.get(reverse('logistics:order_list')).context
+        self.assertEqual([row['value'] for row in context['by_stage']], [1, 0, 0, 0, 0])
+        self.assertEqual(len(context['by_day']), 14)
+        self.assertEqual(context['by_day'][-1]['value'], 1)
+        self.assertEqual(len(context['board'][0]['orders']), 1)

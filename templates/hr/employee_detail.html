@@ -1,77 +1,50 @@
 {% extends 'base.html' %}
-{% block title %}{{ employee.full_name }} - ProcessNova{% endblock %}
+{% load money %}
+{% block title %}{{ employee.full_name }} - Expediente{% endblock %}
 {% block content %}
-<div class="mb-8">
-    <a href="{% url 'hr:employee_list' %}" class="text-brand-600 hover:text-brand-900 mb-4 inline-flex items-center gap-2">← Volver a empleados</a>
-    <div class="flex justify-between items-center mt-4">
-        <div>
-            <h1 class="text-3xl font-bold text-gray-800">{{ employee.full_name }}</h1>
-            <p class="text-gray-600">{{ employee.position.title|default:"Sin puesto" }} · {{ employee.department.name|default:"Sin departamento" }}</p>
+<a href="{% url 'hr:employee_list' %}" class="back-link" data-skeleton="tabla"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Volver a expedientes</a>
+<div class="page-head">
+    <div class="min-w-0">
+        <h1 class="page-title break-words">{{ employee.full_name }}</h1>
+        <p class="page-sub">{{ employee.position.title|default:"Sin puesto" }} · {{ employee.department.name|default:"Sin departamento" }} · {% include 'hr/_status.html' %}</p>
+    </div>
+    <a href="{% url 'hr:employee_edit' employee.pk %}" class="btn btn-secondary" data-skeleton="formulario">Editar</a>
+</div>
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div class="card self-start p-4">
+        <h2 class="card-title mb-3">Datos personales</h2>
+        <dl class="space-y-2 text-sm">
+            <div class="flex justify-between gap-3"><dt class="text-gray-500">Correo de trabajo</dt><dd class="break-all text-right">{{ employee.email }}</dd></div>
+            {% if employee.personal_email %}<div class="flex justify-between gap-3"><dt class="text-gray-500">Correo personal</dt><dd class="break-all text-right">{{ employee.personal_email }}</dd></div>{% endif %}
+            {% if employee.mobile_phone %}<div class="flex justify-between gap-3"><dt class="text-gray-500">Celular</dt><dd>{{ employee.mobile_phone }}</dd></div>{% endif %}
+            {% if employee.phone %}<div class="flex justify-between gap-3"><dt class="text-gray-500">Teléfono fijo</dt><dd>{{ employee.phone }}</dd></div>{% endif %}
+            {% if employee.birth_date %}<div class="flex justify-between gap-3"><dt class="text-gray-500">Nacimiento</dt><dd>{{ employee.birth_date|date:"d/m/Y" }}</dd></div>{% endif %}
+            {% if employee.gender %}<div class="flex justify-between gap-3"><dt class="text-gray-500">Género</dt><dd>{{ employee.get_gender_display }}</dd></div>{% endif %}
+            {% if employee.marital_status %}<div class="flex justify-between gap-3"><dt class="text-gray-500">Estado civil</dt><dd>{{ employee.get_marital_status_display }}</dd></div>{% endif %}
+            {% if employee.address or employee.city %}<div class="flex justify-between gap-3"><dt class="text-gray-500">Domicilio</dt><dd class="text-right">{{ employee.address }} {{ employee.city }} {{ employee.state }} {{ employee.zip_code }}</dd></div>{% endif %}
+        </dl>
+    </div>
+    <div class="space-y-4">
+        <div class="card p-4">
+            <h2 class="card-title mb-3">Trabajo</h2>
+            <dl class="space-y-2 text-sm">
+                <div class="flex justify-between gap-3"><dt class="text-gray-500">Contratado</dt><dd>{{ employee.hire_date|date:"d/m/Y" }}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-gray-500">Años de servicio</dt><dd>{{ employee.years_of_service }}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-gray-500">Sueldo</dt><dd>{{ employee.salary|money }}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-gray-500">Se paga</dt><dd>{{ employee.get_payment_frequency_display }}</dd></div>
+            </dl>
         </div>
-        <div class="flex gap-3">
-            <span class="px-3 py-1 inline-flex text-sm font-semibold rounded-full {% if employee.status == 'active' %}bg-green-100 text-green-800{% elif employee.status == 'inactive' %}bg-gray-100 text-gray-800{% elif employee.status == 'on_leave' %}bg-yellow-100 text-yellow-800{% else %}bg-red-100 text-red-800{% endif %}">
-                {{ employee.get_status_display }}
-            </span>
-            <a href="{% url 'hr:employee_edit' employee.pk %}" class="px-4 py-2 bg-brand-600 text-white rounded-xl hover:bg-brand-700 font-semibold flex items-center gap-2">
-                Editar
-            </a>
+        {% if employee.rfc or employee.nss or employee.curp %}
+        <div class="card p-4">
+            <h2 class="card-title mb-3">Datos fiscales</h2>
+            <dl class="space-y-2 text-sm">
+                {% if employee.rfc %}<div class="flex justify-between gap-3"><dt class="text-gray-500">RFC</dt><dd>{{ employee.rfc }}</dd></div>{% endif %}
+                {% if employee.nss %}<div class="flex justify-between gap-3"><dt class="text-gray-500">NSS</dt><dd>{{ employee.nss }}</dd></div>{% endif %}
+                {% if employee.curp %}<div class="flex justify-between gap-3"><dt class="text-gray-500">CURP</dt><dd>{{ employee.curp }}</dd></div>{% endif %}
+            </dl>
         </div>
+        {% endif %}
+        {% if employee.notes %}<div class="card p-4"><h2 class="card-title mb-2">Notas</h2><p class="text-sm">{{ employee.notes }}</p></div>{% endif %}
     </div>
 </div>
-
-<div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-    <div class="bg-white rounded-xl shadow-md p-6">
-        <h2 class="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Información Personal</h2>
-        <div class="space-y-3 text-sm">
-            <div class="flex justify-between"><span class="text-gray-500">Email corporativo</span><span class="font-medium">{{ employee.email }}</span></div>
-            {% if employee.personal_email %}<div class="flex justify-between"><span class="text-gray-500">Email personal</span><span class="font-medium">{{ employee.personal_email }}</span></div>{% endif %}
-            {% if employee.phone %}<div class="flex justify-between"><span class="text-gray-500">Teléfono fijo</span><span class="font-medium">{{ employee.phone }}</span></div>{% endif %}
-            {% if employee.mobile_phone %}<div class="flex justify-between"><span class="text-gray-500">Teléfono móvil</span><span class="font-medium">{{ employee.mobile_phone }}</span></div>{% endif %}
-            {% if employee.birth_date %}<div class="flex justify-between"><span class="text-gray-500">Fecha de nacimiento</span><span class="font-medium">{{ employee.birth_date }}</span></div>{% endif %}
-            {% if employee.gender %}<div class="flex justify-between"><span class="text-gray-500">Género</span><span class="font-medium">{{ employee.get_gender_display }}</span></div>{% endif %}
-            {% if employee.marital_status %}<div class="flex justify-between"><span class="text-gray-500">Estado civil</span><span class="font-medium">{{ employee.get_marital_status_display }}</span></div>{% endif %}
-        </div>
-    </div>
-
-    <div class="bg-white rounded-xl shadow-md p-6">
-        <h2 class="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Dirección</h2>
-        <div class="space-y-3 text-sm">
-            {% if employee.address %}<div class="text-gray-600">{{ employee.address }}</div>{% endif %}
-            <div class="flex flex-wrap gap-3 text-sm">
-                {% if employee.city %}<span class="text-gray-600">{{ employee.city }}</span>{% endif %}
-                {% if employee.state %}<span class="text-gray-600">{{ employee.state }}</span>{% endif %}
-                {% if employee.zip_code %}<span class="text-gray-600">{{ employee.zip_code }}</span>{% endif %}
-            </div>
-        </div>
-    </div>
-</div>
-
-<div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-    <div class="bg-white rounded-xl shadow-md p-6">
-        <h2 class="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Información Laboral</h2>
-        <div class="space-y-3 text-sm">
-            <div class="flex justify-between"><span class="text-gray-500">Fecha de contratación</span><span class="font-medium">{{ employee.hire_date }}</span></div>
-            <div class="flex justify-between"><span class="text-gray-500">Años de servicio</span><span class="font-medium">{{ employee.years_of_service }}</span></div>
-            <div class="flex justify-between"><span class="text-gray-500">Salario</span><span class="font-medium">${{ employee.salary }}</span></div>
-            <div class="flex justify-between"><span class="text-gray-500">Frecuencia de pago</span><span class="font-medium">{{ employee.get_payment_frequency_display }}</span></div>
-        </div>
-    </div>
-
-    <div class="bg-white rounded-xl shadow-md p-6">
-        <h2 class="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Información Fiscal</h2>
-        <div class="space-y-3 text-sm">
-            {% if employee.rfc %}<div class="flex justify-between"><span class="text-gray-500">RFC</span><span class="font-medium">{{ employee.rfc }}</span></div>{% endif %}
-            {% if employee.nss %}<div class="flex justify-between"><span class="text-gray-500">NSS</span><span class="font-medium">{{ employee.nss }}</span></div>{% endif %}
-            {% if employee.curp %}<div class="flex justify-between"><span class="text-gray-500">CURP</span><span class="font-medium">{{ employee.curp }}</span></div>{% endif %}
-        </div>
-    </div>
-</div>
-
-{% if employee.notes %}
-<div class="bg-white rounded-xl shadow-md p-6">
-    <h2 class="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Notas</h2>
-    <p class="text-gray-600">{{ employee.notes }}</p>
-</div>
-{% endif %}
-
 {% endblock %}

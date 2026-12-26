@@ -4,7 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}ProcessNova{% endblock %}</title>
-    <link rel="icon" type="image/jpeg" href="{% static 'img/logo.jpeg' %}">
+    <link rel="icon" type="image/png" href="{% static 'img/favicon.png' %}">
+    <meta name="description" content="{% block description %}ProcessNova: caja, inventario y cuentas para tu tienda.{% endblock %}">
+    {% if not user.is_authenticated %}{% include "partials/social_meta.html" %}{% endif %}
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0A7D74">
     <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
@@ -39,6 +41,7 @@
     {% endif %}
 
     {% include "partials/skeletons.html" %}
+    {% if not user.is_authenticated %}{% include "partials/cookies.html" %}{% endif %}
     {% if user.is_authenticated %}{% include "partials/intro.html" %}{% endif %}
     <script src="/static/js/pn-ui.js"></script>
     <script>PN.init(window)</script>

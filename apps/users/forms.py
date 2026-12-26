@@ -96,6 +96,12 @@ class BusinessTypesForm(BusinessTypesCleanMixin, forms.Form):
 
 
 class OrganizationRegistrationForm(BusinessTypesCleanMixin, CustomUserCreationForm):
+    acepta = forms.BooleanField(
+        label='Aviso de privacidad y términos',
+        error_messages={'required': 'Para crear tu cuenta, acepta el aviso de privacidad y los términos.'},
+    )
+    # Campo trampa: una persona no lo ve; los programas que llenan todo, sí.
+    sitio_web = forms.CharField(required=False)
     business_types = business_types_field()
     organization_name = forms.CharField(max_length=255, label='Nombre de la empresa')
     rfc = forms.CharField(max_length=13, label='RFC')
@@ -109,6 +115,11 @@ class OrganizationRegistrationForm(BusinessTypesCleanMixin, CustomUserCreationFo
         extra_fields = ['organization_name', 'rfc', 'razon_social', 'regimen_fiscal', 'codigo_postal', 'branch_name']
         for name in extra_fields:
             self.fields[name].widget.attrs.update({'class': INPUT_CLASS})
+
+    def clean_sitio_web(self):
+        if self.cleaned_data.get('sitio_web'):
+            raise forms.ValidationError('No pudimos procesar tu registro.')
+        return ''
 
     def clean_rfc(self):
         rfc = self.cleaned_data.get('rfc').upper()

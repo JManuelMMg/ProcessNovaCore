@@ -1,0 +1,36 @@
+{% load static %}<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Qué datos pide ProcessNova, para qué los usa y cómo ejercer tus derechos ARCO.">
+<title>Aviso de privacidad — ProcessNova</title>
+<link rel="icon" type="image/png" href="{% static 'img/favicon.png' %}">
+<link rel="stylesheet" href="{% static 'css/portada.css' %}">
+{% include "partials/social_meta.html" %}
+</head>
+<body>
+{% url 'landing' as home %}
+{% include "partials/public_header.html" %}
+<main id="inicio" class="wrap prose">
+<h1>Aviso de privacidad</h1>
+<p class="draft">Borrador pendiente de revisión legal. Los datos entre corchetes faltan por completar.</p>
+<h2>Quién responde por tus datos</h2>
+<p>[Razón social y domicilio]</p>
+<h2>Qué datos pedimos</h2>
+<p>Nombre, correo, RFC, código postal y los datos de tu negocio.</p>
+<h2>Para qué los usamos</h2>
+<p>Para crear tu cuenta y operar la caja, el inventario y las cuentas.</p>
+<h2>Cookies</h2>
+<p>Solo las necesarias para iniciar sesión y proteger los formularios.</p>
+<h2>Tus derechos ARCO</h2>
+<p>Acceso, rectificación, cancelación y oposición: [correo de contacto].</p>
+</main>
+{% include "partials/public_footer.html" %}
+<script>
+  const menu = document.getElementById('menu');
+  document.addEventListener('click', event => { if (!menu.contains(event.target)) menu.open = false; });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') menu.open = false; });
+</script>
+</body>
+</html>

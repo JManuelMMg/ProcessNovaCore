@@ -1,101 +1,52 @@
 {% extends 'base.html' %}
-{% block title %}Detalle de Envío{% endblock %}
+{% load money %}
+{% block title %}Envío {{ shipment.tracking_number }} - Logística{% endblock %}
 {% block content %}
-<div class="mb-8">
-    <a href="{% url 'logistics:shipment_list' %}" class="inline-flex items-center gap-2 text-brand-600 hover:text-brand-800 font-semibold mb-4">← Regresar</a>
-    <h1 class="text-3xl font-bold text-gray-800">Envío {{ shipment.tracking_number|default:shipment.id }}</h1>
-    <p class="text-gray-600">Pedido: {{ shipment.order.number|default:"-" }}</p>
+<a href="{% url 'logistics:shipment_list' %}" class="back-link" data-skeleton="tabla"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Volver a envíos</a>
+<div class="page-head">
+    <div class="min-w-0">
+        <h1 class="page-title break-words">Envío {{ shipment.tracking_number|default:shipment.id }}</h1>
+        <p class="page-sub">Pedido {{ shipment.order.number }} · {% include 'logistics/_shipment_status.html' %}</p>
+    </div>
 </div>
-
-<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-    <!-- Info principal -->
-    <div class="lg:col-span-2 space-y-6">
-        <div class="bg-white rounded-2xl shadow-md p-6 border border-gray-100">
-            <h2 class="text-xl font-bold text-gray-800 mb-4">Información del Envío</h2>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <p class="text-sm text-gray-500 font-medium">Estado</p>
-                    <p class="text-lg font-semibold text-gray-800">
-                        {% if shipment.status == 'delivered' %}
-                            <span class="text-green-600">✓ {{ shipment.get_status_display }}</span>
-                        {% else %}
-                            {{ shipment.get_status_display }}
-                        {% endif %}
-                    </p>
-                </div>
-                <div>
-                    <p class="text-sm text-gray-500 font-medium">Transportista</p>
-                    <p class="text-lg font-semibold text-gray-800">{{ shipment.carrier.name|default:"-" }}</p>
-                </div>
-                <div>
-                    <p class="text-sm text-gray-500 font-medium">Costo de envío</p>
-                    <p class="text-lg font-semibold text-gray-800">${{ shipment.shipping_cost }}</p>
-                </div>
-                <div>
-                    <p class="text-sm text-gray-500 font-medium">Entrega estimada</p>
-                    <p class="text-lg font-semibold text-gray-800">{{ shipment.estimated_delivery|date:"d/m/Y"|default:"-" }}</p>
-                </div>
-            </div>
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+    <div class="space-y-4 lg:col-span-2">
+        <dl class="card grid grid-cols-2 gap-4 p-4">
+            <div><dt class="page-sub">Transportista</dt><dd class="font-semibold">{{ shipment.carrier.name|default:"—" }}</dd></div>
+            <div><dt class="page-sub">Costo de envío</dt><dd class="font-semibold">{{ shipment.shipping_cost|money }}</dd></div>
+            <div><dt class="page-sub">Entrega estimada</dt><dd class="font-semibold">{{ shipment.estimated_delivery|date:"d/m/Y"|default:"—" }}</dd></div>
             {% if shipment.shipping_address %}
-            <div class="mt-4 pt-4 border-t border-gray-100">
-                <p class="text-sm text-gray-500 font-medium mb-2">Dirección de entrega</p>
-                <p class="text-gray-800">{{ shipment.shipping_address }}, {{ shipment.shipping_city }}, {{ shipment.shipping_state }} {{ shipment.shipping_zip_code }}</p>
-                {% if shipment.shipping_phone %}
-                    <p class="text-gray-600 mt-1">Teléfono: {{ shipment.shipping_phone }}</p>
-                {% endif %}
-            </div>
+            <div class="col-span-2"><dt class="page-sub">Dirección de entrega</dt><dd>{{ shipment.shipping_address }}, {{ shipment.shipping_city }}, {{ shipment.shipping_state }} {{ shipment.shipping_zip_code }}{% if shipment.shipping_phone %}<br>{{ shipment.shipping_phone }}{% endif %}</dd></div>
             {% endif %}
-        </div>
-
-        <!-- Historial de tracking -->
-        <div class="bg-white rounded-2xl shadow-md p-6 border border-gray-100">
-            <h2 class="text-xl font-bold text-gray-800 mb-4">Historial de Seguimiento</h2>
+        </dl>
+        <div class="card p-4">
+            <h2 class="card-title mb-3">Seguimiento</h2>
             {% if trackings %}
-            <div class="space-y-4">
+            <ol class="ml-1 border-l-2 border-line">
                 {% for tracking in trackings %}
-                <div class="flex gap-4 items-start pb-4 border-b border-gray-100 last:border-0 last:pb-0">
-                    <div class="w-8 h-8 bg-brand-100 rounded-full flex items-center justify-center text-brand-600 text-xs font-bold flex-shrink-0 mt-0.5">
-                        {% if tracking.status == 'delivered' %}✓{% elif tracking.status == 'cancelled' %}✕{% else %}→{% endif %}
-                    </div>
-                    <div class="flex-1">
-                        <p class="font-semibold text-gray-800">{{ tracking.get_status_display }}</p>
-                        {% if tracking.status_message %}
-                            <p class="text-gray-600 text-sm">{{ tracking.status_message }}</p>
-                        {% endif %}
-                        <p class="text-xs text-gray-500 mt-1">{{ tracking.created_at|date:"d/m/Y H:i" }} - {{ tracking.tracked_by }}</p>
-                    </div>
-                </div>
+                <li class="relative pb-4 pl-5 last:pb-0">
+                    <span class="absolute top-1.5 -left-[7px] h-3 w-3 rounded-full {% if forloop.first %}bg-brand-600{% else %}bg-gray-300{% endif %}" aria-hidden="true"></span>
+                    <p class="font-semibold">{{ tracking.get_status_display }}</p>
+                    {% if tracking.status_message %}<p class="text-sm">{{ tracking.status_message }}</p>{% endif %}
+                    <p class="page-sub">{{ tracking.created_at|date:"d/m/Y H:i" }} · {{ tracking.tracked_by }}</p>
+                </li>
                 {% endfor %}
-            </div>
+            </ol>
             {% else %}
-                <p class="text-gray-500">No hay registros de seguimiento aún.</p>
+            <p class="page-sub">Todavía no hay movimientos.</p>
             {% endif %}
         </div>
     </div>
-
-    <!-- Actualizar estado -->
-    <div class="lg:col-span-1">
-        <div class="bg-white rounded-2xl shadow-md p-6 border border-gray-100 sticky top-6">
-            <h2 class="text-xl font-bold text-gray-800 mb-4">Actualizar Estado</h2>
-            <form method="post" action="{% url 'logistics:update_shipment_status' shipment.pk %}">
-                {% csrf_token %}
-                <div class="mb-4">
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Nuevo Estado</label>
-                    <select name="status" class="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 focus:outline-none transition">
-                        {% for value, label in shipment.STATUS_CHOICES %}
-                        <option value="{{ value }}" {% if shipment.status == value %}selected{% endif %}>{{ label }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="mb-6">
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Nota (opcional)</label>
-                    <textarea name="status_message" class="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 focus:outline-none transition" rows="3" placeholder="Añade una nota..."></textarea>
-                </div>
-                <button type="submit" class="w-full px-4 py-3 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-semibold transition">
-                    Actualizar Estado
-                </button>
-            </form>
-        </div>
-    </div>
+    <form method="post" action="{% url 'logistics:update_shipment_status' shipment.pk %}" class="card self-start p-4">
+        {% csrf_token %}
+        <h2 class="card-title mb-3">Actualizar estado</h2>
+        <label class="label" for="status">Nuevo estado</label>
+        <select id="status" name="status" class="field mb-3">
+            {% for value, label in shipment.STATUS_CHOICES %}<option value="{{ value }}"{% if shipment.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <label class="label" for="status_message">Nota (opcional)</label>
+        <textarea id="status_message" name="status_message" rows="3" class="field mb-3"></textarea>
+        <button type="submit" class="btn btn-primary w-full">Guardar estado</button>
+    </form>
 </div>
 {% endblock %}
