@@ -1,5 +1,7 @@
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+
+import openai
 
 from apps.users.testing import TenantTestCase
 
@@ -102,3 +104,43 @@ class ChatRobustnessTests(TenantTestCase):
         sent = [m for m in model.call_args.args[0] if isinstance(m, dict)]
         self.assertEqual(len(sent), services.CHAT_HISTORY_LIMIT + 1)
         self.assertEqual(sent[0]['content'], '30')
+
+
+class ChatFailureMessageTests(TenantTestCase):
+    def ask(self, role):
+        self.client.force_login(self.make_user(role, role))
+        with llm(side_effect=ValueError('secreto interno')), self.settings(OPENROUTER_API_KEY=''):
+            return self.client.post('/ai/api/chat/', '{"message": "hola"}', content_type='application/json')
+
+    def test_the_administrator_is_told_what_to_fix(self):
+        self.assertIn('Falta configurar OPENROUTER_API_KEY', self.ask('admin_central').json()['error'])
+
+    def test_others_only_see_a_general_message(self):
+        error = self.ask('employee').json()['error']
+        self.assertEqual(error, 'El asistente no está disponible en este momento.')
+
+
+class ModelFallbackTests(TenantTestCase):
+    def client_that(self, *outcomes):
+        create = Mock(side_effect=outcomes)
+        return create, SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+
+    def ask(self, *outcomes):
+        create, client = self.client_that(*outcomes)
+        with self.settings(OPENROUTER_API_KEY='x', OPENROUTER_MODEL='no/existe'), \
+             patch.object(services, 'get_openrouter_client', return_value=client):
+            answer = services.call_gemma_with_function_calling([])
+        return answer, [call.kwargs['model'] for call in create.call_args_list]
+
+    def test_the_next_model_answers_when_the_configured_one_is_missing(self):
+        # El error como lo lanza el SDK, sin armar la respuesta HTTP que lleva dentro.
+        missing = openai.NotFoundError.__new__(openai.NotFoundError)
+        ok = SimpleNamespace(choices=[SimpleNamespace(message='hola')])
+        answer, models = self.ask(missing, ok)
+        self.assertEqual(answer, 'hola')
+        self.assertEqual(models, ['no/existe', services.FALLBACK_MODELS[0]])
+
+    def test_it_gives_up_after_the_last_model(self):
+        empty = SimpleNamespace(choices=[])
+        with self.assertRaises(ValueError):
+            self.ask(*[empty] * (len(services.FALLBACK_MODELS) + 1))

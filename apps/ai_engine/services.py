@@ -1,3 +1,4 @@
+import openai
 from openai import OpenAI
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
@@ -48,7 +49,10 @@ def check_tool_permission(tool_name: str, user) -> bool:
 def get_openrouter_client():
     return OpenAI(
         base_url="https://openrouter.ai/api/v1",
-        api_key=settings.OPENROUTER_API_KEY
+        api_key=settings.OPENROUTER_API_KEY,
+        # gunicorn corta la petición a los 30 s: mejor fallar antes y decir por qué.
+        timeout=25,
+        max_retries=0,
     )
 
 
@@ -236,6 +240,15 @@ REGLAS:
 - Si un usuario no tiene permisos para usar una herramienta, explícaselo amablemente y sugiere alternativas si las hay."""
 
 
+# Si el modelo configurado no existe o está saturado, se prueba con estos, en orden.
+FALLBACK_MODELS = ('google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free')
+# Errores que OpenRouter contesta de inmediato: vale la pena probar otro modelo.
+RETRY_WITH_ANOTHER_MODEL = (
+    openai.BadRequestError, openai.NotFoundError,
+    openai.RateLimitError, openai.InternalServerError,
+)
+
+
 def call_gemma_with_function_calling(messages, tools=TOOLS):
     """
     Realiza consulta con Function Calling activado.
@@ -249,15 +262,24 @@ def call_gemma_with_function_calling(messages, tools=TOOLS):
     full_messages = [{"role": "system", "content": SYSTEM_PROMPT_OPERATIVO}]
     full_messages.extend(messages)
     
-    response = client.chat.completions.create(
-        model=settings.OPENROUTER_MODEL,
-        messages=full_messages,
-        temperature=0.2,
-        max_tokens=4096,
-        tools=tools
-    )
-    
-    return response.choices[0].message
+    models = list(dict.fromkeys((settings.OPENROUTER_MODEL, *FALLBACK_MODELS)))
+    for position, model in enumerate(models, start=1):
+        try:
+            response = client.chat.completions.create(
+                model=model,
+                messages=full_messages,
+                temperature=0.2,
+                max_tokens=4096,
+                tools=tools
+            )
+            # OpenRouter a veces contesta 200 con un error dentro y sin respuesta.
+            if not response.choices:
+                raise ValueError(f'El modelo {model} no devolvió respuesta')
+            return response.choices[0].message
+        except (*RETRY_WITH_ANOTHER_MODEL, ValueError):
+            if position == len(models):
+                raise
+            logger.warning('Falló el modelo %s; se prueba el siguiente', model, exc_info=True)
 
 
 def analizar_inventario_y_sugerir_compras(organization, dias=30):

@@ -4,7 +4,9 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 from django_ratelimit.decorators import ratelimit
-from core.permissions import tenant_required
+from core.permissions import ROLE_LABELS, tenant_required
+from django.conf import settings
+import openai
 from .services import (
     chat_with_ai,
     analizar_inventario_y_sugerir_compras,
@@ -41,6 +43,7 @@ def ai_assistant(request):
     
     context = {
         'user_role': user_role,
+        'role_label': ROLE_LABELS.get(user_role, user_role),
         'allowed_tools': allowed_tools,
         'can_analyze_inventory': 'analizar_inventario_y_sugerir_compras' in allowed_tools,
         'can_analyze_crm': 'analizar_cliente_crm' in allowed_tools,
@@ -50,6 +53,30 @@ def ai_assistant(request):
         'can_recommend_prices': 'recomendar_precios' in allowed_tools,
     }
     return render(request, 'ai/assistant.html', context)
+
+
+def _chat_failure(error, user):
+    """
+    Qué decir cuando falla el chat. El motivo solo lo ve quien administra, que es quien
+    puede arreglarlo en la configuración.
+    """
+    model = settings.OPENROUTER_MODEL
+    if isinstance(error, openai.RateLimitError):
+        return ('El modelo de IA llegó a su límite de uso. Intenta en unos minutos; '
+                'los análisis directos sí funcionan.')
+    reasons = (
+        (openai.AuthenticationError, 'La llave de OpenRouter no es válida. Revisa OPENROUTER_API_KEY en Render.'),
+        (openai.NotFoundError, f'OpenRouter no encontró el modelo «{model}». Revisa OPENROUTER_MODEL en Render.'),
+        (openai.APIConnectionError, 'No se pudo conectar con OpenRouter a tiempo.'),
+        (ValueError, 'Falta configurar OPENROUTER_API_KEY en Render.'
+         if not settings.OPENROUTER_API_KEY else 'La respuesta del modelo no se pudo leer.'),
+    )
+    reason = next((text for kind, text in reasons if isinstance(error, kind)), None)
+    if reason is None and isinstance(error, openai.APIStatusError):
+        reason = f'OpenRouter respondió con el error {error.status_code}: {error.message[:200]}'
+    if reason and (user.is_superuser or get_user_role(user) == 'admin_central'):
+        return reason
+    return 'El asistente no está disponible en este momento.'
 
 
 @login_required
@@ -94,8 +121,7 @@ def api_ai_chat(request):
         })
     except Exception as e:
         logger.error(f"Error en chat AI: {str(e)}", exc_info=True)
-        # El detalle queda en el registro: no se le muestra a quien pregunta.
-        return JsonResponse({'error': 'El asistente no está disponible en este momento.'}, status=500)
+        return JsonResponse({'error': _chat_failure(e, request.user)}, status=500)
 
 
 @login_required
