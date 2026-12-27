@@ -94,6 +94,7 @@ urlpatterns = [
     path('sales/', include('apps.sales.urls', namespace='sales')),
     path('users/', include('apps.users.urls', namespace='users')),
     path('api/webhooks/pey', pey_webhook, name='pey_webhook'),
+    path('plan/', include('apps.billing.urls', namespace='billing')),
 ]
 
 # Servir media files solo en desarrollo
