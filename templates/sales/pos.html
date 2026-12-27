@@ -1141,7 +1141,6 @@ async function chargeServer(payment) {
         }
         return;
     }
-    const lines = serverCart.items.slice();
     let data;
     try {
         ({ data } = await apiRequest('/sales/api/checkout/', payment));
@@ -1160,7 +1159,7 @@ async function chargeServer(payment) {
     setServerCart(emptyCart());
     resetPaymentForm();
     showScanFeedback(`Venta ${data.sale_number || '#' + data.sale_id} completada. Cambio: ${money(data.change)}`, 'ok');
-    printReceipt(data, lines);
+    openTicket(data);
     refreshProductCache();
 }
 
@@ -1199,50 +1198,10 @@ async function chargeLocal(payment) {
     await updateCartMode();
 }
 
-function printReceipt(data, lines) {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-    const number = escapeHtml(data.sale_number || data.sale_id);
-    const rows = lines.map((line) => `
-        <div class="row">
-            <span>${escapeHtml(line.product_name)}<br>
-                <small>${escapeHtml(PosCart.describeQuantity(line))} x ${money(line.unit_price)}</small></span>
-            <span>${money(line.total)}</span>
-        </div>
-    `).join('');
-    printWindow.document.write(`
-        <html>
-            <head>
-                <title>Ticket ${number}</title>
-                <style>
-                    body { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; padding: 16px; }
-                    .receipt { max-width: 320px; margin: 0 auto; }
-                    .center { text-align: center; }
-                    .row { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0; }
-                    .total { font-size: 1.15em; font-weight: 700; border-top: 1px solid #111; margin-top: 10px; padding-top: 8px; }
-                </style>
-            </head>
-            <body>
-                <div class="receipt">
-                    <div class="center">
-                        <h2>ProcessNova</h2>
-                        <p>Ticket ${number}</p>
-                        <p>${new Date().toLocaleString()}</p>
-                    </div>
-                    <hr>
-                    ${rows}
-                    <div class="row total"><span>Total</span><span>${money(data.total)}</span></div>
-                    <div class="row"><span>Pagado</span><span>${money(data.amount_paid)}</span></div>
-                    <div class="row"><span>Cambio</span><span>${money(data.change)}</span></div>
-                    <hr>
-                    <p class="center">Gracias por su compra</p>
-                </div>
-            </body>
-        </html>
-    `);
-    printWindow.document.close();
-    printWindow.focus();
-    printWindow.print();
+// El ticket es una página del servidor: la misma que se reimprime desde Ventas.
+function openTicket(data) {
+    if (window.open(`/sales/ticket/${data.sale_id}/?print=1`, '_blank')) return;
+    showScanFeedback(`Venta cobrada. Cambio: ${money(data.change)}. El navegador bloqueó el ticket: permite las ventanas emergentes de este sitio.`, 'error');
 }
 
 // ---- Ventas pendientes ----

@@ -255,7 +255,7 @@ function createIndexedDB(initial = {}) {
     return {
         options,
         rows: (name) => (stores.has(name) ? [...stores.get(name).rows.values()].map(clone) : []),
-        open: () => {
+        open: (url) => {
             const req = {};
             setImmediate(() => {
                 req.result = db;
@@ -511,9 +511,9 @@ async function createPos(input) {
         confirm: () => sandbox.confirmAnswer,
         confirmAnswer: true,
         location: { reloads: 0, reload() { this.reloads += 1; } },
-        open: () => {
+        open: (url) => {
             const win = {
-                html: '', printed: false,
+                url, html: '', printed: false,
                 document: { write: (html) => { win.html += html; }, close() {} },
                 focus() {},
                 print() { win.printed = true; },

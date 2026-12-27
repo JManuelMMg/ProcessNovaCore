@@ -15,6 +15,8 @@ from core.permissions import permission_required, tenant_required
 from .models import User, Membership, Branch, UserInvitation
 from .forms import UserInviteForm, BranchForm, BusinessTypesForm, EmailInviteForm, AcceptInviteForm
 from .emails import send_user_invitation
+from apps.sales.sample import sample_sale
+from .ticket import TicketDesignForm, ticket_config
 
 
 @login_required
@@ -142,6 +144,27 @@ def business_types_edit(request):
     else:
         form = BusinessTypesForm(initial={'business_types': organization.business_types})
     return render(request, 'users/business_types.html', {'form': form})
+
+
+@login_required
+@tenant_required
+@permission_required('users_manage')
+def ticket_design(request):
+    organization = request.organization
+    current = ticket_config(organization)
+    if request.method == 'POST':
+        form = TicketDesignForm(request.POST, request.FILES)
+        if form.is_valid():
+            organization.ticket_settings = form.settings(current)
+            organization.save(update_fields=['ticket_settings', 'updated_at'])
+            messages.success(request, 'Diseño del ticket guardado.')
+            return redirect('users:ticket_design')
+    else:
+        form = TicketDesignForm(initial=current)
+    return render(request, 'users/ticket_design.html', {
+        'form': form, 'cfg': current, 'preview': True, 'organization': organization,
+        **sample_sale(request),
+    })
 
 
 @login_required

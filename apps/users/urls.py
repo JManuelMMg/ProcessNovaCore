@@ -12,6 +12,7 @@ urlpatterns = [
     path('invite/accept/<uuid:token>/', views.accept_invite, name='accept_invite'),
     path('invite/<int:invitation_id>/revoke/', views.invitation_revoke, name='invitation_revoke'),
     path('giros/', views.business_types_edit, name='business_types'),
+    path('ticket/', views.ticket_design, name='ticket_design'),
     path('branches/', views.branch_list, name='branch_list'),
     path('branches/new/', views.branch_create, name='branch_create'),
     path('branches/<int:branch_id>/edit/', views.branch_edit, name='branch_edit'),

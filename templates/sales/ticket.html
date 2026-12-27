@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticket {{ sale.number|default:sale.id }}</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #eef2f2; padding: 16px; }
+    .tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 auto 16px; }
+    .tools button { font: 600 14px system-ui, sans-serif; min-height: 44px; padding: 0 16px; border: 1px solid #cbd5d5; border-radius: 10px; background: #fff; cursor: pointer; }
+    .tools button[aria-pressed="true"] { border-color: #0a7d74; box-shadow: inset 0 0 0 1px #0a7d74; color: #086660; }
+    .tools .print { background: #0a7d74; border-color: #0a7d74; color: #fff; }
+    @page { margin: 0; }
+    @media print {
+        body { background: #fff; padding: 0; }
+        .tools { display: none; }
+        body .ticket { margin: 0; }
+    }
+</style>
+{% include 'sales/_ticket_style.html' %}
+</head>
+<body>
+<div class="tools">
+    <button type="button" data-width="58" aria-pressed="false">Papel 58 mm</button>
+    <button type="button" data-width="80" aria-pressed="true">Papel 80 mm</button>
+    <button type="button" class="print" id="print">Imprimir</button>
+</div>
+{% include 'sales/_ticket_body.html' %}
+<script>
+    const autoPrint = {{ auto_print|yesno:"true,false" }};
+    function setWidth(width) {
+        document.querySelector('.ticket').classList.toggle('w58', width === '58');
+        document.querySelectorAll('[data-width]').forEach((button) =>
+            button.setAttribute('aria-pressed', String(button.dataset.width === width)));
+    }
+    // El ancho del papel es de cada impresora: se recuerda en este equipo.
+    setWidth(localStorage.getItem('pn-ticket-width') || '{{ cfg.paper|escapejs }}');
+    document.querySelectorAll('[data-width]').forEach((button) => button.addEventListener('click', () => {
+        localStorage.setItem('pn-ticket-width', button.dataset.width);
+        setWidth(button.dataset.width);
+    }));
+    document.getElementById('print').addEventListener('click', () => window.print());
+    if (autoPrint) window.addEventListener('load', () => window.print());
+</script>
+</body>
+</html>

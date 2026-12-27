@@ -67,6 +67,9 @@
 <a href="{% url 'users:business_types' %}" data-skeleton="formulario" class="{{ link }}"{% if view_name == 'users:business_types' %} aria-current="page"{% endif %}>
   <svg class="ic" aria-hidden="true"><use href="#i-box"/></svg>Giros del negocio
 </a>
+<a href="{% url 'users:ticket_design' %}" data-skeleton="formulario" class="{{ link }}"{% if view_name == 'users:ticket_design' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg>Diseño del ticket
+</a>
 {% endif %}
 {% if can.ai %}
 <a href="{% url 'ai_engine:assistant' %}" data-skeleton="generico" class="{{ link }}"{% if namespace == 'ai_engine' %} aria-current="page"{% endif %}>

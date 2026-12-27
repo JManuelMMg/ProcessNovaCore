@@ -16,6 +16,8 @@ class Organization(models.Model):
     name = models.CharField(max_length=255)
     # Claves de `apps.inventory.profiles`; una tienda puede mezclar varios giros.
     business_types = models.JSONField(default=default_business_types, blank=True)
+    # Diseño del ticket de venta; vacío significa el de fábrica (`apps.users.ticket`).
+    ticket_settings = models.JSONField(default=dict, blank=True)
     rfc = models.CharField(max_length=13, unique=True)
     razon_social = models.CharField(max_length=255)
     regimen_fiscal = models.CharField(max_length=100)

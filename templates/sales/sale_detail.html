@@ -62,7 +62,7 @@
 </div>
 
 <div class="mt-4 flex flex-wrap gap-2">
-    <button type="button" onclick="window.print()" class="btn btn-secondary">Imprimir</button>
+    <a href="{% url 'sales:ticket' sale.pk %}" target="_blank" rel="noopener" class="btn btn-secondary">Imprimir ticket</a>
     {% if can.finance and sale.status == 'paid' %}
     <a href="{% url 'finance:invoice_from_sale' sale.pk %}" data-skeleton="formulario" class="btn btn-secondary">Generar factura</a>
     {% endif %}

@@ -1,0 +1,42 @@
+{% load money quantities %}<main class="ticket{% if cfg.paper == '58' %} w58{% endif %}">
+    <div class="center">
+        {% if cfg.logo or preview %}<img class="logo" data-logo alt=""{% if cfg.logo %} src="{{ cfg.logo }}"{% else %} hidden{% endif %}>{% endif %}
+        <h1>{{ organization.name }}</h1>
+        {% if cfg.header_message or preview %}<p class="message" data-text="header_message">{{ cfg.header_message }}</p>{% endif %}
+        {% if organization.razon_social %}{% if cfg.show_razon_social or preview %}<p data-part="show_razon_social"{% if not cfg.show_razon_social %} hidden{% endif %}>{{ organization.razon_social }}</p>{% endif %}{% endif %}
+        {% if organization.rfc %}{% if cfg.show_rfc or preview %}<p data-part="show_rfc"{% if not cfg.show_rfc %} hidden{% endif %}>RFC {{ organization.rfc }}</p>{% endif %}{% endif %}
+        {% if sale.branch %}
+        <p>Sucursal {{ sale.branch.name }}</p>
+        {% if cfg.show_address or preview %}<div data-part="show_address"{% if not cfg.show_address %} hidden{% endif %}>
+            {% if sale.branch.address %}<p>{{ sale.branch.address }}</p>{% endif %}
+            {% if sale.branch.city %}<p>{{ sale.branch.city }}{% if sale.branch.state %}, {{ sale.branch.state }}{% endif %}{% if sale.branch.codigo_postal %} C.P. {{ sale.branch.codigo_postal }}{% endif %}</p>{% endif %}
+        </div>{% endif %}
+        {% endif %}
+        {% firstof sale.branch.phone organization.phone as phone %}
+        {% if phone %}{% if cfg.show_phone or preview %}<p data-part="show_phone"{% if not cfg.show_phone %} hidden{% endif %}>Tel. {{ phone }}</p>{% endif %}{% endif %}
+    </div>
+    <hr>
+    <p>Ticket {{ sale.number|default:sale.id }}</p>
+    <p>{{ sale.created_at|date:"d/m/Y H:i" }}</p>
+    {% if sale.created_by %}{% if cfg.show_cashier or preview %}<p data-part="show_cashier"{% if not cfg.show_cashier %} hidden{% endif %}>Le atendió: {{ sale.created_by.get_full_name|default:sale.created_by.username }}</p>{% endif %}{% endif %}
+    {% if sale.customer %}{% if cfg.show_customer or preview %}<p data-part="show_customer"{% if not cfg.show_customer %} hidden{% endif %}>Cliente: {{ sale.customer.name }}</p>{% endif %}{% endif %}
+    {% if sale.status == 'cancelled' %}<p class="center void">VENTA CANCELADA</p>{% elif sale.refunded_amount > 0 %}<p class="center void">Reembolsado: {{ sale.refunded_amount|money }}</p>{% endif %}
+    <hr>
+    {% for item in items %}
+    <p>{{ item.product.name }}</p>
+    <div class="row"><span>{{ item.quantity|qty }}{% if item.presentation_id %} ×{% endif %} {{ item.unit_label|default:item.product.base_unit }} x {{ item.unit_price|money }}</span><span>{{ item.total|money }}</span></div>
+    {% endfor %}
+    <hr>
+    {% if sale.discount > 0 %}<div class="row"><span>Descuento</span><span>-{{ sale.discount|money }}</span></div>{% endif %}
+    <div class="row total"><span>Total</span><span>{{ sale.total|money }}</span></div>
+    {% if sale.tax > 0 %}{% if cfg.show_tax or preview %}<div class="row" data-part="show_tax"{% if not cfg.show_tax %} hidden{% endif %}><span>Incluye impuestos</span><span>{{ sale.tax|money }}</span></div>{% endif %}{% endif %}
+    {% for payment in payments %}
+    <div class="row"><span>{{ payment.get_method_display }}</span><span>{{ payment.amount|money }}</span></div>
+    {% endfor %}
+    <div class="row"><span>Cambio</span><span>{{ sale.change_amount|money }}</span></div>
+    <hr>
+    <div class="center">
+        {% if cfg.footer_message or preview %}<p class="message" data-text="footer_message">{{ cfg.footer_message }}</p>{% endif %}
+        <p>Este ticket no es una factura.</p>
+    </div>
+</main>

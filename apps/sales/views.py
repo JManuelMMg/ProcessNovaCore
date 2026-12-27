@@ -13,7 +13,8 @@ from functools import wraps
 import json
 import logging
 
-from core.permissions import permission_required, tenant_required
+from apps.users.ticket import ticket_config
+from core.permissions import has_permission, permission_required, tenant_required
 from .cart import build_line, change_quantity, check_available, resolve_code, unit_price_for
 from .models import Sale, SaleItem, SalesPayment
 from .pricing import CENT, MAX_MONEY
@@ -906,6 +907,25 @@ def sale_detail(request, pk):
         'refunds': refunds,
         'can_cancel': can_cancel,
         'sale_notes': _visible_notes(sale.notes),
+    })
+
+
+@login_required
+@tenant_required
+@permission_required('pos')
+def sale_ticket(request, pk):
+    """El ticket, para imprimir al cobrar y para reimprimir. Sin historial, solo las ventas propias."""
+    sales = _sales_qs(request).exclude(status__in=['draft', 'pending'])
+    if not has_permission(request.user, 'sales_history'):
+        sales = sales.filter(created_by=request.user)
+    sale = get_object_or_404(sales, pk=pk)
+    return render(request, 'sales/ticket.html', {
+        'sale': sale,
+        'organization': request.organization,
+        'cfg': ticket_config(request.organization),
+        'items': sale.items.select_related('product').order_by('id'),
+        'payments': sale.payments.all(),
+        'auto_print': request.GET.get('print') == '1',
     })
 
 

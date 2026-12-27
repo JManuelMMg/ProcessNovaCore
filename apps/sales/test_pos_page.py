@@ -498,7 +498,7 @@ class PosScreenTests(PageTestCase):
         self.assertIn('vacía', out['cart'])
         self.assertEqual((out['total'], out['paid']), ('$0.00', '0'))
 
-    def test_checkout_is_sent_once_and_prints_the_receipt(self):
+    def test_checkout_is_sent_once_and_opens_the_ticket(self):
         out = self.run_page('''
             await pos.scan('SODA-1');
             await pos.scan('SODA-1');
@@ -511,8 +511,7 @@ class PosScreenTests(PageTestCase):
             release();
             await settle();
             return {sent: pos.server.sent('checkout'), busy, cart: pos.cartText(),
-                    receipts: pos.printed.map((win) => win.html),
-                    printed: pos.printed.map((win) => win.printed),
+                    tickets: pos.printed.map((win) => win.url),
                     paid: pos.el('amount-paid').value,
                     button: pos.text('checkout-btn'),
                     focus: pos.document.activeElement.id};
@@ -522,10 +521,8 @@ class PosScreenTests(PageTestCase):
             'customer_id': '',
         }])
         self.assertTrue(out['busy'])
-        self.assertEqual(out['printed'], [True])
-        receipt = out['receipts'][0]
-        for text in ('V-1', 'Refresco', '2 pza x $10.00', '$20.00', '$50.00', '$30.00'):
-            self.assertIn(text, receipt)
+        # La página del ticket se imprime sola; lo que dice se prueba en test_ticket.
+        self.assertEqual(out['tickets'], ['/sales/ticket/1/?print=1'])
         self.assertIn('vacía', out['cart'])
         self.assertEqual((out['paid'], out['focus']), ('0', 'barcode-scan'))
 
@@ -705,14 +702,11 @@ class PosScreenTests(PageTestCase):
             const feedback = pos.text('scan-feedback');
             pos.run('checkout()');
             await settle();
-            return {cart, feedback, html: pos.document.htmlWrites,
-                    receipt: pos.printed[0].html};
+            return {cart, feedback, html: pos.document.htmlWrites};
         ''')
         self.assertIn(name, out['cart'])
         self.assertIn(name, out['feedback'])
         self.assertFalse([html for html in out['html'] if '<img' in html])
-        self.assertNotIn('<img', out['receipt'])
-        self.assertIn('&lt;img', out['receipt'])
 
     def test_payment_waits_for_the_quantity_being_typed(self):
         out = self.run_page('''
@@ -725,10 +719,20 @@ class PosScreenTests(PageTestCase):
             release();
             await settle();
             return {early, quantity: pos.server.sales[0].lines[0].quantity,
-                    receipt: pos.printed[0].html};
+                    tickets: pos.printed.length};
         ''')
         self.assertEqual((out['early'], out['quantity']), (0, 3))
-        self.assertIn('3 pza', out['receipt'])
+        self.assertEqual(out['tickets'], 1)
+
+    def test_a_blocked_ticket_window_is_announced(self):
+        out = self.run_page('''
+            await pos.scan('SODA-1');
+            pos.window.open = () => null;
+            pos.run('checkout()');
+            await settle();
+            return pos.text('scan-feedback');
+        ''')
+        self.assertIn('bloqueó el ticket', out)
 
     def test_rejected_quantity_stops_the_payment(self):
         out = self.run_page('''
@@ -2026,7 +2030,7 @@ class PosKeypadTests(PageTestCase):
 
 
 class ServiceWorkerTests(SimpleTestCase):
-    CACHE = 'processnova-pos-v6'
+    CACHE = 'processnova-pos-v7'
     LOCAL = (
         '/sales/pos/', '/static/js/barcode-scanner.js',
         '/static/vendor/barcode-detector/ponyfill.js', '/static/vendor/barcode-detector/zxing_reader.wasm',
@@ -2102,7 +2106,7 @@ class ServiceWorkerTests(SimpleTestCase):
             await sw.request('/sales/api/get-cart/', {mode: 'cors'});
             await sw.request('/sales/pos/', {mode: 'navigate'});
             return {
-                stored: [...sw.stores.get('processnova-pos-v6').keys()],
+                stored: [...sw.stores.get('processnova-pos-v7').keys()],
                 fonts: await sw.request('https://fonts.googleapis.com/css2', {}),
                 post: await sw.request('/sales/api/checkout/', {method: 'POST'}),
             };

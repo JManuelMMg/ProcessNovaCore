@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block title %}Diseño del ticket{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Diseño del ticket</h1>
+        <p class="page-sub">Así sale al cobrar y al reimprimir, en todas tus sucursales</p>
+    </div>
+</div>
+{% include 'sales/_ticket_style.html' %}
+<div class="grid items-start gap-4 lg:grid-cols-2">
+    <form method="post" enctype="multipart/form-data" class="card space-y-4 p-6" id="design">
+        {% csrf_token %}
+        {% include "partials/form_field.html" with field=form.logo %}
+        {% if cfg.logo %}<label class="flex min-h-11 items-center gap-2 text-sm">{{ form.remove_logo }} {{ form.remove_logo.label }}</label>{% endif %}
+        {% include "partials/form_field.html" with field=form.header_message %}
+        {% include "partials/form_field.html" with field=form.footer_message %}
+        <fieldset>
+            <legend class="label">Qué datos salen</legend>
+            <div class="grid gap-x-4 sm:grid-cols-2">
+                {% for part in form.part_fields %}<label class="flex min-h-11 items-center gap-2 text-sm">{{ part }} {{ part.label }}</label>{% endfor %}
+            </div>
+        </fieldset>
+        {% include "partials/form_field.html" with field=form.paper %}
+        <button type="submit" class="btn btn-primary">Guardar diseño</button>
+    </form>
+    <section class="card p-4" aria-label="Vista previa del ticket">
+        <h2 class="card-title mb-3">Vista previa</h2>
+        <div class="rounded-xl bg-gray-100 p-4">{% include 'sales/_ticket_body.html' %}</div>
+        <p class="mt-2 text-xs text-gray-500">Los productos y el cliente son de ejemplo. Los datos vacíos de tu negocio o sucursal no salen.</p>
+    </section>
+</div>
+<script>
+(function () {
+    const form = document.getElementById('design');
+    const ticket = document.querySelector('.ticket');
+    const logo = ticket.querySelector('[data-logo]');
+    const saved = logo.getAttribute('src');
+    function showLogo(src) {
+        logo.hidden = !src;
+        if (src) logo.src = src;
+    }
+    form.addEventListener('input', () => {
+        ticket.querySelectorAll('[data-text]').forEach((node) => { node.textContent = form.elements[node.dataset.text].value; });
+        ticket.querySelectorAll('[data-part]').forEach((node) => { node.hidden = !form.elements[node.dataset.part].checked; });
+        ticket.classList.toggle('w58', form.elements.paper.value === '58');
+        const remove = form.elements.remove_logo;
+        const file = form.elements.logo.files[0];
+        if (!file) return showLogo(remove && remove.checked ? '' : saved);
+        const reader = new FileReader();
+        reader.onload = () => showLogo(reader.result);
+        reader.readAsDataURL(file);
+    });
+}());
+</script>
+{% endblock %}
