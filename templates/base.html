@@ -32,6 +32,7 @@
     <main id="main" class="mx-auto min-h-screen w-full max-w-7xl p-4">
     {% endif %}
             {% include "partials/messages.html" %}
+            {% if plan_notice %}<div class="alert alert-warning mb-4" role="status">{{ plan_notice }}{% if can.users_manage %} <a class="font-semibold underline" href="{% url 'billing:plan' %}">Ver mi plan</a>{% endif %}</div>{% endif %}
             {% block content %}{% endblock %}
     {% if user.is_authenticated %}
             <div id="pn-skeleton" hidden aria-hidden="true"></div>

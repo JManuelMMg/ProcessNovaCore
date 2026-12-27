@@ -92,6 +92,7 @@ urlpatterns = [
     path('notifications/', include('apps.notifications.urls', namespace='notifications')),
     path('sales/', include('apps.sales.urls', namespace='sales')),
     path('users/', include('apps.users.urls', namespace='users')),
+    path('plan/', include('apps.billing.urls', namespace='billing')),
 ]
 
 # Servir media files solo en desarrollo

@@ -18,6 +18,7 @@ MENU = (
         ('Sucursales', 'users_branch', 'location_on'),
         ('Usuarios', 'users_user', 'person'),
         ('Accesos por negocio', 'users_membership', 'badge'),
+        ('Suscripciones', 'billing_subscription', 'payments'),
     )),
     ('Productos', (
         ('Productos', 'inventory_product', 'inventory_2'),

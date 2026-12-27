@@ -1,0 +1,72 @@
+"""El catálogo de planes, en un solo lugar: la portada, «Mi plan» y los límites leen de aquí.
+
+Precios en pesos, con IVA incluido.
+"""
+from dataclasses import dataclass
+
+# El plan anual cuesta diez meses.
+ANNUAL_MONTHS = 10
+TRIAL_DAYS = 14
+GRACE_DAYS = 7
+FOUNDER_SPOTS = 20
+FOUNDER_MONTHS = 12
+EXTRA_BRANCH_PRICE = 199
+AI_QUESTIONS_PER_MONTH = 300
+INSTALLATION_FROM = 2500
+
+# Funciones que no trae todo plan. Caja, inventario e historial de ventas vienen en todos.
+FEATURES = {
+    'purchases': 'Compras y proveedores',
+    'customers': 'Clientes',
+    'finance': 'Gastos e ingresos',
+    'ai': 'Asistente IA',
+    'logistics': 'Pedidos y envíos',
+    'hr': 'Expedientes del equipo',
+}
+_NEGOCIO = frozenset({'purchases', 'customers', 'finance'})
+
+
+@dataclass(frozen=True)
+class Plan:
+    key: str
+    name: str
+    monthly: int
+    founder: int
+    users: int | None  # None: sin límite
+    branches: int
+    features: frozenset
+    support: str
+    summary: str
+    bullets: tuple
+    recommended: bool = False
+
+    @property
+    def yearly(self):
+        return self.monthly * ANNUAL_MONTHS
+
+    @property
+    def founder_yearly(self):
+        return self.founder * ANNUAL_MONTHS
+
+
+PLANS = {plan.key: plan for plan in (
+    Plan('tiendita', 'Tiendita', 299, 199, 2, 1, frozenset(), 'WhatsApp en 48 horas hábiles',
+         '1 sucursal y 2 usuarios', (
+             'Caja: por pieza, kilo o monto, también sin internet',
+             'Inventario e historial de ventas',
+         )),
+    Plan('negocio', 'Negocio', 499, 399, 5, 1, _NEGOCIO, 'WhatsApp en 24 horas hábiles',
+         '1 sucursal y 5 usuarios', (
+             'Todo lo de Tiendita',
+             'Compras y proveedores',
+             'Clientes',
+             'Gastos e ingresos',
+         ), recommended=True),
+    Plan('sucursales', 'Sucursales', 899, 699, None, 3, frozenset(FEATURES), 'WhatsApp el mismo día hábil',
+         f'3 sucursales (extra: ${EXTRA_BRANCH_PRICE} al mes) y usuarios sin límite', (
+             'Todo lo de Negocio',
+             f'Asistente IA ({AI_QUESTIONS_PER_MONTH} preguntas al mes)',
+             'Pedidos y envíos',
+             'Expedientes del equipo',
+         )),
+)}

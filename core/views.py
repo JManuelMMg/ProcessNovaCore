@@ -15,6 +15,8 @@ from django.conf import settings
 
 from core import home
 from core.antispam import client_ip
+from apps.billing import plans
+from apps.billing.services import founder_spots_left, start_trial
 from apps.inventory.profiles import BUSINESS_CHOICES, GENERAL, apply_profiles
 from apps.sales.pricing import quantity_for_amount
 from apps.users.forms import OrganizationRegistrationForm, UsernameRecoveryForm
@@ -55,6 +57,11 @@ def landing_page(request):
         return render(request, 'landing.html', {
             'scale': _scale_demo(),
             'giros': [label for key, label in BUSINESS_CHOICES if key != GENERAL],
+            'plans': plans.PLANS.values(),
+            'founder_left': founder_spots_left(),
+            'founder_spots': plans.FOUNDER_SPOTS,
+            'installation_from': plans.INSTALLATION_FROM,
+            'trial_days': plans.TRIAL_DAYS,
         })
     except Exception as e:
         logger.exception('Error en landing page: %s', e)
@@ -213,7 +220,7 @@ def dashboard(request):
 
 
 # Versión de /privacidad/ y /terminos/. Cámbiala junto con la fecha que muestran esas páginas.
-LEGAL_VERSION = '2026-12-26'
+LEGAL_VERSION = '2026-12-27'
 
 
 def record_acceptance(request, user, organization):
@@ -277,6 +284,7 @@ def register(request):
                             role='admin_central',
                         )
                         apply_profiles(org, org.business_types)
+                        start_trial(org)
                         record_acceptance(request, user, org)
                     login(request, user)
                     messages.success(request, f'¡Bienvenido a ProcessNova! Tu empresa {org.name} ha sido creada.')

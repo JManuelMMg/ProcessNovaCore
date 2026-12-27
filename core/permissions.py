@@ -39,6 +39,28 @@ MODULE_PERMISSIONS = {
     'email': [],
 }
 
+# Permisos que además dependen del plan contratado (`apps.billing.plans.FEATURES`).
+MODULE_FEATURES = {
+    'purchases': 'purchases',
+    'crm': 'customers', 'crm_amounts': 'customers', 'crm_delete': 'customers',
+    'finance': 'finance',
+    'ai': 'ai',
+    'logistics': 'logistics',
+    'hr': 'hr', 'hr_view': 'hr', 'hr_create': 'hr', 'hr_edit': 'hr',
+}
+
+
+def plan_has(user, feature):
+    """Si el plan del negocio trae la función. Sin suscripción registrada no hay límites."""
+    if user.is_superuser:
+        return True
+    if not hasattr(user, '_subscription'):
+        # Se guarda en el usuario de la petición: el menú pregunta por muchos módulos.
+        from apps.billing.models import Subscription
+        user._subscription = Subscription.objects.filter(
+            organization__memberships__user=user).first()
+    return user._subscription is None or user._subscription.has_feature(feature)
+
 
 def get_user_role(user):
     if user.is_superuser:
@@ -56,7 +78,9 @@ def has_permission(user, module):
     if membership and not membership.is_active:
         return False
     role = get_user_role(user)
-    return role in MODULE_PERMISSIONS.get(module, [])
+    if role not in MODULE_PERMISSIONS.get(module, []):
+        return False
+    return module not in MODULE_FEATURES or plan_has(user, MODULE_FEATURES[module])
 
 
 def role_required(*allowed_roles):

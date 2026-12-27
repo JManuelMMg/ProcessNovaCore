@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}Mi plan — {{ current_organization.name }}{% endblock %}
+{% block content %}
+<div class="mb-6">
+    <h1 class="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-800">Mi plan</h1>
+    <p class="text-sm lg:text-base text-gray-600">{{ current_organization.name }}</p>
+</div>
+
+{% if subscription %}
+<div class="bg-white border border-gray-200 rounded-xl p-4 mb-6">
+    <h2 class="text-xl font-bold text-gray-800">{{ subscription.plan_info.name }}</h2>
+    <p class="text-gray-600">{{ status_label }}{% if subscription.covered_until %} · cubierto hasta el {{ subscription.covered_until|date:"d/m/Y" }}{% endif %}</p>
+    <p class="mt-2 text-gray-800"><strong>${{ subscription.price|floatformat:"0g" }}</strong> MXN {% if subscription.period == 'yearly' %}al año{% else %}al mes{% endif %}, IVA incluido{% if subscription.is_founder %} · precio de fundador{% endif %}</p>
+    <dl class="mt-4 grid gap-3 sm:grid-cols-3">
+        <div><dt class="text-sm text-gray-600">Usuarios (con invitaciones)</dt><dd class="font-semibold">{{ users }}{% if user_limit %} de {{ user_limit }}{% else %} · sin límite{% endif %}</dd></div>
+        <div><dt class="text-sm text-gray-600">Sucursales activas</dt><dd class="font-semibold">{{ branches }} de {{ branch_limit }}</dd></div>
+        {% if ai_limit %}<div><dt class="text-sm text-gray-600">Preguntas de IA al mes</dt><dd class="font-semibold">{{ ai_limit }}</dd></div>{% endif %}
+    </dl>
+</div>
+{% else %}
+<p class="mb-6 text-gray-600">Esta cuenta no tiene una suscripción registrada.</p>
+{% endif %}
+
+<h2 class="text-lg font-bold text-gray-800 mb-3">Planes</h2>
+<div class="grid gap-4 sm:grid-cols-3">
+    {% for plan in plans %}
+    <div class="bg-white border border-gray-200 rounded-xl p-4">
+        <h3 class="font-bold text-gray-800">{{ plan.name }}</h3>
+        <p class="text-gray-800"><strong>${{ plan.monthly }}</strong> al mes · ${{ plan.yearly|floatformat:"0g" }} al año</p>
+        <p class="text-sm text-gray-600">{{ plan.summary }}</p>
+        <ul class="mt-2 list-disc pl-5 text-sm text-gray-600">{% for bullet in plan.bullets %}<li>{{ bullet }}</li>{% endfor %}</ul>
+    </div>
+    {% endfor %}
+</div>
+
+<p class="mt-6 text-gray-600">Para pagar, cambiar de plan o cancelar, <a class="font-semibold underline" href="https://wa.me/527226842434" target="_blank" rel="noopener">escríbenos por WhatsApp</a>.</p>
+{% endblock %}
