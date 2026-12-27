@@ -615,12 +615,13 @@ class ReportTests(StockEntryTestCase):
         response = self.client.get(reverse('dashboard'))
         for key in ('revenue_today', 'revenue_week', 'revenue_month'):
             self.assertEqual(response.context[key], D('401.10'), key)
-        self.assertContains(response, '$401.10', count=4)  # Tres tarjetas y el top.
+        self.assertContains(response, '$401.10')
 
     def test_dashboard_without_sales_today_shows_zero(self):
         Sale.objects.all().delete()
         response = self.client.get(reverse('dashboard'))
-        self.assertContains(response, '$0.00', count=3)
+        self.assertEqual(response.context['revenue_today'], None)
+        self.assertContains(response, '$0.00')
 
     def test_dashboard_uses_the_local_date(self):
         # 20:00 del 15 de junio en México ya es día 16 en UTC.

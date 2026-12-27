@@ -39,10 +39,11 @@ class LookTests(DashboardCase):
             self.assertNotIn(mark, main, mark)
         self.assertEqual(main.count('<h1'), 1)
 
-    def test_the_three_periods_are_one_account_not_look_alike_cards(self):
+    def test_each_figure_says_what_it_is(self):
         self.paid_sale()
         main = self.main()
-        self.assertRegex(main, r'<dl[^>]*>(?:(?!</dl>).)*Hoy(?:(?!</dl>).)*Esta semana(?:(?!</dl>).)*Este mes')
+        for title in ('Vendido hoy', 'Ventas de hoy', 'Ticket promedio', 'Quedó este mes'):
+            self.assertIn(title, main)
         self.assertNotIn('uppercase', main)
 
     def test_greets_the_user_and_names_the_company_and_branch(self):
@@ -90,7 +91,7 @@ class LowStockTests(DashboardCase):
 
     def test_nothing_low_says_so_instead_of_an_alert(self):
         main = self.main()
-        self.assertIn('Todo está por encima de su mínimo', main)
+        self.assertIn('Nada pendiente', main)
         self.assertNotIn('Alerta', main)
 
     def test_a_branch_user_does_not_get_the_totals_the_admin_just_cached(self):

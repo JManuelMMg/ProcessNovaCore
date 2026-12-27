@@ -428,6 +428,43 @@
     color: var(--color-brand-700);
     background-color: var(--color-brand-soft);
   }
+  /* Barra lateral. De base es angosta (icono sobre nombre); `.rail-full` la ensancha desde 1024 px. */
+  .side-link {
+    @apply flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[10px] px-0.5 text-center text-[0.625rem] leading-tight font-medium text-gray-300 transition-colors hover:bg-rail-on hover:text-white focus-visible:outline-2 focus-visible:outline-vivid;
+  }
+  .side-link[aria-current="page"] {
+    @apply bg-brand-600 text-white;
+  }
+  .side-heading {
+    @apply mx-2 my-1.5 h-px shrink-0 overflow-hidden bg-rail-on text-transparent;
+  }
+  .rail-wide {
+    display: none;
+  }
+  @media (min-width: 1024px) {
+    .rail-full .side-link {
+      @apply min-h-10 flex-row justify-start gap-3 px-3 text-left text-sm;
+    }
+    .rail-full .side-heading {
+      @apply m-0 h-auto bg-transparent px-3 pt-4 pb-1 text-xs font-semibold text-rail-ink;
+    }
+    .rail-full .rail-wide {
+      display: block;
+    }
+  }
+  .menu-heading {
+    @apply px-3 pt-3 pb-1 text-xs font-semibold text-gray-500;
+  }
+  /* Gráficas del Inicio: semana actual contra la anterior. */
+  .bar-now {
+    fill: #008f83;
+  }
+  .bar-before {
+    fill: #c2600a;
+  }
+  .bar-track {
+    fill: var(--color-gray-100);
+  }
   @media (min-width: 768px) {
     .rail-link {
       flex: none;

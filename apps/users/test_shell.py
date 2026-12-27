@@ -107,7 +107,7 @@ class ShellTests(TenantTestCase):
         for label in ('Caja', 'Ventas', 'Inventario', 'Clientes', 'Finanzas'):
             self.assertIn(label, main_part)
         self.assertNotIn('Correo', more_part)
-        for text in ('RRHH', 'Logística', 'Asistente IA', 'Equipo', 'Sucursales',
+        for text in ('Empleados', 'Envíos', 'Asistente IA', 'Usuarios y permisos', 'Sucursales',
                      'Org', 'Matriz', 'Administrador Central', 'Cerrar sesión'):
             self.assertIn(text, more_part)
         self.assertRegex(more_part, r'<form[^>]*method="post"[^>]*action="/logout/"')

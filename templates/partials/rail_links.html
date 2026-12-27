@@ -1,0 +1,81 @@
+{# Todos los destinos, agrupados. Se usa en la barra lateral y en el panel «Menú» del celular. #}
+{% with view_name=request.resolver_match.view_name namespace=request.resolver_match.namespace %}
+{% if can.dashboard %}
+<a href="{% url 'dashboard' %}" data-skeleton="tablero" class="{{ link }}"{% if view_name == 'dashboard' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Inicio
+</a>
+{% endif %}
+
+{% if can.pos or can.sales_history or can.crm %}<p class="{{ heading }}">Vender</p>{% endif %}
+{% if can.pos %}
+<a href="{% url 'sales:pos' %}" data-skeleton="caja" class="{{ link }}"{% if view_name == 'sales:pos' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg>Caja
+</a>
+{% endif %}
+{% if can.sales_history %}
+<a href="{% url 'sales:sale_list' %}" data-skeleton="tabla" class="{{ link }}"{% if namespace == 'sales' and view_name != 'sales:pos' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg>Ventas
+</a>
+{% endif %}
+{% if can.crm %}
+<a href="{% url 'crm:customer_list' %}" data-skeleton="lista" class="{{ link }}"{% if namespace == 'crm' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>Clientes
+</a>
+{% endif %}
+
+{% if can.inventory_view or can.purchases or can.logistics %}<p class="{{ heading }}">Productos</p>{% endif %}
+{% if can.inventory_view %}
+<a href="{% url 'inventory:product_list' %}" data-skeleton="tabla" class="{{ link }}"{% if namespace == 'inventory' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-box"/></svg>Inventario
+</a>
+{% endif %}
+{% if can.purchases %}
+<a href="{% url 'purchases:list' %}" data-skeleton="tabla" class="{{ link }}"{% if namespace == 'purchases' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg>Compras
+</a>
+{% endif %}
+{% if can.logistics %}
+<a href="{% url 'logistics:shipment_list' %}" data-skeleton="tabla" class="{{ link }}"{% if namespace == 'logistics' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-truck"/></svg>Envíos
+</a>
+{% endif %}
+
+{% if can.finance %}
+<p class="{{ heading }}">Dinero</p>
+<a href="{% url 'finance:dashboard' %}" data-skeleton="tablero" class="{{ link }}"{% if namespace == 'finance' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg>Finanzas
+</a>
+{% endif %}
+
+{% if can.users_manage or can.hr %}<p class="{{ heading }}">Personas</p>{% endif %}
+{% if can.users_manage %}
+<a href="{% url 'users:user_list' %}" data-skeleton="tabla" class="{{ link }}"{% if view_name == 'users:user_list' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-team"/></svg>Usuarios y permisos
+</a>
+{% endif %}
+{% if can.hr %}
+<a href="{% url 'hr:employee_list' %}" data-skeleton="tabla" class="{{ link }}"{% if namespace == 'hr' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-people"/></svg>Empleados
+</a>
+{% endif %}
+
+{% if can.users_manage or can.ai or can.email %}<p class="{{ heading }}">Configuración</p>{% endif %}
+{% if can.users_manage %}
+<a href="{% url 'users:branch_list' %}" data-skeleton="tabla" class="{{ link }}"{% if view_name == 'users:branch_list' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-building"/></svg>Sucursales
+</a>
+<a href="{% url 'users:business_types' %}" data-skeleton="formulario" class="{{ link }}"{% if view_name == 'users:business_types' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-box"/></svg>Giros del negocio
+</a>
+{% endif %}
+{% if can.ai %}
+<a href="{% url 'ai_engine:assistant' %}" data-skeleton="generico" class="{{ link }}"{% if namespace == 'ai_engine' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg>Asistente IA
+</a>
+{% endif %}
+{% if can.email %}
+<a href="{% url 'notifications:inbox' %}" data-skeleton="lista" class="{{ link }}"{% if namespace == 'notifications' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg>Correo
+</a>
+{% endif %}
+{% endwith %}

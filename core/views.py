@@ -10,6 +10,7 @@ from django.db import transaction
 from django.http import FileResponse, Http404, HttpResponseServerError
 from django.conf import settings
 
+from core import home
 from apps.inventory.profiles import BUSINESS_CHOICES, GENERAL, apply_profiles
 from apps.sales.pricing import quantity_for_amount
 from apps.users.forms import OrganizationRegistrationForm, UsernameRecoveryForm
@@ -103,9 +104,13 @@ def dashboard(request):
             # tablero no puede compartir caché con el de un usuario de esa sucursal.
             scope = 'all' if request.user_role == 'admin_central' or not request.branch else request.branch.id
             cache_key = f'dashboard_{request.organization.id}_{scope}'
+            def live(data):
+                # Fuera de la caché: depende del rol, y quien acaba de anotar algo quiere verlo.
+                return {**data, 'pending': home.pending(request), 'money': home.month_money(request)}
+
             cached = cache.get(cache_key)
             if cached:
-                return render(request, 'dashboard.html', cached)
+                return render(request, 'dashboard.html', live(cached))
 
             # Fecha local: created_at__date también se compara en la zona de México.
             today = timezone.localdate()
@@ -128,6 +133,7 @@ def dashboard(request):
             )
 
             context.update(kpis)
+            context.update(home.week_numbers(sales_qs, today))
 
             # Inventario - 2 queries
             try:
@@ -136,15 +142,18 @@ def dashboard(request):
                 # producto y, fuera del administrador central, solo la sucursal propia.
                 low_stock_qs = Stock.objects.for_org(request.organization).filter(
                     quantity__lte=F('min_quantity')
-                ).select_related('product', 'branch').order_by('product__name')
+                ).select_related('product', 'branch').order_by('quantity', 'product__name')
                 if request.user_role != 'admin_central' and request.branch:
                     low_stock_qs = low_stock_qs.filter(branch=request.branch)
                 context['low_stock'] = low_stock_qs.count()
+                context['out_of_stock'] = low_stock_qs.filter(quantity__lte=0).count()
+                context['running_low'] = context['low_stock'] - context['out_of_stock']
                 context['low_stock_items'] = list(low_stock_qs[:5])
             except Exception as e:
                 logger.warning('Error en inventario: %s', e)
                 context['total_products'] = 0
                 context['low_stock'] = 0
+                context['out_of_stock'] = 0
                 context['low_stock_items'] = []
 
             # Top 5 productos - 1 query optimizada
@@ -156,14 +165,19 @@ def dashboard(request):
                     # Por producto, no por nombre: dos homónimos pueden tener otra unidad.
                     .values('product_id', 'product__name', 'product__base_unit')
                     .annotate(total_qty=Sum('base_quantity'), total_revenue=Sum('total'))
-                    .order_by('-total_qty')[:5]
+                    # Por dinero: las barras comparan pesos, no kilos contra piezas.
+                    .order_by('-total_revenue')[:5]
                 )
+                best = max((row['total_revenue'] for row in context['top_products']), default=0)
+                for row in context['top_products']:
+                    row['pct'] = int(round(row['total_revenue'] / best * 100)) if best > 0 else 0
             except Exception as e:
                 logger.warning('Error en top productos: %s', e)
                 context['top_products'] = []
 
             # Cachear por 5 minutos
             cache.set(cache_key, context, 300)
+            context = live(context)
 
         return render(request, 'dashboard.html', context)
     except Exception as e:
