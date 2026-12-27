@@ -213,7 +213,7 @@ def dashboard(request):
 
 
 # Versión de /privacidad/ y /terminos/. Cámbiala junto con la fecha que muestran esas páginas.
-LEGAL_VERSION = '2026-12-26'
+LEGAL_VERSION = '2026-12-26.2'
 
 
 def record_acceptance(request, user, organization):

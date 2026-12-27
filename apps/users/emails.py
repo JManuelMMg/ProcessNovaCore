@@ -1,7 +1,8 @@
 import logging
-from django.core.mail import send_mail
+from django.core.mail import EmailMessage, send_mail
 from django.conf import settings
 from django.template.loader import render_to_string
+from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
@@ -39,3 +40,31 @@ def send_user_invitation(invitation, request):
         logger.exception('Error al enviar email de invitación a %s', invitation.email)
         # No fallamos, la aplicación continúa funcionando
 
+
+# Buzón público del equipo, el mismo que dan los Términos.
+TEAM_EMAIL = 'contactoisfaj@gmail.com'
+
+
+def send_cancellation_notice(record):
+    """Avisa al equipo de una cancelación. Devuelve False si el correo no salió."""
+    organization, user = record.organization, record.user
+    body = '\n'.join([
+        'Un administrador canceló la suscripción desde el sistema.',
+        'No generar nuevos cargos a partir de este aviso.',
+        '',
+        f'Folio: {record.pk}',
+        f'Fecha: {timezone.localtime(record.created_at):%d/%m/%Y %H:%M %Z}',
+        f'Negocio: {organization.name} ({organization.razon_social})',
+        f'RFC: {organization.rfc}',
+        f'Solicitó: {user.get_full_name() or user.get_username()} <{user.email}>',
+    ])
+    message = EmailMessage(
+        subject=f'Cancelación de suscripción — {organization.name}',
+        body=body, to=[TEAM_EMAIL], reply_to=[user.email] if user.email else None,
+    )
+    try:
+        # El backend de respaldo no lanza el error: devuelve 0.
+        return message.send() > 0
+    except Exception:
+        logger.exception('No se pudo avisar la cancelación con folio %s', record.pk)
+        return False

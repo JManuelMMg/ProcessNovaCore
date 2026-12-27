@@ -3,18 +3,22 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth import login
 from django.contrib import messages
 from django.db import transaction
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_ipv46_address
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 import logging
+from datetime import timedelta
 
 logger = logging.getLogger(__name__)
 
 from apps.inventory.profiles import apply_profiles
+from core.antispam import client_ip
 from core.permissions import permission_required, tenant_required
-from .models import User, Membership, Branch, UserInvitation
+from .models import AuditLog, Membership, Organization, Branch, User, UserInvitation
 from .forms import UserInviteForm, BranchForm, BusinessTypesForm, EmailInviteForm, AcceptInviteForm
-from .emails import send_user_invitation
+from .emails import TEAM_EMAIL, send_cancellation_notice, send_user_invitation
 from apps.sales.sample import sample_sale
 from .ticket import TicketDesignForm, ticket_config
 
@@ -327,3 +331,57 @@ def user_profile(request):
         messages.success(request, 'Perfil actualizado correctamente.')
         return redirect('user_profile')
     return render(request, 'users/user_profile.html', {'profile_user': user_obj})
+
+
+CANCELLATION = 'Cancelación de suscripción'
+
+
+def _recent_cancellation(organization):
+    # Vale un día: evita avisos repetidos sin dejar sin botón a quien vuelva a contratar.
+    return AuditLog.objects.filter(
+        organization=organization, model_name=CANCELLATION,
+        created_at__gte=timezone.now() - timedelta(days=1),
+    ).first()
+
+
+def _record_cancellation(request):
+    """Deja constancia y devuelve el registro nuevo, o None si ya había uno."""
+    ip = client_ip(None, request)
+    try:
+        validate_ipv46_address(ip)
+    except ValidationError:
+        ip = None
+    with transaction.atomic():
+        # El candado sobre la organización evita dos registros por un doble clic.
+        organization = Organization.objects.select_for_update().get(pk=request.organization.pk)
+        if _recent_cancellation(organization):
+            return None
+        return AuditLog.objects.create(
+            organization=organization, user=request.user, action='other', model_name=CANCELLATION,
+            object_id=str(organization.pk), object_repr=organization.name[:255],
+            changes={'aviso_enviado': False}, ip_address=ip,
+            user_agent=request.META.get('HTTP_USER_AGENT', '')[:500],
+            request_path=request.path, request_method=request.method,
+        )
+
+
+@login_required
+@tenant_required
+@permission_required('subscription_cancel')
+def subscription(request):
+    """Cancelación inmediata (LFPC, art. 76 BIS, fr. IX). No borra datos ni quita el acceso."""
+    error = ''
+    if request.method == 'POST':
+        if request.POST.get('confirmar'):
+            record = _record_cancellation(request)
+            # El aviso va después de guardar: si el correo falla, la cancelación ya quedó.
+            if record and send_cancellation_notice(record):
+                record.changes = {'aviso_enviado': True}
+                record.save(update_fields=['changes'])
+            return redirect('users:subscription')
+        error = 'Marca la casilla para confirmar la cancelación.'
+    return render(request, 'users/subscription.html', {
+        'cancellation': _recent_cancellation(request.organization),
+        'error': error,
+        'team_email': TEAM_EMAIL,
+    })
