@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from django.utils import timezone
 from decimal import ROUND_HALF_UP, Decimal
 from apps.inventory.units import THOUSANDTH
+from .privacy import Masker
 
 
 logger = logging.getLogger(__name__)
@@ -264,7 +265,8 @@ REGLAS:
 - No puedes crear, cambiar ni borrar nada en el sistema: explica cómo hacerlo.
 - Si no conoces un paso o un botón del sistema, dilo; no lo inventes.
 - No tienes internet: si algo depende de información actual, avísalo.
-- Si la persona no tiene permiso para una herramienta, explícaselo con amabilidad."""
+- Si la persona no tiene permiso para una herramienta, explícaselo con amabilidad.
+- Los clientes aparecen como Cliente-123, donde 123 es su cliente_id: escríbelos exactamente así."""
 
 
 # Si el modelo configurado no existe o está saturado, se prueba con estos, en orden.
@@ -1024,6 +1026,10 @@ def chat_with_ai(user_message, conversation_history=None, user=None, organizatio
 
     save("user", user_message)
     conversation_history.append({"role": "user", "content": user_message})
+    # De aquí en adelante, lo que va al modelo va sin datos personales de clientes.
+    masker = Masker(organization)
+    for message in conversation_history:
+        message["content"] = masker.mask(message["content"])
 
     response_message = call_gemma_with_function_calling(conversation_history)
     function_called = tool_result = None
@@ -1038,7 +1044,7 @@ def chat_with_ai(user_message, conversation_history=None, user=None, organizatio
                 "tool_call_id": tool_call.id,
                 "role": "tool",
                 "name": name,
-                "content": json.dumps(result, ensure_ascii=False, default=str)
+                "content": json.dumps(masker.for_model(result), ensure_ascii=False, default=str)
             })
             if done:
                 save("tool", "", tool_call_id=tool_call.id, tool_name=name,
@@ -1047,7 +1053,7 @@ def chat_with_ai(user_message, conversation_history=None, user=None, organizatio
                     function_called, tool_result = name, result
         response_message = call_gemma_with_function_calling(conversation_history)
 
-    answer = response_message.content or NO_ANSWER
+    answer = masker.unmask(response_message.content or NO_ANSWER)
     save("assistant", answer)
     return {
         "response": answer,
