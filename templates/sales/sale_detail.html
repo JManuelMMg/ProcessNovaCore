@@ -36,6 +36,9 @@
     <dl class="border-t border-line p-4 text-sm">
         <div class="flex justify-between gap-3 py-1 text-base font-bold"><dt>Total</dt><dd>{{ sale.total|money }}</dd></div>
         <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Pagado</dt><dd>{{ sale.paid_amount|money }}</dd></div>
+        {% if sale.credit_amount > 0 %}
+        <div class="flex justify-between gap-3 py-1 font-semibold"><dt>Fiado (quedó a deber)</dt><dd>{{ sale.credit_amount|money }}</dd></div>
+        {% endif %}
         {% if sale.change_amount > 0 %}
         <div class="flex justify-between gap-3 py-1"><dt class="text-gray-600">Cambio</dt><dd>{{ sale.change_amount|money }}</dd></div>
         {% endif %}

@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% load money %}
+{% block title %}Corte del {{ cut.created_at|date:"j M" }}{% endblock %}
+{% block content %}
+<a href="{% url 'sales:cash' %}" class="back-link" data-skeleton="formulario"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Volver a la caja</a>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Corte de caja</h1>
+        <p class="page-sub">{{ cut.branch.name }} · {{ cut.created_at|date:"j M Y, H:i"|lower }} · {{ cut.created_by.username|default:"—" }}</p>
+    </div>
+    <button type="button" class="btn btn-secondary" onclick="window.print()">Imprimir</button>
+</div>
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div class="card self-start p-5">
+        {% if cut.difference > 0 %}<p class="alert alert-error mb-3">Sobran {{ cut.difference|money }}</p>
+        {% elif cut.difference < 0 %}<p class="alert alert-error mb-3">Faltan {{ cut.difference|money|cut:"−" }}</p>
+        {% else %}<p class="alert alert-success mb-3">La caja cuadra</p>{% endif %}
+        {% include 'sales/_cash_summary.html' %}
+        <dl class="mt-2 border-t border-line pt-2 text-sm">
+            <div class="kv"><dt>Efectivo contado</dt><dd>{{ cut.counted|money }}</dd></div>
+            <div class="kv"><dt>Se queda en el cajón</dt><dd>{{ cut.left|money }}</dd></div>
+        </dl>
+        {% if cut.notes %}<p class="page-sub mt-2 break-words">{{ cut.notes }}</p>{% endif %}
+    </div>
+    <div class="card self-start overflow-x-auto">
+        <h2 class="card-title px-4 py-3">Movimientos</h2>
+        {% if moves %}
+        <table class="tabla">
+            <thead><tr><th>Hora</th><th>Qué</th><th>Cómo</th><th class="num">Importe</th></tr></thead>
+            <tbody>
+                {% for move in moves %}
+                <tr>
+                    <td data-th="Hora">{{ move.created_at|date:"H:i" }}</td>
+                    <td data-th="Qué">{{ move.get_kind_display }}{% if move.sale %} {{ move.sale.number }}{% elif move.note %} · {{ move.note }}{% endif %}</td>
+                    <td data-th="Cómo">{{ move.get_method_display }}</td>
+                    <td data-th="Importe" class="num">{{ move.amount|money }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}<p class="empty">No hubo movimientos.</p>{% endif %}
+    </div>
+</div>
+{% endblock %}

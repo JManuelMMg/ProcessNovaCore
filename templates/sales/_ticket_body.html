@@ -33,6 +33,7 @@
     {% for payment in payments %}
     <div class="row"><span>{{ payment.get_method_display }}</span><span>{{ payment.amount|money }}</span></div>
     {% endfor %}
+    {% if sale.credit_amount > 0 %}<div class="row total"><span>Queda a deber</span><span>{{ sale.credit_amount|money }}</span></div>{% endif %}
     <div class="row"><span>Cambio</span><span>{{ sale.change_amount|money }}</span></div>
     <hr>
     <div class="center">

@@ -4,10 +4,13 @@ Los tres roles entran; el empleado de caja no ve montos y solo el administrador 
 eliminan (`services.Scope` y los permisos `crm_amounts` y `crm_delete`).
 """
 from datetime import timedelta
+from decimal import Decimal
 from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.db.models import Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -15,12 +18,13 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.inventory.purchasing import whatsapp_url
+from apps.sales.cash_views import read_money
 
-from core.permissions import permission_required, tenant_required
+from core.permissions import has_permission, permission_required, tenant_required
 
-from . import services
+from . import credit, services
 from .forms import CustomerForm, NoteForm, SegmentForm
-from .models import SALE_NOTE_PREFIX, Customer, Interaction, Segment
+from .models import SALE_NOTE_PREFIX, CreditEntry, Customer, Interaction, Segment
 
 
 def _crm(view):
@@ -150,12 +154,17 @@ def customer_detail(request, pk):
         'row': services.customer_rows(scope, only=customer)[0],
         'data': services.ficha(scope, customer),
         'note_types': NoteForm.base_fields['type'].choices,
+        'balance': credit.balance(customer),
+        'entries': (CreditEntry.objects.for_org(scope.organization).filter(customer=customer)
+                    .select_related('sale', 'created_by')[:30]),
+        'methods': credit.METHODS,
     })
 
 
 def _customer_form(request, customer):
     form = CustomerForm(request.POST if request.method == 'POST' else None, instance=customer,
-                        organization=request.organization)
+                        organization=request.organization,
+                        can_limit=has_permission(request.user, 'crm_amounts'))
     if request.method == 'POST' and form.is_valid():
         saved = form.save(commit=False)
         saved.organization = request.organization
@@ -192,6 +201,42 @@ def customer_note(request, pk):
     return redirect('crm:customer_detail', pk=customer.pk)
 
 
+@_crm
+def debt_list(request):
+    scope = services.Scope.from_request(request)
+    owed = dict(CreditEntry.objects.for_org(scope.organization).values_list('customer')
+                .annotate(total=Sum('amount')).exclude(total=0).order_by())
+    rows = services.customer_rows(scope)
+    debtors = sorted(((owed[row.customer.pk], row.customer) for row in rows if row.customer.pk in owed),
+                     key=lambda pair: pair[0], reverse=True)
+    return render(request, 'crm/debt_list.html', _context(
+        scope, 'debt', rows, debtors=debtors,
+        total=sum((amount for amount, _ in debtors if amount > 0), Decimal('0'))))
+
+
+@_crm
+@require_POST
+def customer_payment(request, pk):
+    """Abono a lo fiado."""
+    customer = _own_customer(request, pk)
+    amount = read_money(request.POST.get('amount'))
+    method = request.POST.get('method')
+    if amount is None or method not in dict(credit.METHODS):
+        messages.error(request, 'No se anotó el abono: revisa el importe.')
+    elif not request.branch:
+        messages.error(request, 'Elige una sucursal antes de recibir el abono.')
+    else:
+        try:
+            with transaction.atomic():
+                locked = credit.lock(customer)
+                credit.pay(locked, amount, method, request.branch, request.user)
+        except credit.CreditError as error:
+            messages.error(request, f'No se anotó el abono. {error}')
+        else:
+            messages.success(request, f'Abono de ${amount:,.2f} anotado.')
+    return redirect('crm:customer_detail', pk=customer.pk)
+
+
 @login_required
 @tenant_required
 @permission_required('crm_delete')
@@ -204,6 +249,9 @@ def customer_delete(request, pk):
         ('oportunidades', customer.opportunities)) if related.exists()]
     if blockers:
         messages.error(request, f'«{customer.name}» tiene {" y ".join(blockers)}: no se puede eliminar.')
+        return redirect('crm:customer_detail', pk=customer.pk)
+    if credit.balance(customer):
+        messages.error(request, f'«{customer.name}» tiene saldo de fiado: déjalo en cero antes de eliminarlo.')
         return redirect('crm:customer_detail', pk=customer.pk)
     name = customer.name
     customer.delete()

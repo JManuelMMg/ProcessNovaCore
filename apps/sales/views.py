@@ -23,7 +23,8 @@ from apps.inventory.services import StockError, lock_stock, move_stock
 from apps.inventory.units import (
     MAX_QUANTITY, THOUSANDTH, UNIT_CHOICES, QuantityError, format_quantity,
 )
-from apps.crm import services as crm
+from apps.crm import credit, services as crm
+from apps.sales import register
 from apps.crm.models import Customer
 from apps.finance.models import Income
 from apps.users.models import Organization
@@ -63,7 +64,7 @@ def _json_errors(view_func):
             return JsonResponse(
                 {'error': str(error), 'available': float(error.available)}, status=400,
             )
-        except QuantityError as error:
+        except (QuantityError, credit.CreditError) as error:
             return JsonResponse({'error': str(error)}, status=400)
     return wrapper
 
@@ -475,7 +476,9 @@ def api_clear_cart(request):
 @_json_errors
 def api_checkout(request):
     data = _read_json(request)
-    payment_method = _read_payment_method(data.get('payment_method'))
+    # Fiado: lo recibido es un abono inicial en efectivo y el resto queda a deber.
+    fiado = data.get('payment_method') == 'fiado'
+    payment_method = 'cash' if fiado else _read_payment_method(data.get('payment_method'))
     amount_paid = _read_amount_paid(data.get('amount_paid'))
     sale_type = _read_sale_type(data.get('sale_type'))
     customer = None
@@ -492,6 +495,8 @@ def api_checkout(request):
         ).first()
         if not customer:
             raise CartError('Cliente no encontrado.')
+    if fiado and not customer and not new_customer:
+        raise CartError('Para fiar, elige al cliente o anota uno nuevo.')
 
     with transaction.atomic():
         sale = _draft_sale(request, lock=True)
@@ -509,9 +514,12 @@ def api_checkout(request):
             check_available(item.product, item.presentation)
         stocks = lock_stock(request.organization, request.branch, _base_needs(items))
         _update_total(sale)
-        if amount_paid <= 0:
+        if fiado:
+            if amount_paid >= sale.total:
+                raise CartError('Con fiado, lo recibido es menor al total. Si paga todo, cobra en efectivo.')
+        elif amount_paid <= 0:
             amount_paid = sale.total
-        if amount_paid < sale.total:
+        if not fiado and amount_paid < sale.total:
             raise CartError(f'Pago insuficiente. Faltan ${sale.total - amount_paid:.2f}')
 
         if new_customer:
@@ -527,12 +535,17 @@ def api_checkout(request):
             )
 
         change = max(Decimal('0'), amount_paid - sale.total)
-        SalesPayment.objects.create(
-            sale=sale,
-            amount=amount_paid,
-            method=payment_method,
-            organization=request.organization,
-        )
+        if fiado:
+            customer = credit.lock(customer)
+            sale.credit_amount = sale.total - amount_paid
+            credit.check_limit(customer, sale.credit_amount)
+        if amount_paid > 0:
+            SalesPayment.objects.create(
+                sale=sale,
+                amount=amount_paid,
+                method=payment_method,
+                organization=request.organization,
+            )
         sale.status = 'paid'
         sale.paid_amount = amount_paid
         sale.change_amount = change
@@ -541,6 +554,8 @@ def api_checkout(request):
             sale.customer = customer
         sale.branch = request.branch
         sale.save()
+        if fiado:
+            credit.charge(sale, request.user)
     request.session.pop('current_sale', None)
     return JsonResponse({
         'success': True,
@@ -549,6 +564,7 @@ def api_checkout(request):
         'total': float(sale.total),
         'amount_paid': float(amount_paid),
         'change': float(change),
+        'credit': float(sale.credit_amount),
         'customer_id': customer.pk if customer else None,
         'cart_cleared': True,
     })
@@ -959,6 +975,8 @@ def sale_cancel(request, pk):
             )
     sale.status = 'cancelled'
     sale.save()
+    register.record_cancel(sale, request.user)
+    credit.cancel_sale(sale, request.user)
     # Contraasiento: el ingreso original se conserva para auditoría.
     recorded = sale.incomes.aggregate(Sum('amount'))['amount__sum']
     if recorded:

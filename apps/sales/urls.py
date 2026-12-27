@@ -1,10 +1,14 @@
 from django.urls import path
-from . import views
+from . import cash_views, views
 
 app_name = 'sales'
 
 urlpatterns = [
     path('pos/', views.pos_view, name='pos'),
+    path('corte/', cash_views.cash, name='cash'),
+    path('corte/movimiento/', cash_views.cash_move, name='cash_move'),
+    path('corte/cerrar/', cash_views.cash_close, name='cash_close'),
+    path('corte/<int:pk>/', cash_views.cut_detail, name='cut_detail'),
     path('history/', views.sale_list, name='sale_list'),
     path('ticket/<int:pk>/', views.sale_ticket, name='ticket'),
     path('history/<int:pk>/', views.sale_detail, name='sale_detail'),

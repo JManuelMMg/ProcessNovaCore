@@ -63,20 +63,22 @@
                 <span class="text-lg font-bold">Total</span>
                 <span id="cart-total" class="text-[44px] font-bold leading-tight tabular-nums">$0.00</span>
             </div>
-            <div class="mt-1 grid grid-cols-4 gap-1" role="group" aria-label="Método de pago">
+            <div class="mt-1 grid grid-cols-5 gap-1" role="group" aria-label="Método de pago">
                     <button id="pay-cash" type="button" onclick="setPaymentMethod('cash')" class="min-h-11 rounded-lg border text-sm font-semibold border-brand-700 bg-brand-600 text-white">Efectivo</button>
                     <button id="pay-card_debit" type="button" onclick="setPaymentMethod('card_debit')" class="min-h-11 rounded-lg border text-sm font-semibold border-slate-300 bg-white text-slate-700">Débito</button>
                     <button id="pay-card_credit" type="button" onclick="setPaymentMethod('card_credit')" class="min-h-11 rounded-lg border text-sm font-semibold border-slate-300 bg-white text-slate-700">Crédito</button>
                     <button id="pay-transfer" type="button" onclick="setPaymentMethod('transfer')" class="min-h-11 rounded-lg border text-sm font-semibold border-slate-300 bg-white text-slate-700">Transfer.</button>
+                    <button id="pay-fiado" type="button" onclick="setPaymentMethod('fiado')" class="min-h-11 rounded-lg border text-sm font-semibold border-slate-300 bg-white text-slate-700">Fiado</button>
             </div>
             <select id="payment-method" class="sr-only" tabindex="-1" aria-hidden="true" autocomplete="off">
                 <option value="cash">Efectivo</option>
                 <option value="card_debit">Tarjeta debito</option>
                 <option value="card_credit">Tarjeta credito</option>
                 <option value="transfer">Transferencia</option>
+                <option value="fiado">Fiado</option>
             </select>
             <div class="mt-2 flex items-center gap-2">
-                <label for="amount-paid" class="text-sm font-medium text-slate-600">Recibido</label>
+                <label for="amount-paid" id="amount-label" class="text-sm font-medium text-slate-600">Recibido</label>
                 <input id="amount-paid" type="text" inputmode="none" autocomplete="off" value="0" onfocus="setKeypadTarget('paid')" oninput="updateChange()" class="h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-right text-lg font-semibold tabular-nums outline-none focus:border-brand-500">
             </div>
             <div class="mt-2 grid grid-cols-3 gap-1">
@@ -270,7 +272,7 @@ const PAY_AGAIN = 'Revisa la venta y vuelve a pulsar Cobrar.';
 const BAD_QUANTITY = 'La cantidad debe ser un número entero mayor que cero.';
 const PAY_WAIT = 'La venta todavía está cambiando. Espera y vuelve a pulsar Cobrar.';
 const LINE_TAB_KEY = 'pos-line-tab';
-const PAYMENT_METHODS = ['cash', 'card_debit', 'card_credit', 'transfer'];
+const PAYMENT_METHODS = ['cash', 'card_debit', 'card_credit', 'transfer', 'fiado'];
 const FEEDBACK_CLASS = 'mt-2 rounded-lg px-3 py-2 text-sm font-semibold ';
 
 let cachedProducts = [];
@@ -1034,7 +1036,7 @@ function renderTotals() {
 function updateChange() {
     const paid = readPaid() || 0;
     const change = paid - shownTotals().total;
-    if (paid > 0 && change >= 0) {
+    if (byId('payment-method').value !== 'fiado' && paid > 0 && change >= 0) {
         byId('change-display').classList.remove('hidden');
         byId('change-amount').textContent = change.toFixed(2);
     } else {
@@ -1059,6 +1061,7 @@ function resetPaymentForm() {
     byId('amount-paid').value = '0';
     posCustomer?.reset();
     byId('change-display').classList.add('hidden');
+    if (byId('payment-method').value === 'fiado') setPaymentMethod('cash');  // Nunca se hereda.
     setKeypadTarget('quantity');
 }
 </script>
@@ -1158,13 +1161,17 @@ async function chargeServer(payment) {
     checkoutUnanswered = false;
     setServerCart(emptyCart());
     resetPaymentForm();
-    showScanFeedback(`Venta ${data.sale_number || '#' + data.sale_id} completada. Cambio: ${money(data.change)}`, 'ok');
+    showScanFeedback(`Venta ${data.sale_number || '#' + data.sale_id} completada. ${data.credit ? `Queda a deber: ${money(data.credit)}` : `Cambio: ${money(data.change)}`}`, 'ok');
     openTicket(data);
     refreshProductCache();
 }
 
 // Sin conexión: la venta se guarda en el equipo y se envía cuando haya red.
 async function chargeLocal(payment) {
+    if (payment.payment_method === 'fiado') {
+        showScanFeedback('Para fiar se necesita conexión. Cobra de otra forma o espera a que vuelva.', 'error');
+        return;
+    }
     const { total } = PosCart.totals(localCart);
     const paid = payment.amount_paid > 0 ? payment.amount_paid : total;
     const difference = Math.round((paid - total) * 100) / 100;
@@ -1689,10 +1696,12 @@ function toggleTicket() {
 
 function setPaymentMethod(value) {
     byId('payment-method').value = value;
+    byId('amount-label').textContent = value === 'fiado' ? 'Abona hoy' : 'Recibido';
     for (const method of PAYMENT_METHODS) {
         byId(`pay-${method}`).className = 'min-h-11 rounded-lg border text-sm font-semibold ' + (
             method === value ? 'border-brand-700 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-700');
     }
+    updateChange();
     focusScanner();
 }
 

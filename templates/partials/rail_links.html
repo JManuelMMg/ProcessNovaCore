@@ -11,9 +11,12 @@
 <a href="{% url 'sales:pos' %}" data-skeleton="caja" class="{{ link }}"{% if view_name == 'sales:pos' %} aria-current="page"{% endif %}>
   <svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg>Caja
 </a>
+<a href="{% url 'sales:cash' %}" data-skeleton="formulario" class="{{ link }}"{% if view_name == 'sales:cash' or view_name == 'sales:cut_detail' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg>Corte de caja
+</a>
 {% endif %}
 {% if can.sales_history %}
-<a href="{% url 'sales:sale_list' %}" data-skeleton="tabla" class="{{ link }}"{% if namespace == 'sales' and view_name != 'sales:pos' %} aria-current="page"{% endif %}>
+<a href="{% url 'sales:sale_list' %}" data-skeleton="tabla" class="{{ link }}"{% if namespace == 'sales' and view_name != 'sales:pos' and view_name != 'sales:cash' and view_name != 'sales:cut_detail' %} aria-current="page"{% endif %}>
   <svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg>Ventas
 </a>
 {% endif %}

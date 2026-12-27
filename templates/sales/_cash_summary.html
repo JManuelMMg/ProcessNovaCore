@@ -1,0 +1,6 @@
+{% load money %}<dl class="text-sm">
+    <div class="kv"><dt>Fondo inicial</dt><dd>{{ summary.opening|money }}</dd></div>
+    {% for label, total in summary.cash_rows %}<div class="kv"><dt>{{ label }} (efectivo)</dt><dd>{{ total|money }}</dd></div>{% endfor %}
+    <div class="kv text-base font-bold"><dt>Efectivo que debe haber</dt><dd>{{ summary.expected|money }}</dd></div>
+    {% for label, total in summary.other_rows %}<div class="kv"><dt>{{ label }} (no va en el cajón)</dt><dd>{{ total|money }}</dd></div>{% endfor %}
+</dl>
