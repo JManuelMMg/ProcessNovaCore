@@ -12,7 +12,7 @@
     <button type="button" id="chat-clear" class="btn btn-secondary">Borrar conversación</button>
 </div>
 
-<section class="card flex h-[75vh] min-h-[28rem] flex-col overflow-hidden" aria-label="Conversación">
+<section data-chat class="card flex h-[75vh] min-h-[28rem] flex-col overflow-hidden" aria-label="Conversación">
             <div id="chat-log" class="flex-1 space-y-3 overflow-y-auto p-4" role="log" aria-live="polite">
                 <div id="chat-start" class="py-6 text-center">
                     <span class="mx-auto flex size-14 items-center justify-center rounded-2xl bg-brand-soft text-brand-700"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg></span>
@@ -41,5 +41,5 @@
 
 <script src="{% static 'js/pn-modules.js' %}"></script>
 <script src="{% static 'js/pn-assistant.js' %}"></script>
-<script>PNAssistant.init('{% url "ai_engine:api_chat" %}')</script>
+<script>PNAssistant.init('{% url "ai_engine:api_chat" %}', 'pn-chat:{{ user.pk }}')</script>
 {% endblock %}

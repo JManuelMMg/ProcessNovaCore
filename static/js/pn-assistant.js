@@ -160,11 +160,18 @@
     }
   }
 
-  function init(chatUrl) {
+  // storeKey guarda la conversación mientras dure la pestaña, para que siga al cambiar de pantalla.
+  function init(chatUrl, storeKey) {
     const log = doc.getElementById('chat-log'), form = doc.getElementById('chat-form');
     const input = doc.getElementById('chat-input');
     const start = doc.getElementById('chat-start'), send = form.querySelector('button');
+    const root = log.closest('[data-chat]');
     let history = [], busy = false;
+
+    // Lo que quedara de otra persona en esta pestaña se borra.
+    Object.keys(win.sessionStorage)
+      .filter(key => key.startsWith('pn-chat:') && key !== storeKey)
+      .forEach(key => win.sessionStorage.removeItem(key));
 
     function say(text, mine, failed) {
       start.hidden = true;
@@ -210,6 +217,8 @@
         if (data.response && !data.error) {
           say(data.response, false);
           history.push({ role: 'user', content: message }, { role: 'assistant', content: data.response });
+          history = history.slice(-20);
+          win.sessionStorage.setItem(storeKey, JSON.stringify(history));
           if (data.tool_result) render(log, data.function_called, data.tool_result);
         } else {
           say(data.error || 'No hubo respuesta.', false, true);
@@ -225,8 +234,8 @@
     input.addEventListener('keydown', event => {
       if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); }
     });
-    doc.querySelectorAll('[data-ask]').forEach(b => b.addEventListener('click', () => ask(b.dataset.ask)));
-    doc.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => {
+    root.querySelectorAll('[data-ask]').forEach(b => b.addEventListener('click', () => ask(b.dataset.ask)));
+    root.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => {
       run(async done => {
         const data = await post(button.dataset.url, {});
         done();
@@ -237,10 +246,36 @@
     }));
     doc.getElementById('chat-clear').addEventListener('click', () => {
       history = [];
+      win.sessionStorage.removeItem(storeKey);
       log.replaceChildren(start);
       start.hidden = false;
     });
+
+    history = JSON.parse(win.sessionStorage.getItem(storeKey) || '[]');
+    history.forEach(m => say(m.content, m.role === 'user'));
   }
 
-  win.PNAssistant = { init: init, views: VIEWS };
+  function floating() {
+    const toggle = doc.getElementById('nova-toggle'), panel = doc.getElementById('nova-panel');
+    const log = doc.getElementById('chat-log');
+    const title = (doc.querySelector('h1') || {}).textContent || doc.title;
+    doc.getElementById('nova-here').dataset.ask = `¿Cómo uso la pantalla «${title.trim()}»?`;
+
+    function open(show) {
+      panel.hidden = !show;
+      toggle.hidden = show;
+      toggle.setAttribute('aria-expanded', String(show));
+      if (show) {
+        log.scrollTop = log.scrollHeight;
+        doc.getElementById('chat-input').focus();
+      } else {
+        toggle.focus();
+      }
+    }
+    toggle.addEventListener('click', () => open(true));
+    doc.getElementById('nova-close').addEventListener('click', () => open(false));
+    panel.addEventListener('keydown', event => { if (event.key === 'Escape') open(false); });
+  }
+
+  win.PNAssistant = { init: init, floating: floating, views: VIEWS };
 })(window);

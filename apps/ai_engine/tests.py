@@ -150,3 +150,19 @@ class ModelFallbackTests(TenantTestCase):
             provider = services.llm_provider()
         self.assertEqual((provider['name'], provider['model']), ('NVIDIA', 'nvidia/modelo'))
         self.assertIn('integrate.api.nvidia.com', provider['url'])
+
+
+class FloatingAssistantTests(TenantTestCase):
+    def page(self, url):
+        self.client.force_login(self.make_user('admin_central', 'admin_central'))
+        return self.client.get(url)
+
+    def test_it_floats_on_every_screen(self):
+        self.assertContains(self.page('/inventory/'), 'id="nova-panel"')
+
+    def test_the_assistant_screen_does_not_repeat_it(self):
+        self.assertNotContains(self.page('/ai/assistant/'), 'id="nova-panel"')
+
+    def test_visitors_do_not_see_it(self):
+        self.client.logout()
+        self.assertNotContains(self.client.get('/login/'), 'nova-panel')
