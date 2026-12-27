@@ -8,6 +8,7 @@
     <meta name="description" content="{% block description %}ProcessNova: caja, inventario y cuentas para tu tienda.{% endblock %}">
     {% if not user.is_authenticated %}{% include "partials/social_meta.html" %}{% endif %}
     <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="{% static 'img/icon-192.png' %}">
     <meta name="theme-color" content="#0A7D74">
     <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
     {% if user.is_authenticated %}

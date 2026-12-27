@@ -3,6 +3,7 @@ from unittest.mock import Mock, patch
 
 import openai
 
+from apps.crm.models import Customer, Interaction
 from apps.users.testing import TenantTestCase
 
 from . import services
@@ -166,3 +167,55 @@ class FloatingAssistantTests(TenantTestCase):
     def test_visitors_do_not_see_it(self):
         self.client.logout()
         self.assertNotContains(self.client.get('/login/'), 'nova-panel')
+
+
+class ChatPrivacyTests(TenantTestCase):
+    """Lo que sale hacia el proveedor del modelo no lleva datos personales de clientes."""
+
+    def setUp(self):
+        super().setUp()
+        self.boss = self.make_user('boss', 'admin_central')
+        self.customer = Customer.objects.create(
+            organization=self.org, name='María López', email='maria@example.com', phone='7221234567',
+            lifetime_value=500)
+        Interaction.objects.create(
+            organization=self.org, customer=self.customer, type='call',
+            notes='Vive en Calle Falsa 12, gracias', created_by=self.boss)
+
+    def run_chat(self, message, replies, history=None):
+        """Devuelve el resultado y todo el texto que recibió el modelo."""
+        sent = []
+        pending = list(replies)
+
+        def model(messages, *args, **kwargs):
+            sent.extend(m['content'] for m in messages if isinstance(m, dict))
+            return pending.pop(0)
+
+        with llm(side_effect=model):
+            result = services.chat_with_ai(message, history, user=self.boss, organization=self.org)
+        return result, '\n'.join(sent)
+
+    def test_contact_data_and_names_from_tools_never_reach_the_model(self):
+        for tool in ('analizar_cliente_crm', 'obtener_clientes_top'):
+            _, sent = self.run_chat('mis clientes', [reply(tool=tool), reply('listo')])
+            for secret in ('María López', 'maria@example.com', '7221234567', 'Calle Falsa'):
+                self.assertNotIn(secret, sent, f'{tool}: {secret}')
+            self.assertIn(f'Cliente-{self.customer.id}', sent)
+
+    def test_the_screen_still_gets_the_real_name(self):
+        answer = f'Tu mejor cliente es Cliente-{self.customer.id}.'
+        result, _ = self.run_chat('quién compra más', [reply(tool='obtener_clientes_top'), reply(answer)])
+        self.assertEqual(result['response'], 'Tu mejor cliente es María López.')
+        self.assertEqual(result['tool_result']['clientes_top'][0]['nombre'], 'María López')
+        self.assertEqual(Message.objects.get(role='assistant').content, result['response'])
+
+    def test_what_is_typed_and_the_history_are_masked_too(self):
+        history = [{'role': 'assistant', 'content': 'María López no ha vuelto.'}]
+        _, sent = self.run_chat(
+            'escribe a maría lópez a otra@example.com o al 722 765 4321', [reply()], history)
+        for secret in ('lópez', 'López', 'otra@example.com', '765 4321'):
+            self.assertNotIn(secret, sent)
+
+    def test_product_codes_are_not_taken_for_phones(self):
+        _, sent = self.run_chat('cuánto queda del 7501055300075', [reply()])
+        self.assertIn('7501055300075', sent)
