@@ -19,21 +19,23 @@ from django.contrib.auth import views as auth_views
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
-from django.http import HttpResponseNotFound
+from django.views.generic import TemplateView
 from core import views
 from apps.users import views as user_views
 from core.auth_views import SafePasswordResetView
+from core.antispam import limit_posts
 
 
 from django.views.generic import RedirectView
 
 
-def favicon(request):
-    return HttpResponseNotFound()  # Or later you can add a real favicon
-
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('favicon.ico', favicon),
+    path('favicon.ico', views.favicon),
+    path('robots.txt', views.robots_txt, name='robots'),
+    path('sitemap.xml', views.sitemap_xml, name='sitemap'),
+    path('privacidad/', TemplateView.as_view(template_name='legal/privacy.html'), name='privacy'),
+    path('terminos/', TemplateView.as_view(template_name='legal/terms.html'), name='terms'),
     path('sw.js', views.serve_sw, name='sw'),
     path('manifest.json', views.serve_manifest, name='manifest'),
     path('', views.landing_page, name='landing'),
@@ -48,19 +50,20 @@ urlpatterns = [
              success_url='/profile/'
          ), 
          name='password_change'),
-    path('login/', auth_views.LoginView.as_view(template_name='registration/login.html'), name='login'),
+    path('login/', limit_posts('login-ip', '30/m')(limit_posts('login-user', '10/m', key='post:username')(
+        auth_views.LoginView.as_view(template_name='registration/login.html'))), name='login'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
-    path('register/', views.register, name='register'),
+    path('register/', limit_posts('register', '10/h')(views.register), name='register'),
     # Recuperación de usuario
-    path('username-recovery/', views.username_recovery, name='username_recovery'),
+    path('username-recovery/', limit_posts('username', '10/h')(views.username_recovery), name='username_recovery'),
     path('username-recovery/done/', views.username_recovery_done, name='username_recovery_done'),
     # Recuperación de contraseña (con manejo seguro de errores)
     path('password-reset/', 
-         SafePasswordResetView.as_view(
+         limit_posts('password', '10/h')(SafePasswordResetView.as_view(
              template_name='registration/password_reset_form.html',
              email_template_name='registration/password_reset_email.html',
              subject_template_name='registration/password_reset_subject.txt'
-         ), 
+         )), 
          name='password_reset'),
     path('password-reset/done/', 
          auth_views.PasswordResetDoneView.as_view(

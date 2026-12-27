@@ -1,109 +1,116 @@
+// Lector de códigos de barras y QR con la cámara. Lee la imagen completa de la cámara, no la
+// miniatura de pantalla: con barras delgadas es la diferencia entre leer y no leer.
+// Usa el lector del navegador si lo tiene (Android) y si no, el de static/vendor.
 (function () {
-  const SCRIPT_URL = '/static/js/html5-qrcode.min.js';
-  let loadPromise = null;
+  const FOLDER = '/static/vendor/barcode-detector/';
+  const FORMATS = ['qr_code', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf'];
+  const PAUSE = 120;
+  const PROBLEMS = {
+    NotAllowedError: 'No hay permiso para usar la cámara. Actívalo en el navegador y vuelve a intentar.',
+    NotFoundError: 'No se encontró una cámara en este equipo.',
+    NotReadableError: 'La cámara está ocupada por otra aplicación.',
+  };
+  let detectorPromise = null;
 
-  function loadLibrary() {
-    console.log('[ProcessNovaScanner] Cargando biblioteca...');
-    if (window.Html5Qrcode) {
-      console.log('[ProcessNovaScanner] Biblioteca ya está cargada');
-      return Promise.resolve();
-    }
-    if (loadPromise) {
-      console.log('[ProcessNovaScanner] Biblioteca ya está cargándose...');
-      return loadPromise;
-    }
-    loadPromise = new Promise(function (resolve, reject) {
-      const existing = document.querySelector('script[data-processnova-scanner="1"]');
-      if (existing) {
-        console.log('[ProcessNovaScanner] Script ya está agregado, esperando a que cargue');
-        existing.addEventListener('load', function () { 
-          console.log('[ProcessNovaScanner] Script cargado (existing)');
-          resolve(); 
-        });
-        existing.addEventListener('error', function (e) { 
-          console.error('[ProcessNovaScanner] Error al cargar script (existing)', e);
-          reject(new Error('No se pudo cargar el escáner')); 
-        });
-        return;
-      }
-      console.log('[ProcessNovaScanner] Agregando script al DOM desde:', SCRIPT_URL);
+  function addScript(src) {
+    return new Promise(function (resolve, reject) {
       const script = document.createElement('script');
-      script.src = SCRIPT_URL;
-      script.async = true;
-      script.dataset.processnovaScanner = '1';
-      script.onload = function () { 
-        console.log('[ProcessNovaScanner] Script cargado exitosamente');
-        resolve(); 
-      };
-      script.onerror = function (e) { 
-        console.error('[ProcessNovaScanner] Error al cargar el script:', e);
-        reject(new Error('No se pudo cargar el escáner (error en la carga del script)')); 
+      script.src = src;
+      script.onload = resolve;
+      script.onerror = function () {
+        script.remove();
+        reject(new Error('No se pudo cargar el lector. Revisa tu conexión.'));
       };
       document.head.appendChild(script);
     });
-    return loadPromise;
   }
 
-  function barcodeFormats() {
-    const formats = window.Html5QrcodeSupportedFormats;
-    if (!formats) {
-      return null;
-    }
-    return [
-      formats.QR_CODE,
-      formats.EAN_13,
-      formats.EAN_8,
-      formats.UPC_A,
-      formats.UPC_E,
-      formats.CODE_128,
-      formats.CODE_39,
-      formats.ITF,
-    ];
-  }
-
-  async function start(elementId, onSuccess, options) {
-    options = options || {};
-    console.log('[ProcessNovaScanner] Iniciando escáner en elemento:', elementId);
-    try {
-      await loadLibrary();
-      console.log('[ProcessNovaScanner] Biblioteca cargada, creando instancia Html5Qrcode');
-      const scanner = new Html5Qrcode(elementId);
-      const config = {
-        fps: options.fps || 10,
-        qrbox: options.qrbox || { width: 280, height: 140 },
-        aspectRatio: options.aspectRatio || 1.777778,
-      };
-      const formats = barcodeFormats();
-      if (formats) {
-        config.formatsToSupport = formats;
+  async function createDetector() {
+    if (window.BarcodeDetector) {
+      const supported = await window.BarcodeDetector.getSupportedFormats();
+      if (FORMATS.every(format => supported.includes(format))) {
+        return new window.BarcodeDetector({ formats: FORMATS });
       }
-      console.log('[ProcessNovaScanner] Configuración del escáner:', config);
-      console.log('[ProcessNovaScanner] Solicitando acceso a la cámara...');
-      await scanner.start({ facingMode: 'environment' }, config, onSuccess);
-      console.log('[ProcessNovaScanner] Escáner iniciado correctamente');
-      return scanner;
+    }
+    await addScript(FOLDER + 'ponyfill.js');
+    const api = window.BarcodeDetectionAPI;
+    // El lector se sirve desde aquí mismo; sin esto lo pediría a un sitio externo.
+    await api.prepareZXingModule({
+      overrides: { locateFile: (name, prefix) => name.endsWith('.wasm') ? FOLDER + name : prefix + name },
+      fireImmediately: true,
+    });
+    return new api.BarcodeDetector({ formats: FORMATS });
+  }
+
+  function loadLibrary() {
+    if (!detectorPromise) {
+      detectorPromise = createDetector().catch(function (error) {
+        detectorPromise = null;  // Sin señal ahora no impide intentarlo después.
+        throw error;
+      });
+    }
+    return detectorPromise;
+  }
+
+  async function openCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error('El navegador no permite usar la cámara aquí.');
+    }
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      });
     } catch (error) {
-      console.error('[ProcessNovaScanner] Error al iniciar el escáner:', error);
-      throw error;
+      throw new Error(PROBLEMS[error.name] || 'No se pudo abrir la cámara.');
     }
   }
 
-  async function stop(scanner) {
-    if (!scanner) {
-      return;
-    }
-    console.log('[ProcessNovaScanner] Deteniendo escáner...');
+  // Un UPC-A se reporta a veces como EAN-13 con un cero delante. Se guarda como lo teclea
+  // un lector de mano: sus 12 dígitos.
+  function readCode(found) {
+    const code = found.rawValue;
+    const upc = (found.format === 'upc_a' || found.format === 'ean_13') && /^0\d{12}$/.test(code);
+    return upc ? code.slice(1) : code;
+  }
+
+  async function start(elementId, onSuccess) {
+    const detector = await loadLibrary();
+    const stream = await openCamera();
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.srcObject = stream;
+    video.style.cssText = 'display:block;width:100%';
+    const holder = document.getElementById(elementId);
+    holder.replaceChildren(video);
+    const session = { active: true, stream: stream, holder: holder };
     try {
-      await scanner.stop();
-      console.log('[ProcessNovaScanner] Escáner detenido');
+      await video.play();
     } catch (error) {
-      console.warn('[ProcessNovaScanner] Error al detener escáner (puede que ya estuviera detenido):', error);
+      await stop(session);
+      throw new Error('No se pudo mostrar la cámara.');
     }
-    try {
-      await scanner.clear();
-    } catch (error) {
-      console.warn('[ProcessNovaScanner] Error al limpiar escáner:', error);
-    }
+
+    (async function read() {
+      while (session.active) {
+        try {
+          const found = await detector.detect(video);
+          if (session.active && found.length) await onSuccess(readCode(found[0]));
+        } catch (error) {
+          console.warn('Cuadro de cámara sin leer:', error);
+        }
+        await new Promise(resolve => setTimeout(resolve, PAUSE));
+      }
+    })();
+    return session;
+  }
+
+  async function stop(session) {
+    if (!session) return;
+    session.active = false;
+    session.stream.getTracks().forEach(track => track.stop());
+    session.holder.replaceChildren();
   }
 
   window.ProcessNovaScanner = {

@@ -1,0 +1,34 @@
+{% load static %}<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Condiciones de uso de ProcessNova.">
+<title>Términos y condiciones — ProcessNova</title>
+<link rel="icon" type="image/png" href="{% static 'img/favicon.png' %}">
+<link rel="stylesheet" href="{% static 'css/portada.css' %}">
+{% include "partials/social_meta.html" %}
+</head>
+<body>
+{% url 'landing' as home %}
+{% include "partials/public_header.html" %}
+<main id="inicio" class="wrap prose">
+<h1>Términos y condiciones</h1>
+<p class="draft">Borrador pendiente de revisión legal. Los datos entre corchetes faltan por completar.</p>
+<h2>El servicio</h2>
+<p>Caja, inventario y administración para tu tienda.</p>
+<h2>Tu cuenta</h2>
+<p>Cuidas tu contraseña y lo que capturan tus usuarios.</p>
+<h2>Pagos y cancelación</h2>
+<p>[Precios, forma de pago y cómo cancelar]</p>
+<h2>Tus datos</h2>
+<p>[Cómo exportarlos y cuánto tiempo se guardan]</p>
+</main>
+{% include "partials/public_footer.html" %}
+<script>
+  const menu = document.getElementById('menu');
+  document.addEventListener('click', event => { if (!menu.contains(event.target)) menu.open = false; });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') menu.open = false; });
+</script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+{% load static %}
+{% comment %}
+  Nova en todas las pantallas: un botón flotante que abre el chat encima de lo que se está haciendo.
+  En el celular queda arriba de la barra inferior.
+{% endcomment %}
+<button type="button" id="nova-toggle" aria-label="Abrir a Nova, tu asistente" aria-expanded="false" aria-controls="nova-panel"
+        class="fixed {% if request.resolver_match.view_name == 'sales:pos' %}bottom-36{% else %}bottom-20{% endif %} right-4 z-30 max-[720px]:[body:has(.ticket-open)_&]:hidden flex size-14 items-center justify-center rounded-full bg-brand-600 text-2xl text-white shadow-lg hover:bg-brand-700 md:bottom-6 md:right-6">
+    <svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg>
+</button>
+<section id="nova-panel" data-chat role="dialog" aria-label="Nova, tu asistente" hidden
+         class="card fixed inset-x-2 bottom-[4.5rem] top-2 z-50 flex flex-col overflow-hidden shadow-lg md:left-auto md:right-6 md:top-auto md:bottom-6 md:h-[min(40rem,calc(100vh-3rem))] md:w-[26rem]">
+    <div class="flex items-center gap-2 border-b border-line p-2 pl-4">
+        <h2 class="card-title mr-auto">Nova</h2>
+        <a href="{% url 'ai_engine:assistant' %}" class="btn btn-ghost">Ampliar</a>
+        <button type="button" id="chat-clear" class="btn btn-ghost">Borrar</button>
+        <button type="button" id="nova-close" class="btn btn-ghost" aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <div id="chat-log" class="flex-1 space-y-3 overflow-y-auto p-3" role="log" aria-live="polite">
+        <div id="chat-start" class="py-6 text-center">
+            <p class="text-lg font-semibold">¿En qué te ayudo?</p>
+            <p class="page-sub">Lo que sea: tu negocio, cómo usar el sistema o redactar un mensaje.</p>
+            <div class="mt-4 flex flex-col items-center gap-2">
+                <button type="button" class="btn btn-secondary" id="nova-here" data-ask="">¿Cómo uso esta pantalla?</button>
+                <button type="button" class="btn btn-secondary" data-ask="Redacta un mensaje de WhatsApp para avisar a un cliente que su pedido está listo">Redactar un mensaje</button>
+                <button type="button" class="btn btn-secondary" data-ask="Muéstrame las ventas recientes">Ventas recientes</button>
+            </div>
+        </div>
+    </div>
+    <form id="chat-form" class="flex gap-2 border-t border-line p-3">
+        <label for="chat-input" class="sr-only">Tu pregunta</label>
+        <textarea id="chat-input" rows="1" class="field max-h-32 flex-1 resize-none" placeholder="Escribe tu pregunta" autocomplete="off"></textarea>
+        <button type="submit" class="btn btn-primary">Enviar</button>
+    </form>
+</section>
+<script src="{% static 'js/pn-modules.js' %}"></script>
+<script src="{% static 'js/pn-assistant.js' %}"></script>
+<script>
+PNAssistant.init('{% url "ai_engine:api_chat" %}', 'pn-chat:{{ user.pk }}');
+PNAssistant.floating();
+</script>

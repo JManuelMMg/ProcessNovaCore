@@ -1,0 +1,5 @@
+<dl class="mb-4 grid grid-cols-2 gap-3 {% if summary|length == 4 %}md:grid-cols-4{% else %}md:grid-cols-3{% endif %}">
+    {% for item in summary %}
+    <div class="card p-4"><dt class="page-sub">{{ item.0 }}</dt><dd class="text-2xl font-bold">{{ item.1 }}</dd></div>
+    {% endfor %}
+</dl>

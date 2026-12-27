@@ -185,3 +185,18 @@ class MenuTests(HomeCase):
 
         self.assertIn('rail-full', nav('dashboard'))
         self.assertNotIn('rail-full', nav('sales:pos'))
+
+
+class SectionTabsTests(TenantTestCase):
+    """Las pestañas de cada sección llevan a todo lo que no está en el menú lateral."""
+
+    def test_human_resources_and_logistics_reach_every_screen(self):
+        self.client.force_login(self.make_user('jefa', 'admin_central'))
+        for page, targets in (
+            ('hr:employee_list', ('hr:department_list', 'hr:hr_analytics', 'hr:permissions')),
+            ('logistics:shipment_list', ('logistics:route_list', 'logistics:carrier_list',
+                                         'logistics:logistics_analytics', 'logistics:order_list')),
+        ):
+            html = self.client.get(reverse(page)).content.decode()
+            for target in targets:
+                self.assertIn(f'href="{reverse(target)}" class="tab"', html, target)

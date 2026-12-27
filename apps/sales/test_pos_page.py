@@ -2026,17 +2026,16 @@ class PosKeypadTests(PageTestCase):
 
 
 class ServiceWorkerTests(SimpleTestCase):
-    CACHE = 'processnova-pos-v4'
+    CACHE = 'processnova-pos-v5'
     LOCAL = (
-        '/sales/pos/', '/static/js/barcode-scanner.js', '/static/js/html5-qrcode.min.js',
+        '/sales/pos/', '/static/js/barcode-scanner.js',
+        '/static/vendor/barcode-detector/ponyfill.js', '/static/vendor/barcode-detector/zxing_reader.wasm',
         '/static/js/pos-math.js', '/static/js/pos-cart.js', '/static/js/pos-offline.js',
         '/static/js/pn-ui.js', '/static/js/pos-keypad.js',
     )
-    JSDELIVR = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js'
 
     def run_worker(self, body, routes=None):
         served = {ORIGIN + path: {'body': path} for path in self.LOCAL}
-        served[self.JSDELIVR] = 'fail'
         served.update(routes or {})
         setup = (
             'const sw = harness.createServiceWorker('
@@ -2046,7 +2045,7 @@ class ServiceWorkerTests(SimpleTestCase):
             async_script(setup, body), {'routes': served, 'data': None}, HARNESS, SW_PATH,
         )
 
-    def test_precache_survives_a_third_party_failure(self):
+    def test_precache_holds_the_register_and_its_scanner(self):
         out = self.run_worker('''
             await sw.install();
             return Object.fromEntries([...sw.stores].map(
@@ -2103,7 +2102,7 @@ class ServiceWorkerTests(SimpleTestCase):
             await sw.request('/sales/api/get-cart/', {mode: 'cors'});
             await sw.request('/sales/pos/', {mode: 'navigate'});
             return {
-                stored: [...sw.stores.get('processnova-pos-v4').keys()],
+                stored: [...sw.stores.get('processnova-pos-v5').keys()],
                 fonts: await sw.request('https://fonts.googleapis.com/css2', {}),
                 post: await sw.request('/sales/api/checkout/', {method: 'POST'}),
             };

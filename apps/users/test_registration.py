@@ -24,7 +24,7 @@ class RegistrationTests(TenantTestCase):
             'regimen_fiscal': '612', 'codigo_postal': '01000', 'branch_name': 'Sucursal Principal',
             'username': 'lupita', 'email': 'lupita@example.test', 'first_name': 'Lupita',
             'last_name': 'Pérez', 'password1': PASSWORD, 'password2': PASSWORD,
-            'business_types': ['ferreteria'], **fields,
+            'business_types': ['ferreteria'], 'acepta': 'on', **fields,
         }
 
     def register(self, **fields):

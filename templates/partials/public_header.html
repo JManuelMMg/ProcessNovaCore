@@ -1,0 +1,17 @@
+{% load static %}<header>
+  <div class="wrap bar">
+    <a class="brand" href="{{ home }}#inicio"><img src="{% static 'img/logo.webp' %}" alt="" width="40" height="40"><span>ProcessNova<small>by AxtarGet</small></span></a>
+    <nav class="links" aria-label="Secciones">
+      <a href="{{ home }}#caja">La caja</a><a href="{{ home }}#modulos">Módulos</a><a href="{{ home }}#precios">Precios</a><a href="{{ home }}#contacto">Contacto</a><a href="{% url 'empresa' %}">Empresa</a>
+    </nav>
+    <a class="login" href="{% url 'login' %}">Iniciar sesión</a>
+    <a class="btn btn-main" href="{% url 'register' %}">Regístrate gratis</a>
+    <details class="menu" id="menu">
+      <summary>Menú</summary>
+      <nav aria-label="Menú">
+        <a href="{{ home }}#caja">La caja</a><a href="{{ home }}#modulos">Módulos</a><a href="{{ home }}#precios">Precios</a><a href="{{ home }}#contacto">Contacto</a>
+        <a href="{% url 'empresa' %}">Empresa</a><a href="{% url 'login' %}">Iniciar sesión</a><a href="{% url 'register' %}">Regístrate gratis</a>
+      </nav>
+    </details>
+  </div>
+</header>

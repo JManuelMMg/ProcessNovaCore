@@ -1,0 +1,13 @@
+{% comment %}Lo que todavía no existe: se anuncia sin enlaces ni botones.{% endcomment %}
+<section class="mt-6" aria-labelledby="soon-title">
+    <h2 id="soon-title" class="card-title mb-2">Próximamente</h2>
+    <ul class="grid grid-cols-1 gap-3 md:grid-cols-3">
+        {% for item in items %}
+        <li class="rounded-2xl border border-dashed border-line p-4">
+            <span class="pill pill-warn">Próximamente</span>
+            <p class="mt-2 font-semibold text-ink">{{ item.0 }}</p>
+            <p class="page-sub">{{ item.1 }}</p>
+        </li>
+        {% endfor %}
+    </ul>
+</section>

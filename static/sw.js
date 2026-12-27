@@ -1,10 +1,10 @@
-const CACHE_NAME = 'processnova-pos-v4';
+const CACHE_NAME = 'processnova-pos-v5';
 const POS_URL = '/sales/pos/';
 const OFFLINE_URLS = [
   POS_URL,
-  'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js',
   '/static/js/barcode-scanner.js',
-  '/static/js/html5-qrcode.min.js',
+  '/static/vendor/barcode-detector/ponyfill.js',
+  '/static/vendor/barcode-detector/zxing_reader.wasm',
   '/static/js/pos-math.js',
   '/static/js/pos-cart.js',
   '/static/js/pos-offline.js',

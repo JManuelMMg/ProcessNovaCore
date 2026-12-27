@@ -6,157 +6,13 @@
 <meta name="description" content="Caja, inventario y cuentas para tu tienda y sus sucursales: cobra por pieza, por kilo o por monto.">
 <meta name="theme-color" content="#FFFFFF">
 <title>ProcessNova — caja e inventario para tu tienda</title>
-<link rel="icon" href="{% static 'img/logo.jpeg' %}">
-<style>
-  :root {
-    --page:#EDF2F2; --surface:#FFFFFF; --ink:#1D242C; --mute:#5C6772; --line:#D7E0E1;
-    --action:#0A7D74; --action-strong:#086660; --vivid:#2EC4B6; --soft:#D9F3EF; --soft-ink:#24524E;
-    --slate-ink:#C4D3D7; --slate-line:#35414D; --warn:#6B4700; --warn-bg:#FBECC9;
-    --lift:0 18px 40px -18px rgba(29,36,44,.28), 0 2px 6px rgba(29,36,44,.06);
-  }
-  * { box-sizing:border-box; margin:0; padding:0; }
-  html { scroll-behavior:smooth; scroll-padding-top:76px; }
-  body { font:16px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif; color:var(--ink); background:var(--page);
-         font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased; }
-  ::selection { background:var(--vivid); color:var(--ink); }
-  a { color:var(--action); text-underline-offset:3px; }
-  :focus-visible { outline:3px solid var(--action); outline-offset:3px; border-radius:6px; }
-  .dark :focus-visible { outline-color:var(--vivid); }
-  h1,h2,h3 { text-wrap:balance; letter-spacing:-.025em; line-height:1.08; font-weight:700; }
-  h2 { font-size:clamp(1.9rem,3.6vw,2.75rem); }
-  .wrap { width:min(1160px,100% - 40px); margin-inline:auto; }
-
-  header { position:sticky; top:0; z-index:5; background:var(--surface); border-bottom:1px solid var(--line); }
-  .bar { display:flex; align-items:center; gap:28px; height:68px; }
-  .brand { display:flex; align-items:center; gap:10px; color:var(--ink); text-decoration:none; font-weight:700; font-size:1.15rem; line-height:1.35; min-height:44px; }
-  .brand img { width:40px; height:40px; border-radius:10px; object-fit:cover; flex-shrink:0; }
-  .brand small { display:block; font-weight:400; font-size:.75rem; color:var(--mute); letter-spacing:0; }
-  .links { display:flex; gap:22px; margin-right:auto; }
-  .links a, .login { color:var(--ink); text-decoration:none; font-size:.95rem; padding:11px 0; }
-  .links a:hover, .login:hover { color:var(--action); }
-  .btn { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:0 22px; border-radius:12px;
-         font-weight:600; font-size:1rem; text-decoration:none; border:1px solid transparent; transition:background .18s, border-color .18s; }
-  .btn-main { background:var(--action); color:#fff; }
-  .btn-main:hover { background:var(--action-strong); }
-  .btn-line { border-color:var(--line); background:var(--surface); color:var(--ink); }
-  .btn-line:hover { border-color:var(--action); }
-  .bar .btn { min-height:44px; padding:0 16px; font-size:.92rem; }
-  .menu { display:none; margin-left:auto; }
-
-  .hero { display:grid; grid-template-columns:1.08fr .92fr; gap:56px; align-items:center; padding-block:76px 84px; }
-  .hero h1 { font-size:clamp(2.8rem,6.4vw,5.25rem); letter-spacing:-.035em; }
-  .hero p.lead { font-size:1.2rem; color:var(--mute); max-width:34ch; margin:22px 0 30px; }
-  .actions { display:flex; flex-wrap:wrap; gap:12px; }
-  .by { margin-top:28px; font-size:.9rem; color:var(--mute); }
-
-  .scale { background:var(--surface); border-radius:16px; box-shadow:var(--lift); padding:24px; min-width:0; }
-  .scale h2 { font-size:1.25rem; letter-spacing:-.01em; min-height:2.2em; }
-  .scale fieldset { border:0; margin-top:16px; }
-  .scale legend { font-size:.85rem; color:var(--mute); margin-bottom:8px; }
-  .chips { display:flex; flex-wrap:wrap; gap:8px; }
-  .chips button { font:inherit; font-size:.95rem; min-height:44px; padding:0 14px; border-radius:10px; border:1px solid var(--line);
-                  background:var(--surface); color:var(--ink); cursor:pointer; transition:background .18s, border-color .18s; }
-  .chips button:hover { border-color:var(--action); }
-  .chips button[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:#fff; }
-  .money button { flex:1; font-weight:700; font-size:1.05rem; padding:0 6px; }
-  .readout { margin-top:18px; border-radius:12px; background:var(--soft); padding:18px 20px; }
-  .readout output { display:block; font-size:clamp(2.8rem,6vw,4rem); font-weight:700; line-height:1; letter-spacing:-.03em; }
-  .readout output span { font-size:1.4rem; margin-left:6px; letter-spacing:0; }
-  .readout p { margin-top:8px; color:var(--soft-ink); }
-  .note { margin-top:12px; font-size:.82rem; color:var(--mute); }
-
-  .dark { background:var(--ink); color:#fff; padding:84px 0 88px; }
-  .dark > .wrap > p { color:var(--slate-ink); max-width:62ch; margin-top:14px; }
-  .shot { margin-top:40px; }
-  .shot img { display:block; width:100%; height:auto; border-radius:16px; border:1px solid var(--slate-line); box-shadow:0 30px 60px -30px rgba(0,0,0,.7); }
-  .facts { display:grid; grid-template-columns:repeat(3,1fr); gap:36px; margin-top:40px; }
-  .facts div { border-top:1px solid var(--slate-line); padding-top:18px; }
-  .facts h3 { font-size:1.1rem; letter-spacing:-.01em; }
-  .facts p { color:var(--slate-ink); margin-top:6px; font-size:.97rem; }
-
-  section { padding:84px 0; }
-  section + section { padding-top:0; }
-  .intro { color:var(--mute); max-width:62ch; margin-top:14px; }
-  .giros { list-style:none; display:flex; flex-wrap:wrap; gap:10px; margin-top:30px; }
-  .giros li { background:var(--surface); border:1px solid var(--line); border-radius:999px; padding:10px 18px; font-weight:600; }
-
-  .mods { margin-top:36px; background:var(--surface); border-radius:16px; box-shadow:var(--lift); padding:4px 28px; }
-  .mods div { display:grid; grid-template-columns:210px 1fr 250px; gap:24px; padding:22px 0; border-bottom:1px solid var(--line); align-items:baseline; }
-  .mods div:last-child { border-bottom:0; }
-  .mods h3 { font-size:1.15rem; letter-spacing:-.01em; }
-  .soon { font-size:.85rem; color:var(--warn); }
-  .soon b { display:inline-block; background:var(--warn-bg); border-radius:6px; padding:1px 8px; margin-right:6px; font-weight:600; }
-
-  .plans { display:grid; grid-template-columns:repeat(3,1fr); margin-top:36px; background:var(--surface); border-radius:16px; box-shadow:var(--lift); overflow:hidden; }
-  .plan { display:flex; flex-direction:column; padding:30px 28px; border-left:1px solid var(--line); }
-  .plan:first-child { border-left:0; }
-  .plan.pick { background:var(--soft); }
-  .plan h3 { font-size:1.2rem; }
-  .price { font-size:2.6rem; font-weight:700; letter-spacing:-.03em; margin-top:10px; line-height:1.1; }
-  .price small { font-size:.95rem; font-weight:400; color:var(--mute); letter-spacing:0; margin-left:4px; }
-  .plan > p { color:var(--mute); font-size:.95rem; margin-top:4px; }
-  .pick > p, .pick .price small { color:var(--soft-ink); }
-  .plan ul { list-style:none; margin:22px 0 26px; font-size:.97rem; }
-  .plan li { padding:7px 0 7px 24px; position:relative; }
-  .plan li::before { content:""; position:absolute; left:2px; top:13px; width:11px; height:6px; border-left:2px solid var(--action); border-bottom:2px solid var(--action); transform:rotate(-45deg); }
-  .plan .btn { margin-top:auto; }
-
-  .contact { display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:start; }
-  .contact > * { min-width:0; }
-  .contact .actions { margin-top:28px; }
-  .contact dl { margin-top:28px; display:grid; grid-template-columns:auto 1fr; gap:8px 18px; }
-  .contact dt { color:var(--mute); }
-  .contact dd { overflow-wrap:anywhere; }
-  .map { display:block; width:100%; aspect-ratio:4/3; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
-
-  footer { border-top:1px solid var(--line); background:var(--surface); padding:36px 0; font-size:.92rem; color:var(--mute); }
-  footer .wrap { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:20px; }
-  footer nav { display:flex; flex-wrap:wrap; gap:18px; }
-  footer nav a { display:inline-block; padding:11px 0; }
-
-  @media (max-width:960px) {
-    .links, .bar > .login, .bar > .btn-main { display:none; }
-    .menu { display:block; position:relative; }
-    .menu summary { list-style:none; cursor:pointer; min-height:44px; display:flex; align-items:center; padding:0 16px; border:1px solid var(--line); border-radius:10px; font-weight:600; }
-    .menu summary::-webkit-details-marker { display:none; }
-    .menu nav { position:absolute; right:0; top:52px; width:230px; max-height:calc(100vh - 80px); overflow-y:auto; background:var(--surface); border:1px solid var(--line); border-radius:12px; box-shadow:var(--lift); padding:8px; display:grid; }
-    .menu nav a { padding:12px; color:var(--ink); text-decoration:none; border-radius:8px; }
-    .hero { grid-template-columns:1fr; gap:36px; padding-block:44px 56px; }
-    .facts, .contact { grid-template-columns:1fr; gap:24px; }
-    section, .dark { padding:60px 0; }
-    section + section { padding-top:0; }
-    .mods { padding:4px 20px; }
-    .mods div { grid-template-columns:1fr; gap:6px; }
-    .plans { grid-template-columns:1fr; }
-    .plan { border-left:0; border-top:1px solid var(--line); }
-    .plan:first-child { border-top:0; }
-  }
-  @media (max-width:360px) {
-    .money { display:grid; grid-template-columns:repeat(2,1fr); }
-    .scale { padding:18px; }
-  }
-  @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } * { transition:none !important; } }
-</style>
+<link rel="icon" type="image/png" href="{% static 'img/favicon.png' %}">
+<link rel="stylesheet" href="{% static 'css/portada.css' %}">
+{% include "partials/social_meta.html" %}
 </head>
 <body>
 
-<header>
-  <div class="wrap bar">
-    <a class="brand" href="#inicio"><img src="{% static 'img/logo.jpeg' %}" alt="" width="40" height="40"><span>ProcessNova<small>by AxtarGet</small></span></a>
-    <nav class="links" aria-label="Secciones">
-      <a href="#caja">La caja</a><a href="#modulos">Módulos</a><a href="#precios">Precios</a><a href="#contacto">Contacto</a><a href="{% url 'empresa' %}">Empresa</a>
-    </nav>
-    <a class="login" href="{% url 'login' %}">Iniciar sesión</a>
-    <a class="btn btn-main" href="{% url 'register' %}">Regístrate gratis</a>
-    <details class="menu" id="menu">
-      <summary>Menú</summary>
-      <nav aria-label="Menú">
-        <a href="#caja">La caja</a><a href="#modulos">Módulos</a><a href="#precios">Precios</a><a href="#contacto">Contacto</a>
-        <a href="{% url 'empresa' %}">Empresa</a><a href="{% url 'login' %}">Iniciar sesión</a><a href="{% url 'register' %}">Regístrate gratis</a>
-      </nav>
-    </details>
-  </div>
-</header>
+{% include "partials/public_header.html" %}
 
 <main id="inicio">
   <div class="wrap hero">
@@ -188,6 +44,7 @@
           <button type="button" data-amount="100" aria-pressed="false">$100</button>
         </div>
       </fieldset>
+      <canvas class="scene" data-s="bascula" role="img" aria-label="El producto elegido cae a la báscula"></canvas>
       <div class="readout" aria-live="polite" aria-atomic="true">
         <output id="kg">0.476<span>kg</span></output>
         <p id="detail">de huevo. Se cobran $20.00.</p>
@@ -200,7 +57,9 @@
     <div class="wrap">
       <h2>El ticket, los productos y el teclado, a la vista</h2>
       <p>Pantalla real de la caja con productos de ejemplo. Funciona en computadora y en tableta.</p>
-      <div class="shot"><img src="{% static 'img/portada-caja.webp' %}" width="1600" height="1000" loading="lazy" alt="Caja de ProcessNova: ticket con total de 64 pesos, lista de productos y teclado con una venta de huevo por 20 pesos"></div>
+      <div class="shot"><div class="frame"><i></i><i></i><i></i><img src="{% static 'img/portada-caja.webp' %}" width="1600" height="1000" loading="lazy" alt="Caja de ProcessNova: ticket con total de 64 pesos, lista de productos y teclado con una venta de huevo por 20 pesos"></div></div>
+      <canvas class="sync" data-s="sync" role="img" aria-label="Ventas de varias sucursales que llegan a una sola cuenta, incluso después de quedarse sin internet"></canvas>
+      <button type="button" class="pause" id="pause">Pausar animación</button>
       <div class="facts">
         <div><h3>Cajas y bultos</h3><p>Vende la caja de refresco y el inventario descuenta sus 24 piezas.</p></div>
         <div><h3>Se cae el internet y sigues</h3><p>La venta se guarda en el equipo y se sincroniza cuando vuelve la conexión.</p></div>
@@ -282,12 +141,7 @@
   </section>
 </main>
 
-<footer>
-  <div class="wrap">
-    <p>© 2026 AxtarGet S.A.S. ProcessNova está registrado ante el IMPI y el INDAUTOR.</p>
-    <nav aria-label="Pie"><a href="#modulos">Módulos</a><a href="#precios">Precios</a><a href="{% url 'empresa' %}">Empresa</a><a href="{% url 'login' %}">Iniciar sesión</a></nav>
-  </div>
-</footer>
+{% include "partials/public_footer.html" %}
 
 {{ scale|json_script:"bascula" }}
 <script>
@@ -342,5 +196,6 @@
     if (event.key === 'Escape') menu.open = false;
   });
 </script>
+<script src="{% static 'js/pn-portada.js' %}" defer></script>
 </body>
 </html>

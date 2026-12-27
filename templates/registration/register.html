@@ -9,6 +9,7 @@
 <div class="alert alert-error mb-4" role="alert">
     Revisa los campos marcados.
     {% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}
+    {% for e in form.sitio_web.errors %}<p>{{ e }}</p>{% endfor %}
 </div>
 {% endif %}
 
@@ -40,6 +41,18 @@
             {% include "partials/form_field.html" with field=form.password2 %}
         </div>
     </section>
+
+    <div class="hidden" aria-hidden="true">
+        <label for="id_sitio_web">No llenes este campo</label>
+        <input type="text" name="sitio_web" id="id_sitio_web" tabindex="-1" autocomplete="off">
+    </div>
+    <div>
+        <label class="flex min-h-11 items-center gap-2 text-sm text-ink">
+            <input type="checkbox" name="acepta" required class="size-5 shrink-0" {% if form.acepta.value %}checked{% endif %}>
+            <span>Acepto el <a href="{% url 'privacy' %}" class="font-semibold text-brand-700 underline" target="_blank">aviso de privacidad</a> y los <a href="{% url 'terms' %}" class="font-semibold text-brand-700 underline" target="_blank">términos</a>.</span>
+        </label>
+        {% for e in form.acepta.errors %}<p class="mt-1 text-sm text-err" role="alert">{{ e }}</p>{% endfor %}
+    </div>
 
     <button type="submit" class="btn btn-primary w-full">Crear mi empresa</button>
 </form>

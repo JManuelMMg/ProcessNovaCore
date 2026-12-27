@@ -1,0 +1,1 @@
+<span class="pill{% if employee.status == 'active' %} pill-ok{% elif employee.status == 'on_leave' %} pill-warn{% elif employee.status == 'terminated' %} pill-err{% endif %}">{{ employee.get_status_display }}</span>

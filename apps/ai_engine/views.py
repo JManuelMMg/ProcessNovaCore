@@ -4,9 +4,12 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 from django_ratelimit.decorators import ratelimit
-from core.permissions import tenant_required
+from core.permissions import ROLE_LABELS, tenant_required
+from django.conf import settings
+import openai
 from .services import (
     chat_with_ai,
+    llm_provider,
     analizar_inventario_y_sugerir_compras,
     analizar_cliente_crm,
     analizar_finanzas,
@@ -41,6 +44,7 @@ def ai_assistant(request):
     
     context = {
         'user_role': user_role,
+        'role_label': ROLE_LABELS.get(user_role, user_role),
         'allowed_tools': allowed_tools,
         'can_analyze_inventory': 'analizar_inventario_y_sugerir_compras' in allowed_tools,
         'can_analyze_crm': 'analizar_cliente_crm' in allowed_tools,
@@ -50,6 +54,32 @@ def ai_assistant(request):
         'can_recommend_prices': 'recomendar_precios' in allowed_tools,
     }
     return render(request, 'ai/assistant.html', context)
+
+
+def _chat_failure(error, user):
+    """
+    Qué decir cuando falla el chat. El motivo solo lo ve quien administra, que es quien
+    puede arreglarlo en la configuración.
+    """
+    provider = llm_provider()
+    name, prefix, model = provider['name'], provider['prefix'], provider['model']
+    if isinstance(error, openai.RateLimitError):
+        return ('El modelo de IA llegó a su límite de uso. Intenta en unos minutos; '
+                'los análisis directos sí funcionan.')
+    reasons = (
+        (openai.AuthenticationError, f'La llave de {name} no es válida. Revisa {prefix}_API_KEY en Render.'),
+        (openai.PermissionDeniedError, f'{name} rechazó la llave. Revisa {prefix}_API_KEY en Render.'),
+        (openai.NotFoundError, f'{name} no encontró el modelo «{model}». Revisa {prefix}_MODEL en Render.'),
+        (openai.APIConnectionError, f'No se pudo conectar con {name} a tiempo.'),
+        (ValueError, 'Falta configurar NVIDIA_API_KEY (u OPENROUTER_API_KEY) en Render.'
+         if not provider['key'] else 'La respuesta del modelo no se pudo leer.'),
+    )
+    reason = next((text for kind, text in reasons if isinstance(error, kind)), None)
+    if reason is None and isinstance(error, openai.APIStatusError):
+        reason = f'{name} respondió con el error {error.status_code}: {error.message[:200]}'
+    if reason and (user.is_superuser or get_user_role(user) == 'admin_central'):
+        return reason
+    return 'El asistente no está disponible en este momento.'
 
 
 @login_required
@@ -94,7 +124,7 @@ def api_ai_chat(request):
         })
     except Exception as e:
         logger.error(f"Error en chat AI: {str(e)}", exc_info=True)
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': _chat_failure(e, request.user)}, status=500)
 
 
 @login_required
