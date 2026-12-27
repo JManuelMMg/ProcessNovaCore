@@ -16,6 +16,8 @@ from .models import Invoice, Income, Expense, Payment
 from .forms import ExpenseForm, IncomeForm, InvoiceFromSaleForm
 from .scope import Period, active, limit
 from . import cfdi as cfdi_service
+from .charts import figures
+from .templatetags.money import money
 
 
 def _invoices_qs(request):
@@ -68,6 +70,8 @@ def dashboard(request):
         'spent': spent,
         'left': entered - spent,
         'categories': categories,
+        'by_category': [{'label': label, 'value': float(total), 'text': money(total)} for label, total in categories],
+        **figures(period),
         'by_branch': [] if period.one_branch else _by_branch(period.organization, incomes, expenses),
     })
 
@@ -77,7 +81,12 @@ def dashboard(request):
 @permission_required('finance')
 def invoice_list(request):
     invoices = _invoices_qs(request)
-    return render(request, 'finance/invoice_list.html', {'invoices': invoices})
+    live = invoices.exclude(status='cancelled')
+    return render(request, 'finance/invoice_list.html', {
+        'invoices': invoices, 'count': live.count(),
+        'total': live.aggregate(Sum('total'))['total__sum'] or 0,
+        'tax': live.aggregate(Sum('tax'))['tax__sum'] or 0,
+    })
 
 
 @login_required

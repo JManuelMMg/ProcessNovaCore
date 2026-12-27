@@ -3,13 +3,13 @@
 {% block title %}Factura {{ invoice.number }}{% endblock %}
 {% block content %}
 <div class="mb-8">
-    <a href="{% url 'finance:invoice_list' %}" class="text-green-600 hover:text-green-900 mb-4 inline-flex items-center gap-2">← Volver a facturas</a>
-    <h1 class="text-3xl font-bold text-gray-800 mt-4">Factura {{ invoice.number }}</h1>
+    <a href="{% url 'finance:invoice_list' %}" class="back-link">← Volver a facturas</a>
+    <h1 class="page-title">Factura {{ invoice.number }}</h1>
     <span class="pill pill-warn mt-2">Sin timbrar · sin validez fiscal</span>
 </div>
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-    <div class="bg-white rounded-xl shadow-md p-6">
-        <h2 class="text-xl font-bold mb-4">Información</h2>
+    <div class="card p-5">
+        <h2 class="card-title mb-3">Información</h2>
         <dl class="space-y-2 text-sm">
             <div class="flex justify-between"><dt class="text-gray-500">Cliente</dt><dd class="font-medium">{{ invoice.customer.name }}</dd></div>
             <div class="flex justify-between"><dt class="text-gray-500">RFC Receptor</dt><dd>{{ invoice.customer.rfc|default:"XAXX010101000" }}</dd></div>
@@ -21,21 +21,21 @@
             {% endif %}
         </dl>
     </div>
-    <div class="bg-white rounded-xl shadow-md p-6">
-        <h2 class="text-xl font-bold mb-4">Totales</h2>
+    <div class="card p-5">
+        <h2 class="card-title mb-3">Totales</h2>
         <div class="space-y-2">
             <div class="flex justify-between"><span>Subtotal</span><span>${{ invoice.subtotal }}</span></div>
             <div class="flex justify-between"><span>IVA</span><span>${{ invoice.tax }}</span></div>
             {% if invoice.discount %}
             <div class="flex justify-between"><span>Descuento</span><span>-${{ invoice.discount }}</span></div>
             {% endif %}
-            <div class="flex justify-between text-lg font-bold border-t pt-2"><span>Total</span><span class="text-green-600">${{ invoice.total }}</span></div>
+            <div class="flex justify-between text-lg font-bold border-t pt-2"><span>Total</span><span class="text-brand-700">${{ invoice.total }}</span></div>
         </div>
     </div>
 </div>
-<div class="bg-white rounded-xl shadow-md p-6">
-    <h2 class="text-xl font-bold mb-4">Conceptos</h2>
-    <table class="w-full">
+<div class="card overflow-x-auto p-5">
+    <h2 class="card-title mb-3">Conceptos</h2>
+    <table class="tabla">
         <thead class="bg-gray-50">
             <tr>
                 <th class="px-4 py-2 text-left text-xs uppercase text-gray-500">Descripción</th>
