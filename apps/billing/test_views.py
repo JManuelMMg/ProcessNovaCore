@@ -109,6 +109,17 @@ class PlanScreenTests(TenantTestCase):
         self.assertContains(response, f'Desde el {month:%d/%m/%Y}: Básico')
         self.assertContains(response, f'El mes que pagues empieza el {add_month(month):%d/%m/%Y}')
 
+    def test_only_the_superuser_can_make_the_one_peso_test_charge(self):
+        self.assertNotContains(self.client.get(reverse('billing:plan')), 'Cobro de prueba de $1')
+        self.pay('prueba')
+        self.assertFalse(PlanPayment.objects.exists())
+        self.admin.is_superuser = True
+        self.admin.save()
+        self.assertContains(self.client.get(reverse('billing:plan')), 'Cobro de prueba de $1')
+        self.pay('prueba')
+        payment = PlanPayment.objects.get()
+        self.assertEqual((payment.plan, payment.amount), ('prueba', Decimal('1')))
+
     def test_without_api_key_no_pay_button(self):
         with override_settings(PEY_API_KEY=''):
             self.assertNotContains(self.client.get(reverse('billing:plan')), 'Pagar un mes')

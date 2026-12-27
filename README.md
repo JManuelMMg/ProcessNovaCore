@@ -330,6 +330,8 @@ Para publicarlo:
 4. En pey, registra el webhook `https://<dominio>/api/webhooks/pey`, copia su secreto a `PEY_WEBHOOK_SECRET` y vuelve a desplegar.
 5. pey no tiene ambiente de pruebas. Con un negocio tuyo: `python manage.py cobro_de_prueba <id> --monto 0.01`. Es dinero real y, al pagarse, cuenta como un mes.
 
+Sin Shell en Render: en `/plan/`, el superusuario tiene el botón «Cobro de prueba de $1».
+
 Si cambias la API key, pey ya no deja consultar los links pendientes creados con la anterior: bórralos en la consola de soporte.
 
 Si un pago no aparece, «Comprobar pago» en `/plan/` lo consulta. Un pago «Por revisar» llegó con un monto distinto.

@@ -22,6 +22,9 @@ from .services import confirm_payment
 
 logger = logging.getLogger(__name__)
 
+# Para probar pey con dinero real desde la pantalla: solo lo puede pagar el superusuario.
+TEST_AMOUNT = Decimal('1')
+
 
 def payments_enabled() -> bool:
     # Sin el secreto el webhook rechaza todo: se cobraría sin registrar el pago.
@@ -78,11 +81,14 @@ def plan(request):
 @plan_admin
 def pay(request):
     key = request.POST.get('plan', '')
-    if key not in PLANS or not payments_enabled():
+    amounts = {name: price for name, (_, price) in PLANS.items()}
+    if request.user.is_superuser:
+        amounts['prueba'] = TEST_AMOUNT
+    if key not in amounts or not payments_enabled():
         messages.error(request, 'Ese plan no se puede pagar en línea. Escríbenos.')
         return redirect('billing:plan')
     try:
-        payment = start_payment(request.organization, request.user, key, PLANS[key][1])
+        payment = start_payment(request.organization, request.user, key, amounts[key])
     except pey.PeyError as error:
         logger.warning('No se pudo crear el link de pago: %s', error)
         messages.error(request, 'No se pudo crear el link de pago. Intenta de nuevo.')

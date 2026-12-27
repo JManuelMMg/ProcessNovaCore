@@ -44,6 +44,14 @@
     </div>
     {% endfor %}
 </div>
+{% if enabled and user.is_superuser %}
+<form method="post" action="{% url 'billing:pay' %}" class="mt-4">
+    {% csrf_token %}
+    <input type="hidden" name="plan" value="prueba">
+    <button type="submit" class="btn">Cobro de prueba de $1</button>
+    <span class="text-sm text-mute">Solo tú lo ves. Es dinero real y, al pagarse, cuenta como un mes.</span>
+</form>
+{% endif %}
 <p class="text-sm text-mute mt-4 max-w-2xl">
     {% if enabled and starts_on %}El mes que pagues empieza el {{ starts_on|date:"d/m/Y" }}, cuando termina lo ya pagado.{% endif %}
     {% if enabled %}Al elegir «Pagar un mes» aceptas ese cargo único, conforme a los <a class="underline" href="{% url 'terms' %}">Términos y condiciones</a>.{% endif %}
