@@ -5,6 +5,8 @@
 @source "../templates/**/*.html";
 @source "../apps/**/*.py";
 @source "../static/**/*.js";
+/* Código de terceros: no define clases de esta interfaz. */
+@source not "../static/vendor";
 
 /* Paleta 1 (turquesa y pizarra, claro). `static` hace que Tailwind emita todas las
    variables aunque aún no haya una clase que las use. */
