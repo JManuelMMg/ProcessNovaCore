@@ -113,7 +113,7 @@ class ChatFailureMessageTests(TenantTestCase):
             return self.client.post('/ai/api/chat/', '{"message": "hola"}', content_type='application/json')
 
     def test_the_administrator_is_told_what_to_fix(self):
-        self.assertIn('Falta configurar OPENROUTER_API_KEY', self.ask('admin_central').json()['error'])
+        self.assertIn('Falta configurar NVIDIA_API_KEY', self.ask('admin_central').json()['error'])
 
     def test_others_only_see_a_general_message(self):
         error = self.ask('employee').json()['error']
@@ -128,7 +128,7 @@ class ModelFallbackTests(TenantTestCase):
     def ask(self, *outcomes):
         create, client = self.client_that(*outcomes)
         with self.settings(OPENROUTER_API_KEY='x', OPENROUTER_MODEL='no/existe'), \
-             patch.object(services, 'get_openrouter_client', return_value=client):
+             patch.object(services, 'get_llm_client', return_value=client):
             answer = services.call_gemma_with_function_calling([])
         return answer, [call.kwargs['model'] for call in create.call_args_list]
 
@@ -144,3 +144,9 @@ class ModelFallbackTests(TenantTestCase):
         empty = SimpleNamespace(choices=[])
         with self.assertRaises(ValueError):
             self.ask(*[empty] * (len(services.FALLBACK_MODELS) + 1))
+
+    def test_nvidia_is_used_when_it_has_a_key(self):
+        with self.settings(NVIDIA_API_KEY='x', NVIDIA_MODEL='nvidia/modelo'):
+            provider = services.llm_provider()
+        self.assertEqual((provider['name'], provider['model']), ('NVIDIA', 'nvidia/modelo'))
+        self.assertIn('integrate.api.nvidia.com', provider['url'])

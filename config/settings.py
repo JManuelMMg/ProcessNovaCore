@@ -317,6 +317,9 @@ LOGIN_REDIRECT_URL = 'dashboard'
 LOGOUT_REDIRECT_URL = 'landing'
 
 # OpenRouter Configuration
+# El asistente usa NVIDIA si tiene su llave; si no, OpenRouter.
+NVIDIA_API_KEY = os.environ.get('NVIDIA_API_KEY')
+NVIDIA_MODEL = os.environ.get('NVIDIA_MODEL', 'nvidia/nemotron-3.5-super-vl-120b-a12b')
 OPENROUTER_API_KEY = os.environ.get('OPENROUTER_API_KEY')
 OPENROUTER_MODEL = os.environ.get('OPENROUTER_MODEL', 'google/gemma-4-31b-it:free')
 

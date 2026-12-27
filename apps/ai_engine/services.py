@@ -46,10 +46,29 @@ def check_tool_permission(tool_name: str, user) -> bool:
     return role in allowed_roles
 
 
-def get_openrouter_client():
+def llm_provider():
+    """
+    Con qué se contesta: NVIDIA si hay llave suya; si no, OpenRouter. Los dos hablan
+    el mismo protocolo, así que solo cambian la dirección, la llave y los modelos.
+    """
+    if settings.NVIDIA_API_KEY:
+        return {
+            'name': 'NVIDIA', 'prefix': 'NVIDIA',
+            'url': 'https://integrate.api.nvidia.com/v1', 'key': settings.NVIDIA_API_KEY,
+            'model': settings.NVIDIA_MODEL, 'fallbacks': NVIDIA_FALLBACK_MODELS,
+        }
+    return {
+        'name': 'OpenRouter', 'prefix': 'OPENROUTER',
+        'url': 'https://openrouter.ai/api/v1', 'key': settings.OPENROUTER_API_KEY,
+        'model': settings.OPENROUTER_MODEL, 'fallbacks': FALLBACK_MODELS,
+    }
+
+
+def get_llm_client():
+    provider = llm_provider()
     return OpenAI(
-        base_url="https://openrouter.ai/api/v1",
-        api_key=settings.OPENROUTER_API_KEY,
+        base_url=provider['url'],
+        api_key=provider['key'],
         # gunicorn corta la petición a los 30 s: mejor fallar antes y decir por qué.
         timeout=25,
         max_retries=0,
@@ -241,11 +260,26 @@ REGLAS:
 
 
 # Si el modelo configurado no existe o está saturado, se prueba con estos, en orden.
-FALLBACK_MODELS = ('google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free')
-# Errores que OpenRouter contesta de inmediato: vale la pena probar otro modelo.
+FALLBACK_MODELS = (
+    'nvidia/nemotron-3.5-lightning:free',
+    'nvidia/nemotron-3.5-super-vl:free',
+    'google/gemma-4-31b-it:free',
+)
+NVIDIA_FALLBACK_MODELS = (
+    'nvidia/nemotron-3.5-lightning-30b-a3b',
+    'nvidia/nemotron-3-ultra-550b-a55b',
+)
+# Errores que el proveedor contesta de inmediato: vale la pena probar otro modelo.
 RETRY_WITH_ANOTHER_MODEL = (
     openai.BadRequestError, openai.NotFoundError,
     openai.RateLimitError, openai.InternalServerError,
+)
+
+
+# El chat muestra texto tal cual y los datos salen aparte, en sus propias tablas.
+PLAIN_TEXT = (
+    "\n\nResponde en español, en texto plano y en máximo cuatro frases. "
+    "No uses asteriscos, encabezados ni tablas: la pantalla ya muestra los datos en tablas."
 )
 
 
@@ -253,16 +287,17 @@ def call_gemma_with_function_calling(messages, tools=TOOLS):
     """
     Realiza consulta con Function Calling activado.
     """
-    if not settings.OPENROUTER_API_KEY:
-        raise ValueError("OPENROUTER_API_KEY no está configurado")
+    provider = llm_provider()
+    if not provider['key']:
+        raise ValueError("No hay llave de NVIDIA ni de OpenRouter configurada")
     
-    client = get_openrouter_client()
+    client = get_llm_client()
     
     # Añadimos el system prompt al principio
-    full_messages = [{"role": "system", "content": SYSTEM_PROMPT_OPERATIVO}]
+    full_messages = [{"role": "system", "content": SYSTEM_PROMPT_OPERATIVO + PLAIN_TEXT}]
     full_messages.extend(messages)
     
-    models = list(dict.fromkeys((settings.OPENROUTER_MODEL, *FALLBACK_MODELS)))
+    models = list(dict.fromkeys((provider['model'], *provider['fallbacks'])))
     for position, model in enumerate(models, start=1):
         try:
             response = client.chat.completions.create(
@@ -272,7 +307,7 @@ def call_gemma_with_function_calling(messages, tools=TOOLS):
                 max_tokens=4096,
                 tools=tools
             )
-            # OpenRouter a veces contesta 200 con un error dentro y sin respuesta.
+            # El proveedor a veces contesta 200 con un error dentro y sin respuesta.
             if not response.choices:
                 raise ValueError(f'El modelo {model} no devolvió respuesta')
             return response.choices[0].message

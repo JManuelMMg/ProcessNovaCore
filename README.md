@@ -56,6 +56,9 @@ Sistema integral de gestión empresarial para pequeñas y medianas empresas que 
    Opcionales para funciones adicionales:
    ```env
    REDIS_URL=redis://default:password@localhost:6379
+   # El asistente usa NVIDIA si tiene su llave; si no, OpenRouter.
+   NVIDIA_API_KEY=tu_api_key
+   NVIDIA_MODEL=nvidia/nemotron-3.5-super-vl-120b-a12b
    OPENROUTER_API_KEY=tu_api_key
    OPENROUTER_MODEL=google/gemma-4-31b-it:free
    CSRF_TRUSTED_ORIGINS=https://localhost

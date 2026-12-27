@@ -9,6 +9,7 @@ from django.conf import settings
 import openai
 from .services import (
     chat_with_ai,
+    llm_provider,
     analizar_inventario_y_sugerir_compras,
     analizar_cliente_crm,
     analizar_finanzas,
@@ -60,20 +61,22 @@ def _chat_failure(error, user):
     Qué decir cuando falla el chat. El motivo solo lo ve quien administra, que es quien
     puede arreglarlo en la configuración.
     """
-    model = settings.OPENROUTER_MODEL
+    provider = llm_provider()
+    name, prefix, model = provider['name'], provider['prefix'], provider['model']
     if isinstance(error, openai.RateLimitError):
         return ('El modelo de IA llegó a su límite de uso. Intenta en unos minutos; '
                 'los análisis directos sí funcionan.')
     reasons = (
-        (openai.AuthenticationError, 'La llave de OpenRouter no es válida. Revisa OPENROUTER_API_KEY en Render.'),
-        (openai.NotFoundError, f'OpenRouter no encontró el modelo «{model}». Revisa OPENROUTER_MODEL en Render.'),
-        (openai.APIConnectionError, 'No se pudo conectar con OpenRouter a tiempo.'),
-        (ValueError, 'Falta configurar OPENROUTER_API_KEY en Render.'
-         if not settings.OPENROUTER_API_KEY else 'La respuesta del modelo no se pudo leer.'),
+        (openai.AuthenticationError, f'La llave de {name} no es válida. Revisa {prefix}_API_KEY en Render.'),
+        (openai.PermissionDeniedError, f'{name} rechazó la llave. Revisa {prefix}_API_KEY en Render.'),
+        (openai.NotFoundError, f'{name} no encontró el modelo «{model}». Revisa {prefix}_MODEL en Render.'),
+        (openai.APIConnectionError, f'No se pudo conectar con {name} a tiempo.'),
+        (ValueError, 'Falta configurar NVIDIA_API_KEY (u OPENROUTER_API_KEY) en Render.'
+         if not provider['key'] else 'La respuesta del modelo no se pudo leer.'),
     )
     reason = next((text for kind, text in reasons if isinstance(error, kind)), None)
     if reason is None and isinstance(error, openai.APIStatusError):
-        reason = f'OpenRouter respondió con el error {error.status_code}: {error.message[:200]}'
+        reason = f'{name} respondió con el error {error.status_code}: {error.message[:200]}'
     if reason and (user.is_superuser or get_user_role(user) == 'admin_central'):
         return reason
     return 'El asistente no está disponible en este momento.'
