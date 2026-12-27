@@ -1,3 +1,6 @@
+from uuid import uuid4
+
+from django.urls import reverse
 from decimal import Decimal
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
@@ -8,7 +11,7 @@ from django.views.decorators.http import require_GET
 from django.db.models import Sum, Count
 from django.db.models.functions import TruncDate
 from core.permissions import permission_required, tenant_required
-from .forms import VehicleForm
+from .forms import CarrierForm, RouteForm, ShipmentForm, VehicleForm
 from .models import Shipment, Route, Carrier, Order, OrderItem, Vehicle
 from apps.inventory.models import Product
 from apps.inventory.services import StockError, lock_stock, move_stock
@@ -126,7 +129,7 @@ def route_list(request):
 @tenant_required
 @permission_required('logistics')
 def carrier_list(request):
-    carriers = Carrier.objects.for_org(request.organization).filter(is_active=True)
+    carriers = Carrier.objects.for_org(request.organization).order_by('-is_active', 'name')
     return render(request, 'logistics/carrier_list.html', {'carriers': carriers})
 
 
@@ -408,3 +411,73 @@ def api_logistics_stats(request):
         'total_orders': total_orders,
         'pending_orders': pending_orders
     })
+
+
+def _edit_page(request, form_class, title, done, back, instance=None, initial=None, before_save=None):
+    """Alta o cambio de un registro de logística."""
+    form = form_class(request.POST or None, instance=instance, initial=initial, organization=request.organization)
+    if request.method == 'POST' and form.is_valid():
+        record = form.save(commit=False)
+        record.organization = request.organization
+        if before_save:
+            before_save(record)
+        record.save()
+        messages.success(request, done)
+        return redirect(back)
+    return render(request, 'logistics/form.html', {'form': form, 'title': title, 'back': reverse(back)})
+
+
+def _from_vehicle(route):
+    """La ruta muestra placa y conductor: si no se escriben, son los de su vehículo."""
+    if route.vehicle:
+        route.vehicle_plate = route.vehicle.plate
+        route.driver_name = route.driver_name or route.vehicle.driver_name
+        route.driver_phone = route.driver_phone or route.vehicle.driver_phone
+
+
+@login_required
+@tenant_required
+@permission_required('logistics')
+def carrier_create(request):
+    return _edit_page(request, CarrierForm, 'Nueva paquetería', 'Paquetería guardada.', 'logistics:carrier_list')
+
+
+@login_required
+@tenant_required
+@permission_required('logistics')
+def carrier_edit(request, pk):
+    carrier = get_object_or_404(Carrier.objects.for_org(request.organization), pk=pk)
+    return _edit_page(request, CarrierForm, 'Editar paquetería', 'Paquetería guardada.', 'logistics:carrier_list', carrier)
+
+
+@login_required
+@tenant_required
+@permission_required('logistics')
+def route_create(request):
+    return _edit_page(request, RouteForm, 'Nueva ruta', 'Ruta guardada.', 'logistics:route_list', before_save=_from_vehicle)
+
+
+@login_required
+@tenant_required
+@permission_required('logistics')
+def route_edit(request, pk):
+    route = get_object_or_404(Route.objects.for_org(request.organization), pk=pk)
+    return _edit_page(request, RouteForm, 'Editar ruta', 'Ruta guardada.', 'logistics:route_list', route,
+                      before_save=_from_vehicle)
+
+
+@login_required
+@tenant_required
+@permission_required('logistics')
+def shipment_create(request, order_id):
+    order = get_object_or_404(Order.objects.for_org(request.organization).select_related('customer'), pk=order_id)
+    initial = {name: getattr(order, name) for name in (
+        'shipping_address', 'shipping_city', 'shipping_state', 'shipping_zip_code', 'shipping_phone')}
+    initial.update(recipient_name=order.customer.name, shipping_cost=order.shipping_cost)
+
+    def number(shipment):
+        shipment.order = order
+        shipment.tracking_number = f'ENV-{uuid4().hex[:10].upper()}'
+
+    return _edit_page(request, ShipmentForm, f'Envío del pedido {order.number}', 'Envío creado.',
+                      'logistics:shipment_list', initial=initial, before_save=number)

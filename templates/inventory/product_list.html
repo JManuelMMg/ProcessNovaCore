@@ -14,6 +14,10 @@
     {% endif %}
 </div>
 {% include 'inventory/_tabs.html' %}
+<form method="get" role="search" class="mb-4 flex gap-2">
+    <input type="search" name="q" value="{{ query }}" class="field min-w-0 flex-1" placeholder="Busca por nombre, SKU o código de barras" aria-label="Buscar productos">
+    <button type="submit" class="btn btn-secondary">Buscar</button>
+</form>
 <div class="card overflow-x-auto">
     {% if products %}
     <table class="tabla">
@@ -39,6 +43,11 @@
             {% endfor %}
         </tbody>
     </table>
+    {% elif query %}
+    <div class="empty">
+        <p class="mb-4">Ningún producto coincide con «{{ query }}».</p>
+        <a href="{% url 'inventory:product_list' %}" class="btn btn-secondary">Ver todos</a>
+    </div>
     {% else %}
     <div class="empty">
         <p class="mb-4">Todavía no tienes productos.</p>

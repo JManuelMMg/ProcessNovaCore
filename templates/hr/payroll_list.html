@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% load money %}
+{% block title %}Nómina - Recursos humanos{% endblock %}
+{% block content %}
+{% include 'hr/_head.html' with tab='payroll' %}
+<form method="post" class="card mb-4 flex flex-wrap items-end gap-3 p-5">
+    {% csrf_token %}
+    {% for error in form.non_field_errors %}<p class="alert alert-error w-full" role="alert">{{ error }}</p>{% endfor %}
+    {% include 'partials/form_field.html' with field=form.period_start %}
+    {% include 'partials/form_field.html' with field=form.period_end %}
+    <button type="submit" class="btn btn-primary">Generar recibos</button>
+    <p class="w-full text-xs text-gray-500">Parte del sueldo mensual y descuenta las faltas. El ISR, IMSS e Infonavit los capturas tú en cada recibo; no es un timbrado de nómina.</p>
+</form>
+<div class="card overflow-x-auto">
+    {% if payrolls %}
+    <table class="tabla">
+        <thead><tr><th>Empleado</th><th>Periodo</th><th class="num">Neto</th><th>Estado</th></tr></thead>
+        <tbody>
+            {% for payroll in payrolls %}
+            <tr>
+                <td><a class="row-link" href="{% url 'hr:payroll_detail' payroll.pk %}">{{ payroll.employee.full_name }}</a></td>
+                <td data-th="Periodo">{{ payroll.period_start|date:'d/m/Y' }} – {{ payroll.period_end|date:'d/m/Y' }}</td>
+                <td data-th="Neto" class="num">{{ payroll.net_salary|money }}</td>
+                <td data-th="Estado"><span class="pill {% if payroll.status == 'paid' %}pill-ok{% else %}pill-warn{% endif %}">{{ payroll.get_status_display }}</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}<p class="empty">Todavía no hay recibos.</p>{% endif %}
+</div>
+{% endblock %}

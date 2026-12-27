@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}Asistencia - Recursos humanos{% endblock %}
+{% block content %}
+{% include 'hr/_head.html' with tab='attendance' %}
+<form method="get" class="mb-4 flex flex-wrap items-end gap-2">
+    <label><span class="label">Día</span><input type="date" name="date" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" class="field"></label>
+    <button type="submit" class="btn btn-secondary">Ver</button>
+</form>
+{% if rows %}
+<form method="post">
+    {% csrf_token %}<input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
+    <div class="card overflow-x-auto">
+        <table class="tabla">
+            <thead><tr><th>Empleado</th><th>Estado</th><th>Entrada</th><th>Salida</th></tr></thead>
+            <tbody>
+                {% for employee, record in rows %}
+                <tr>
+                    <td class="font-semibold">{{ employee.full_name }}</td>
+                    <td data-th="Estado"><select name="status_{{ employee.pk }}" class="field" aria-label="Estado de {{ employee.full_name }}">
+                        <option value="">Sin registrar</option>
+                        {% for value, label in statuses %}<option value="{{ value }}"{% if record.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                    </select></td>
+                    <td data-th="Entrada"><input type="time" name="check_in_{{ employee.pk }}" value="{{ record.check_in|time:'H:i' }}" class="field" aria-label="Entrada de {{ employee.full_name }}"></td>
+                    <td data-th="Salida"><input type="time" name="check_out_{{ employee.pk }}" value="{{ record.check_out|time:'H:i' }}" class="field" aria-label="Salida de {{ employee.full_name }}"></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <button type="submit" class="btn btn-primary mt-4">Guardar asistencia</button>
+</form>
+{% else %}
+<div class="card"><p class="empty">Primero crea los expedientes de tu equipo.</p></div>
+{% endif %}
+{% endblock %}

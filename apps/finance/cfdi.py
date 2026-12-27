@@ -123,6 +123,11 @@ def create_invoice_from_sale(sale, customer, organization):
     """
     from .models import Invoice, InvoiceItem
 
+    # El candado sobre la empresa hace fila: dos solicitudes a la vez no duplican factura ni folio.
+    type(organization).objects.select_for_update().get(pk=organization.pk)
+    existing = Invoice.objects.filter(organization=organization, sale=sale).exclude(status='cancelled').first()
+    if existing:
+        return existing
     last = Invoice.objects.filter(organization=organization).order_by('-folio').first()
     folio = (last.folio + 1) if last else 1
     number = f"{organization.rfc[:3].upper()}-{folio:06d}"
@@ -145,7 +150,7 @@ def create_invoice_from_sale(sale, customer, organization):
         customer=customer,
         number=number,
         folio=folio,
-        date=timezone.now().date(),
+        date=timezone.localdate(),
         forma_pago=forma_pago_map.get(payment.method if payment else 'cash', '01'),
         metodo_pago='PUE',
         uso_cfdi='G03',

@@ -83,8 +83,8 @@ class LandingTests(SimpleTestCase):
         for text in pending:
             self.assertIn('Próximamente', text)
         rest = re.sub(r'<p class="soon">.*?</p>', '', self.html, flags=re.S).lower()
-        for word in ('timbrado', 'nómina', 'asistencia', 'paqueterías',
-                     'prospectos', 'oportunidades', 'campañas', 'vehículos'):
+        for word in ('timbrado',
+                     'prospectos', 'oportunidades', 'campañas'):
             self.assertNotIn(word, rest)
 
     def test_lo_que_ya_existe_no_sale_como_proximamente(self):

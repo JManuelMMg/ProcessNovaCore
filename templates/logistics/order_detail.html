@@ -8,6 +8,7 @@
         <h1 class="page-title break-words">Pedido {{ order.number }}</h1>
         <p class="page-sub">{{ order.customer.name }} · {{ order.date|date:"d/m/Y" }} · {% include 'logistics/_order_status.html' with status=order.status %}</p>
     </div>
+    <a href="{% url 'logistics:shipment_create' order.pk %}" class="btn btn-secondary">Crear envío</a>
     {% if order.status == 'pending' or order.status == 'confirmed' %}<a href="{% url 'logistics:order_fulfill' order.pk %}" class="btn btn-primary">Surtir pedido</a>{% endif %}
 </div>
 <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
