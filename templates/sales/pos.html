@@ -256,9 +256,11 @@
     </div>
 </div>
 
+{{ ticket_header|json_script:"ticket-header" }}
 <script src="/static/js/pos-math.js"></script>
 <script src="/static/js/pos-cart.js"></script>
 <script src="/static/js/pos-offline.js"></script>
+<script src="/static/js/pos-ticket.js"></script>
 <script src="/static/js/pos-keypad.js"></script>
 <script src="/static/js/pos-customer.js"></script>
 <script src="/static/js/barcode-scanner.js"></script>
@@ -1173,6 +1175,14 @@ async function chargeLocal(payment) {
         return;
     }
     const branch = pageBranch();
+    // Se arman antes de cerrar la venta: el ticket sale de lo que está en pantalla.
+    const customerName = posCustomer?.label() || '';
+    const ticketLines = localCart.map((line) => ({
+        name: line.product_name, quantity: PosCart.describeQuantity(line),
+        unit_price: line.unit_price, total: line.total,
+    }));
+    const customer = payment.new_customer ? { new_customer: payment.new_customer }
+        : payment.customer_id ? { customer_id: payment.customer_id } : {};
     try {
         await PosOffline.queueOfflineSale({
             items: PosCart.toOfflineItems(localCart),
@@ -1181,6 +1191,7 @@ async function chargeLocal(payment) {
             change: difference,
             sale_type: payment.sale_type,
             charged_total: total,
+            ...customer,
             // Solo para la caja: la venta se envía estando en esta sucursal.
             ...(branch && { branch_id: branch.id, branch_name: branch.name }),
         });
@@ -1193,6 +1204,11 @@ async function chargeLocal(payment) {
     resetPaymentForm();
     render();
     showScanFeedback(`Venta guardada: ${money(total)}. Cambio: ${money(difference)}`, 'ok');
+    openOfflineTicket({
+        date: new Date().toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }),
+        customer: customerName, lines: ticketLines, total, paid, change: difference,
+        method: byId('payment-method').selectedOptions?.[0]?.textContent.trim() || 'Pago',
+    });
     await updatePendingBadge();
     syncPending(false);  // Sin aviso de éxito: dejaría de verse el cambio.
     await updateCartMode();
@@ -1202,6 +1218,18 @@ async function chargeLocal(payment) {
 function openTicket(data) {
     if (window.open(`/sales/ticket/${data.sale_id}/?print=1`, '_blank')) return;
     showScanFeedback(`Venta cobrada. Cambio: ${money(data.change)}. El navegador bloqueó el ticket: permite las ventanas emergentes de este sitio.`, 'error');
+}
+
+function openOfflineTicket(sale) {
+    const header = JSON.parse(byId('ticket-header')?.textContent || 'null');
+    if (!header) return;
+    const win = window.open('', '_blank');
+    if (!win) {
+        showScanFeedback(`Venta guardada. Cambio: ${money(sale.change)}. El navegador bloqueó el ticket: permite las ventanas emergentes de este sitio.`, 'error');
+        return;
+    }
+    win.document.write(PosTicket.html(header, sale));
+    win.document.close();
 }
 
 // ---- Ventas pendientes ----

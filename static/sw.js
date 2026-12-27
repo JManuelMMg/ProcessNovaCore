@@ -1,4 +1,4 @@
-const CACHE_NAME = 'processnova-pos-v7';
+const CACHE_NAME = 'processnova-pos-v8';
 const POS_URL = '/sales/pos/';
 const OFFLINE_URLS = [
   POS_URL,
@@ -8,6 +8,7 @@ const OFFLINE_URLS = [
   '/static/js/pos-math.js',
   '/static/js/pos-cart.js',
   '/static/js/pos-offline.js',
+  '/static/js/pos-ticket.js',
   '/static/js/pn-ui.js',
   '/static/js/pos-keypad.js',
 ];

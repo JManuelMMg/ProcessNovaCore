@@ -77,3 +77,30 @@ class TicketDesignForm(forms.Form):
             'paper': data['paper'],
             'logo': logo,
         }
+
+
+def offline_ticket_header(organization, branch, user):
+    """Lo que la caja necesita para imprimir sin red, ya filtrado según el diseño."""
+    cfg = ticket_config(organization)
+    lines = [cfg['header_message']]
+    if cfg['show_razon_social']:
+        lines.append(organization.razon_social)
+    if cfg['show_rfc'] and organization.rfc:
+        lines.append(f'RFC {organization.rfc}')
+    if branch:
+        lines.append(f'Sucursal {branch.name}')
+        if cfg['show_address']:
+            city = ', '.join(part for part in (branch.city, branch.state) if part)
+            lines += [branch.address, city]
+    phone = (branch.phone if branch else '') or organization.phone
+    if cfg['show_phone'] and phone:
+        lines.append(f'Tel. {phone}')
+    return {
+        'name': organization.name,
+        'lines': [line for line in lines if line],
+        'cashier': (user.get_full_name() or user.username) if cfg['show_cashier'] else '',
+        'show_customer': cfg['show_customer'],
+        'footer': cfg['footer_message'],
+        'logo': cfg['logo'],
+        'paper': cfg['paper'],
+    }

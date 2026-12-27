@@ -1,50 +1,23 @@
 {% extends 'base.html' %}
 {% block title %}Logística - Rutas{% endblock %}
 {% block content %}
-<div class="mb-8 flex justify-between items-center">
-    <div>
-        <h1 class="text-3xl font-bold text-gray-800">Rutas de Entrega</h1>
-        <p class="text-gray-600">Gestiona las rutas de envío</p>
-    </div>
-    <div class="flex gap-2">
-        <a href="{% url 'logistics:shipment_list' %}" class="px-4 py-2 bg-brand-50 text-brand-700 rounded-xl hover:bg-brand-100 font-semibold transition">Envíos</a>
-        <a href="{% url 'logistics:carrier_list' %}" class="px-4 py-2 bg-purple-50 text-purple-700 rounded-xl hover:bg-purple-100 font-semibold transition">Transportistas</a>
-        <a href="{% url 'logistics:order_list' %}" class="px-4 py-2 bg-green-50 text-green-700 rounded-xl hover:bg-green-100 font-semibold transition">Pedidos</a>
-    </div>
+{% include 'logistics/_head.html' with tab='routes' %}
+<div class="mb-4 flex flex-wrap justify-end gap-2">
+    <a href="{% url 'logistics:vehicle_list' %}" class="btn btn-secondary">Vehículos</a>
+    <a href="{% url 'logistics:route_create' %}" class="btn btn-primary">Nueva ruta</a>
 </div>
-
-<div class="bg-white rounded-2xl shadow-md overflow-hidden border border-gray-100">
+<div class="card overflow-x-auto">
     {% if routes %}
-    <table class="w-full">
-        <thead class="bg-gray-50 border-b border-gray-100">
-            <tr>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Nombre</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Origen</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Conductor</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Vehículo</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Estado</th>
-            </tr>
-        </thead>
-        <tbody class="divide-y divide-gray-100">
-            {% for route in routes %}
-            <tr class="hover:bg-gray-50/50 transition">
-                <td class="px-6 py-4 font-bold text-gray-800">{{ route.name }}</td>
-                <td class="px-6 py-4 text-sm text-gray-600">{{ route.origin.name|default:"-" }}</td>
-                <td class="px-6 py-4 text-sm text-gray-600">{{ route.driver_name|default:"-" }}</td>
-                <td class="px-6 py-4 text-sm text-gray-600">{{ route.vehicle_plate|default:"-" }}</td>
-                <td class="px-6 py-4">
-                    {% if route.is_active %}
-                        <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Activa</span>
-                    {% else %}
-                        <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">Inactiva</span>
-                    {% endif %}
-                </td>
-            </tr>
+    <table class="tabla">
+        <thead><tr><th>Nombre</th><th>Conductor</th><th>Vehículo</th><th>Estado</th></tr></thead>
+        <tbody>
+            {% for item in routes %}
+            <tr><td><a class="row-link" href="{% url 'logistics:route_edit' item.pk %}">{{ item.name }}</a></td><td data-th="Conductor">{{ item.driver_name|default:"—" }}</td><td data-th="Vehículo">{{ item.vehicle_plate|default:"—" }}</td><td data-th="Estado">{% if item.is_active %}<span class="pill pill-ok">Activa</span>{% else %}<span class="pill pill-warn">Inactiva</span>{% endif %}</td></tr>
             {% endfor %}
         </tbody>
     </table>
     {% else %}
-    <div class="px-6 py-16 text-center text-gray-500">No hay rutas registradas.</div>
+    <p class="empty">Todavía no tienes rutas.</p>
     {% endif %}
 </div>
 {% endblock %}

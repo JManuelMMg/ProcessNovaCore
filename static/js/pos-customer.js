@@ -259,7 +259,7 @@
         }
 
         paint();
-        return { payload: () => payloadOf(state), reset: clear, busy };
+        return { payload: () => payloadOf(state), reset: clear, busy, label: () => (state.chosen || state.draft || {}).name || '' };
     }
 
     const api = { init, payloadOf, prefill, phoneOk };

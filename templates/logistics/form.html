@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} - Logística{% endblock %}
+{% block content %}
+<a href="{{ back }}" class="back-link"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Volver</a>
+<div class="page-head"><h1 class="page-title">{{ title }}</h1></div>
+<form method="post" class="card max-w-2xl space-y-4 p-6">
+    {% csrf_token %}
+    {% for error in form.non_field_errors %}<p class="alert alert-error" role="alert">{{ error }}</p>{% endfor %}
+    <div class="grid gap-4 sm:grid-cols-2">
+        {% for field in form %}
+            {% if field.widget_type == 'checkbox' %}<label class="flex min-h-11 items-center gap-2 text-sm">{{ field }} {{ field.label }}</label>
+            {% elif field.widget_type == 'textarea' %}{% include 'partials/form_field.html' with field=field wrapper_class='sm:col-span-2' %}
+            {% else %}{% include 'partials/form_field.html' with field=field %}{% endif %}
+        {% endfor %}
+    </div>
+    <button type="submit" class="btn btn-primary">Guardar</button>
+</form>
+{% endblock %}
