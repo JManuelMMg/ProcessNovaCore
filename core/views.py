@@ -6,16 +6,19 @@ from django.shortcuts import render, redirect
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_ipv46_address
 from django.db import transaction
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseServerError
 from django.urls import reverse
 from django.conf import settings
 
 from core import home
+from core.antispam import client_ip
 from apps.inventory.profiles import BUSINESS_CHOICES, GENERAL, apply_profiles
 from apps.sales.pricing import quantity_for_amount
 from apps.users.forms import OrganizationRegistrationForm, UsernameRecoveryForm
-from apps.users.models import Organization, Membership, Branch
+from apps.users.models import AuditLog, Organization, Membership, Branch
 
 logger = logging.getLogger(__name__)
 
@@ -209,6 +212,25 @@ def dashboard(request):
         return redirect('landing')
 
 
+# Versión de /privacidad/ y /terminos/. Cámbiala junto con la fecha que muestran esas páginas.
+LEGAL_VERSION = '2026-12-26'
+
+
+def record_acceptance(request, user, organization):
+    """Deja constancia del consentimiento expreso que dio la casilla del registro."""
+    ip = client_ip(None, request)
+    try:
+        validate_ipv46_address(ip)
+    except ValidationError:
+        ip = None
+    AuditLog.objects.create(
+        organization=organization, user=user, action='other', model_name='Aceptación legal',
+        object_repr=f'Aviso de privacidad y términos, versión {LEGAL_VERSION}',
+        ip_address=ip, user_agent=request.META.get('HTTP_USER_AGENT', '')[:500],
+        request_path=request.path, request_method=request.method,
+    )
+
+
 @transaction.atomic
 def register(request):
     try:
@@ -255,6 +277,7 @@ def register(request):
                             role='admin_central',
                         )
                         apply_profiles(org, org.business_types)
+                        record_acceptance(request, user, org)
                     login(request, user)
                     messages.success(request, f'¡Bienvenido a ProcessNova! Tu empresa {org.name} ha sido creada.')
                     return redirect('dashboard')

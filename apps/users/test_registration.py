@@ -6,7 +6,8 @@ from django.urls import reverse
 
 from apps.inventory.models import Category
 from apps.inventory.profiles import PROFILES, merge
-from apps.users.models import Branch, Membership, Organization, User
+from apps.users.models import Branch, Membership, Organization, User, AuditLog
+from core.views import LEGAL_VERSION
 from apps.users.testing import TenantTestCase
 
 RFC = 'LUPA800101AB1'
@@ -52,6 +53,16 @@ class RegistrationTests(TenantTestCase):
         )
         membership = Membership.objects.get(user__username='lupita')
         self.assertEqual((membership.organization, membership.role), (org, 'admin_central'))
+
+    def test_acceptance_of_legal_texts_is_recorded(self):
+        self.client.post(reverse('register'), self.data(), HTTP_X_FORWARDED_FOR='basura', HTTP_USER_AGENT='prueba')
+
+        record = AuditLog.objects.get(model_name='Aceptación legal')
+        self.assertEqual(record.user.username, 'lupita')
+        self.assertEqual(record.organization, self.new_org())
+        self.assertIn(LEGAL_VERSION, record.object_repr)
+        self.assertEqual(record.user_agent, 'prueba')
+        self.assertIsNone(record.ip_address)
 
     def test_several_business_types_are_saved_in_catalog_order_and_unite_their_categories(self):
         self.register(business_types=['cremeria', 'abarrotes'])

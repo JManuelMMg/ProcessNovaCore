@@ -145,8 +145,16 @@
   .prose { max-width:72ch; padding-block:56px; }
   .prose h1 { font-size:clamp(2rem,4vw,3rem); }
   .prose h2 { font-size:1.35rem; margin-top:32px; }
+  .prose h3 { font-size:1.1rem; margin-top:20px; }
   .prose p { margin-top:12px; }
-  .draft { background:var(--warn-bg); color:var(--warn); border-radius:12px; padding:12px 16px; }
+  .prose ul { margin-top:12px; padding-left:22px; list-style:disc; }
+  .prose li { margin-top:6px; }
+  .prose .fund { font-size:.85rem; opacity:.75; }
+  .prose h2 { scroll-margin-top:96px; }
+  .prose .toc { margin-top:28px; padding:18px 20px; border:1px solid rgba(0,0,0,.1); border-radius:12px; background:#fff; }
+  .prose .toc ol { margin-top:8px; padding-left:22px; list-style:decimal; }
+  @media print { header, footer, #pn-cookies, .prose .toc { display:none !important; } .prose { max-width:none; padding-block:0; } }
+  .prose a { text-decoration:underline; }
   .center { text-align:center; padding-block:96px; }
   .big { font-size:5rem; font-weight:800; color:var(--action); line-height:1; }
   .center .actions { justify-content:center; }

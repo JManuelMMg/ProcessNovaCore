@@ -47,6 +47,7 @@
         <input type="text" name="sitio_web" id="id_sitio_web" tabindex="-1" autocomplete="off">
     </div>
     <div>
+        <p class="mb-2 text-sm text-mute"><strong>Aviso de privacidad simplificado.</strong> Por medio del presente, AxtarGet S.A.S., con domicilio en San Felipe del Progreso, Estado de México, informa que los datos de la cuenta y del negocio (nombre, correo, contraseña, razón social, RFC, régimen fiscal y código postal) se tratan para crear la cuenta, prestar el servicio, cobrar el plan que se contrate y protegerla. No se recaban datos sensibles ni se utilizan para publicidad de terceros. Para limitar su uso o ejercer los derechos ARCO, la persona titular podrá escribir a contactoisfaj@gmail.com. El aviso integral puede consultarse en el enlace siguiente (artículo 16, fracción II, de la Ley Federal de Protección de Datos Personales en Posesión de los Particulares).</p>
         <label class="flex min-h-11 items-center gap-2 text-sm text-ink">
             <input type="checkbox" name="acepta" required class="size-5 shrink-0" {% if form.acepta.value %}checked{% endif %}>
             <span>Acepto el <a href="{% url 'privacy' %}" class="font-semibold text-brand-700 underline" target="_blank">aviso de privacidad</a> y los <a href="{% url 'terms' %}" class="font-semibold text-brand-700 underline" target="_blank">términos</a>.</span>
