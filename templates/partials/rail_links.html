@@ -59,7 +59,7 @@
 </a>
 {% endif %}
 
-{% if can.users_manage or can.ai or can.email %}<p class="{{ heading }}">Configuración</p>{% endif %}
+{% if can.users_manage or can.ai or can.email or user.is_superuser %}<p class="{{ heading }}">Configuración</p>{% endif %}
 {% if can.users_manage %}
 <a href="{% url 'users:branch_list' %}" data-skeleton="tabla" class="{{ link }}"{% if view_name == 'users:branch_list' %} aria-current="page"{% endif %}>
   <svg class="ic" aria-hidden="true"><use href="#i-building"/></svg>Sucursales
@@ -76,6 +76,11 @@
 {% if can.email %}
 <a href="{% url 'notifications:inbox' %}" data-skeleton="lista" class="{{ link }}"{% if namespace == 'notifications' %} aria-current="page"{% endif %}>
   <svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg>Correo
+</a>
+{% endif %}
+{% if user.is_superuser %}
+<a href="{% url 'admin:index' %}" class="{{ link }}">
+  <svg class="ic" aria-hidden="true"><use href="#i-building"/></svg>Consola de soporte
 </a>
 {% endif %}
 {% endwith %}

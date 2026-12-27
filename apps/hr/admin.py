@@ -1,4 +1,5 @@
 from django.contrib import admin
+from unfold.admin import ModelAdmin
 from .models import (
     Department, Position, Employee, Attendance, LeaveRequest,
     Benefit, EmployeeBenefit, PerformanceReview, Payroll
@@ -6,21 +7,21 @@ from .models import (
 
 
 @admin.register(Department)
-class DepartmentAdmin(admin.ModelAdmin):
+class DepartmentAdmin(ModelAdmin):
     list_display = ('name', 'manager', 'organization')
     list_filter = ('organization',)
     search_fields = ('name',)
 
 
 @admin.register(Position)
-class PositionAdmin(admin.ModelAdmin):
+class PositionAdmin(ModelAdmin):
     list_display = ('title', 'department', 'organization')
     list_filter = ('organization', 'department')
     search_fields = ('title',)
 
 
 @admin.register(Employee)
-class EmployeeAdmin(admin.ModelAdmin):
+class EmployeeAdmin(ModelAdmin):
     list_display = ('full_name', 'position', 'department', 'hire_date', 'status', 'organization')
     list_filter = ('organization', 'status', 'department', 'hire_date')
     search_fields = ('first_name', 'last_name', 'email', 'phone')
@@ -30,7 +31,7 @@ class EmployeeAdmin(admin.ModelAdmin):
 
 
 @admin.register(Attendance)
-class AttendanceAdmin(admin.ModelAdmin):
+class AttendanceAdmin(ModelAdmin):
     list_display = ('employee', 'date', 'status', 'check_in', 'check_out', 'worked_hours', 'organization')
     list_filter = ('organization', 'status', 'date')
     search_fields = ('employee__first_name', 'employee__last_name')
@@ -38,35 +39,35 @@ class AttendanceAdmin(admin.ModelAdmin):
 
 
 @admin.register(LeaveRequest)
-class LeaveRequestAdmin(admin.ModelAdmin):
+class LeaveRequestAdmin(ModelAdmin):
     list_display = ('employee', 'type', 'start_date', 'end_date', 'days', 'status', 'organization')
     list_filter = ('organization', 'status', 'type', 'start_date')
     search_fields = ('employee__first_name', 'employee__last_name')
 
 
 @admin.register(Benefit)
-class BenefitAdmin(admin.ModelAdmin):
+class BenefitAdmin(ModelAdmin):
     list_display = ('name', 'type', 'is_active', 'organization')
     list_filter = ('organization', 'type', 'is_active')
     search_fields = ('name',)
 
 
 @admin.register(EmployeeBenefit)
-class EmployeeBenefitAdmin(admin.ModelAdmin):
+class EmployeeBenefitAdmin(ModelAdmin):
     list_display = ('employee', 'benefit', 'start_date', 'is_active', 'organization')
     list_filter = ('organization', 'is_active', 'benefit')
     search_fields = ('employee__first_name', 'employee__last_name')
 
 
 @admin.register(PerformanceReview)
-class PerformanceReviewAdmin(admin.ModelAdmin):
+class PerformanceReviewAdmin(ModelAdmin):
     list_display = ('employee', 'review_date', 'overall_rating', 'status', 'organization')
     list_filter = ('organization', 'status', 'review_date')
     search_fields = ('employee__first_name', 'employee__last_name')
 
 
 @admin.register(Payroll)
-class PayrollAdmin(admin.ModelAdmin):
+class PayrollAdmin(ModelAdmin):
     list_display = (
         'employee', 'period_start', 'period_end', 'gross_salary', 
         'total_deductions', 'net_salary', 'status', 'organization'

@@ -1,0 +1,50 @@
+{% extends 'admin/base.html' %}
+{% load i18n %}
+
+{% block title %}Inicio | {{ site_title }}{% endblock %}
+{% block branding %}{% include "unfold/helpers/site_branding.html" %}{% endblock %}
+{% block content_title %}Inicio{% endblock %}
+
+{% block content %}
+{% if support %}
+<p class="pn-muted">{{ support.today|date:"l j \d\e F"|lower|capfirst }} · todos los negocios</p>
+
+<div class="pn-grid">
+    <div class="pn-card"><p class="pn-muted">Vendido hoy</p><p class="pn-figure">${{ support.sales_today|floatformat:"2g" }}</p></div>
+    <div class="pn-card"><p class="pn-muted">Vendido este mes</p><p class="pn-figure">${{ support.sales_month|floatformat:"2g" }}</p></div>
+    <a class="pn-card" href="{% url 'admin:users_organization_changelist' %}"><p class="pn-muted">Negocios activos</p><p class="pn-figure">{{ support.organizations }}</p></a>
+    <a class="pn-card" href="{% url 'admin:users_user_changelist' %}"><p class="pn-muted">Usuarios activos</p><p class="pn-figure">{{ support.users }}</p></a>
+</div>
+
+<section class="pn-card">
+    <h2 class="pn-title">Ventas de los últimos 14 días</h2>
+    <svg class="pn-chart" role="img" aria-label="Ventas por día. Las cifras están en la tabla de abajo.">
+        {% for day in support.days %}<rect class="pn-bar" x="{{ day.x }}%" y="{{ day.y }}%" width="5%" height="{{ day.h }}%" rx="3"><title>{{ day.date|date:"j/m" }}: ${{ day.total|floatformat:"2g" }}</title></rect>{% endfor %}
+    </svg>
+    <div class="pn-axis" aria-hidden="true">{% for day in support.days %}<span>{{ day.date|date:"j" }}</span>{% endfor %}</div>
+    <details>
+        <summary>Ver como tabla</summary>
+        <table class="pn-table">{% for day in support.days %}<tr><td>{{ day.date|date:"j/m/Y" }}</td><td class="pn-num">${{ day.total|floatformat:"2g" }}</td></tr>{% endfor %}</table>
+    </details>
+</section>
+
+<div class="pn-two">
+    <section class="pn-card">
+        <h2 class="pn-title">Los que más venden este mes</h2>
+        <table class="pn-table">
+            {% for business in support.top %}<tr><td><a href="{% url 'admin:users_organization_change' business.pk %}">{{ business.name }}</a></td><td class="pn-num">{{ business.count }} venta{{ business.count|pluralize }}</td><td class="pn-num">${{ business.total|floatformat:"2g" }}</td></tr>
+            {% empty %}<tr><td class="pn-muted">Todavía no hay ventas este mes.</td></tr>{% endfor %}
+        </table>
+    </section>
+    <section class="pn-card">
+        <h2 class="pn-title">Sin ventas en 7 días</h2>
+        <table class="pn-table">
+            {% for business in support.quiet %}<tr><td><a href="{% url 'admin:users_organization_change' business.pk %}">{{ business.name }}</a></td></tr>
+            {% empty %}<tr><td class="pn-muted">Todos han vendido esta semana.</td></tr>{% endfor %}
+        </table>
+    </section>
+</div>
+{% else %}
+{% include "unfold/helpers/app_list_default.html" %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,26 @@
+/* Consola de soporte: barra lateral oscura y tarjetas como en el panel. Se carga sobre el tema unfold. */
+#nav-sidebar, #nav-sidebar > nav, #nav-sidebar-inner { background: #1d242c !important; }
+#nav-sidebar { border-color: #1d242c !important; }
+#nav-sidebar-inner :is(a, h2, span, div, button, p) { color: #cbd5dc !important; }
+#nav-sidebar-inner h2 { color: #8fa0ab !important; font-size: .75rem; }
+#nav-sidebar-inner a:hover { background: #2a343e; }
+#nav-sidebar-inner a.active { background: #0a7d74 !important; }
+#nav-sidebar-inner a.active span { color: #fff !important; }
+#nav-sidebar-inner input { background: #2a343e !important; color: #fff !important; }
+#nav-sidebar-inner hr, #nav-sidebar-inner div { border-color: #2a343e !important; }
+
+.pn-muted { color: #6b7280; font-size: .875rem; }
+.pn-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); margin: 1rem 0; }
+.pn-two { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); margin-top: 1rem; }
+.pn-card { display: block; background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 1.25rem; }
+a.pn-card:hover { border-color: #0a7d74; }
+.pn-figure { font-size: 1.75rem; font-weight: 700; color: #111827; }
+.pn-title { font-weight: 700; color: #111827; margin-bottom: .75rem; }
+.pn-chart { width: 100%; height: 14rem; }
+.pn-bar { fill: #008f83; }
+.pn-axis { display: grid; grid-template-columns: repeat(14, 1fr); text-align: center; font-size: .75rem; color: #6b7280; }
+.pn-card summary { cursor: pointer; margin-top: .75rem; color: #086660; font-weight: 600; font-size: .875rem; }
+.pn-table { width: 100%; font-size: .875rem; }
+.pn-table td { padding: .5rem 0; border-bottom: 1px solid #f3f4f6; }
+.pn-table a { color: #086660; font-weight: 600; }
+.pn-num { text-align: right; font-variant-numeric: tabular-nums; }

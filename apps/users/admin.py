@@ -1,5 +1,10 @@
 from django.contrib import admin
-from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from unfold.admin import ModelAdmin
+from django.contrib.auth.admin import GroupAdmin as BaseGroupAdmin, UserAdmin as BaseUserAdmin
+from django.contrib.auth.models import Group
+from auditlog.admin import LogEntryAdmin as BaseLogEntryAdmin
+from auditlog.models import LogEntry as ChangeLog
+from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
 from django.db import transaction
 from .models import (
     Organization, Branch, Role, User, Membership, UserInvitation,
@@ -8,7 +13,7 @@ from .models import (
 
 
 @admin.register(Organization)
-class OrganizationAdmin(admin.ModelAdmin):
+class OrganizationAdmin(ModelAdmin):
     list_display = ('name', 'rfc', 'razon_social', 'city', 'state', 'is_active', 'created_at')
     search_fields = ('name', 'rfc', 'razon_social', 'email')
 
@@ -32,21 +37,24 @@ class OrganizationAdmin(admin.ModelAdmin):
 
 
 @admin.register(Branch)
-class BranchAdmin(admin.ModelAdmin):
+class BranchAdmin(ModelAdmin):
     list_display = ('name', 'city', 'state', 'organization', 'is_main', 'is_active', 'manager')
     list_filter = ('organization', 'is_active', 'is_main')
     search_fields = ('name', 'city', 'state')
 
 
 @admin.register(Role)
-class RoleAdmin(admin.ModelAdmin):
+class RoleAdmin(ModelAdmin):
     list_display = ('name', 'is_system', 'is_active', 'organization')
     list_filter = ('organization', 'is_system', 'is_active')
     search_fields = ('name', 'description')
 
 
 @admin.register(User)
-class UserAdmin(BaseUserAdmin):
+class UserAdmin(BaseUserAdmin, ModelAdmin):
+    form = UserChangeForm
+    add_form = UserCreationForm
+    change_password_form = AdminPasswordChangeForm
     list_display = (
         'username', 'email', 'first_name', 'last_name', 'phone', 
         'two_factor_enabled', 'is_staff', 'is_active'
@@ -65,21 +73,21 @@ class UserAdmin(BaseUserAdmin):
 
 
 @admin.register(Membership)
-class MembershipAdmin(admin.ModelAdmin):
+class MembershipAdmin(ModelAdmin):
     list_display = ('user', 'organization', 'branch', 'role', 'custom_role', 'is_active', 'joined_at')
     list_filter = ('role', 'organization', 'is_active')
     search_fields = ('user__username', 'user__email', 'organization__name')
 
 
 @admin.register(UserInvitation)
-class UserInvitationAdmin(admin.ModelAdmin):
+class UserInvitationAdmin(ModelAdmin):
     list_display = ('email', 'first_name', 'last_name', 'organization', 'role', 'accepted', 'expires_at', 'created_at')
     list_filter = ('organization', 'role', 'accepted')
     search_fields = ('email', 'first_name', 'last_name')
 
 
 @admin.register(AuditLog)
-class AuditLogAdmin(admin.ModelAdmin):
+class AuditLogAdmin(ModelAdmin):
     list_display = ('user', 'action', 'model_name', 'object_repr', 'ip_address', 'created_at', 'organization')
     list_filter = ('organization', 'action', 'model_name', 'created_at')
     search_fields = ('user__username', 'model_name', 'object_repr', 'notes')
@@ -87,7 +95,22 @@ class AuditLogAdmin(admin.ModelAdmin):
 
 
 @admin.register(Session)
-class SessionAdmin(admin.ModelAdmin):
+class SessionAdmin(ModelAdmin):
     list_display = ('user', 'ip_address', 'location', 'is_active', 'created_at', 'last_activity_at', 'organization')
     list_filter = ('organization', 'is_active', 'created_at')
     search_fields = ('user__username', 'ip_address', 'location')
+
+
+# Los que vienen de otras librerías se vuelven a registrar para que se vean igual.
+admin.site.unregister(Group)
+admin.site.unregister(ChangeLog)
+
+
+@admin.register(Group)
+class GroupAdmin(BaseGroupAdmin, ModelAdmin):
+    pass
+
+
+@admin.register(ChangeLog)
+class ChangeLogAdmin(BaseLogEntryAdmin, ModelAdmin):
+    pass

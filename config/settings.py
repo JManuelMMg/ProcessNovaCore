@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 import os
+from django.templatetags.static import static
 from dotenv import load_dotenv
 import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
@@ -137,6 +138,28 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
+
+# Consola de soporte (/admin/): mismo aspecto que el panel de la aplicación.
+UNFOLD = {
+    'SITE_TITLE': 'ProcessNova',
+    'SITE_HEADER': 'ProcessNova',
+    'SITE_SUBHEADER': 'Consola de soporte',
+    'SITE_SYMBOL': 'hub',
+    'SITE_URL': '/dashboard/',
+    'THEME': 'light',
+    'STYLES': [lambda request: static('css/admin.css')],
+    'DASHBOARD_CALLBACK': 'core.admin_panel.dashboard',
+    'COLORS': {'primary': {
+        '50': '#e8f7f5', '100': '#d9f3ef', '200': '#b2e6df', '300': '#7dd4ca', '400': '#2ec4b6',
+        '500': '#12a397', '600': '#0a7d74', '700': '#086660', '800': '#07524e', '900': '#063f3c',
+        '950': '#032826',
+    }},
+    'SIDEBAR': {
+        'show_search': True,
+        'show_all_applications': True,
+        'navigation': 'core.admin_panel.navigation',
+    },
+}
 
 # Application definition
 

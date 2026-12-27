@@ -30,6 +30,8 @@ from django.views.generic import RedirectView
 
 
 urlpatterns = [
+    path('admin/login/', limit_posts('admin-ip', '10/m')(
+        limit_posts('admin-user', '10/m', key='post:username')(admin.site.login))),
     path('admin/', admin.site.urls),
     path('favicon.ico', views.favicon),
     path('robots.txt', views.robots_txt, name='robots'),

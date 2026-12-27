@@ -1,57 +1,58 @@
 from django.contrib import admin
+from unfold.admin import ModelAdmin, TabularInline
 from .models import (
     LoyaltyProgram, CustomerLoyalty, Coupon, CommissionPlan, SalesReport,
     Sale, SaleItem, SalesPayment, Refund
 )
 
 
-class SaleItemInline(admin.TabularInline):
+class SaleItemInline(TabularInline):
     model = SaleItem
     extra = 0
 
 
-class SalesPaymentInline(admin.TabularInline):
+class SalesPaymentInline(TabularInline):
     model = SalesPayment
     extra = 0
 
 
 @admin.register(LoyaltyProgram)
-class LoyaltyProgramAdmin(admin.ModelAdmin):
+class LoyaltyProgramAdmin(ModelAdmin):
     list_display = ('name', 'points_per_peso', 'is_active', 'organization')
     list_filter = ('organization', 'is_active')
     search_fields = ('name',)
 
 
 @admin.register(CustomerLoyalty)
-class CustomerLoyaltyAdmin(admin.ModelAdmin):
+class CustomerLoyaltyAdmin(ModelAdmin):
     list_display = ('customer', 'program', 'points_balance', 'organization')
     list_filter = ('organization', 'program')
     search_fields = ('customer__name',)
 
 
 @admin.register(Coupon)
-class CouponAdmin(admin.ModelAdmin):
+class CouponAdmin(ModelAdmin):
     list_display = ('code', 'name', 'type', 'value', 'status', 'is_active', 'organization')
     list_filter = ('organization', 'type', 'status', 'is_active')
     search_fields = ('code', 'name')
 
 
 @admin.register(CommissionPlan)
-class CommissionPlanAdmin(admin.ModelAdmin):
+class CommissionPlanAdmin(ModelAdmin):
     list_display = ('name', 'type', 'percentage', 'is_active', 'organization')
     list_filter = ('organization', 'type', 'is_active')
     search_fields = ('name',)
 
 
 @admin.register(SalesReport)
-class SalesReportAdmin(admin.ModelAdmin):
+class SalesReportAdmin(ModelAdmin):
     list_display = ('name', 'period', 'start_date', 'end_date', 'total_sales', 'total_orders', 'organization')
     list_filter = ('organization', 'period', 'start_date', 'end_date')
     search_fields = ('name',)
 
 
 @admin.register(Sale)
-class SaleAdmin(admin.ModelAdmin):
+class SaleAdmin(ModelAdmin):
     list_display = (
         'number', 'customer', 'type', 'status', 'subtotal', 'discount', 
         'coupon_discount', 'total', 'created_at', 'organization'
@@ -62,19 +63,19 @@ class SaleAdmin(admin.ModelAdmin):
 
 
 @admin.register(SaleItem)
-class SaleItemAdmin(admin.ModelAdmin):
+class SaleItemAdmin(ModelAdmin):
     list_display = ('sale', 'product', 'quantity', 'subtotal', 'total', 'organization')
     list_filter = ('organization',)
 
 
 @admin.register(SalesPayment)
-class SalesPaymentAdmin(admin.ModelAdmin):
+class SalesPaymentAdmin(ModelAdmin):
     list_display = ('sale', 'amount', 'method', 'created_at', 'organization')
     list_filter = ('method', 'created_at', 'organization')
 
 
 @admin.register(Refund)
-class RefundAdmin(admin.ModelAdmin):
+class RefundAdmin(ModelAdmin):
     list_display = ('sale', 'amount', 'refund_method', 'created_by', 'created_at', 'organization')
     list_filter = ('organization', 'refund_method', 'created_at')
     search_fields = ('sale__number', 'reason')
