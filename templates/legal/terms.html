@@ -14,15 +14,110 @@
 {% include "partials/public_header.html" %}
 <main id="inicio" class="wrap prose">
 <h1>Términos y condiciones</h1>
-<p class="draft">Borrador pendiente de revisión legal. Los datos entre corchetes faltan por completar.</p>
-<h2>El servicio</h2>
-<p>Caja, inventario y administración para tu tienda.</p>
-<h2>Tu cuenta</h2>
-<p>Cuidas tu contraseña y lo que capturan tus usuarios.</p>
-<h2>Pagos y cancelación</h2>
-<p>[Precios, forma de pago y cómo cancelar]</p>
-<h2>Tus datos</h2>
-<p>[Cómo exportarlos y cuánto tiempo se guardan]</p>
+<p>Fecha de emisión y última actualización: 26 de diciembre de 2026.</p>
+<p>Por medio del presente, AxtarGet S.A.S. emite los Términos y Condiciones que regulan el acceso y uso de ProcessNova, y que constituyen el acuerdo entre el Prestador y el Cliente. La creación de una Cuenta implica su aceptación, así como la del <a href="{% url 'privacy' %}">Aviso de Privacidad</a>. Quien acepte en nombre de un negocio declara contar con facultades para obligarlo. La aceptación por medios electrónicos tiene validez conforme a los artículos 80, 89 y 93 del Código de Comercio.</p>
+<nav class="toc" aria-label="Contenido">
+<strong>Contenido</strong>
+<ol>
+<li><a href="#s1">Definiciones</a></li>
+<li><a href="#s2">Identidad del Prestador</a></li>
+<li><a href="#s3">Objeto del Servicio</a></li>
+<li><a href="#s4">Cuenta y Usuarios</a></li>
+<li><a href="#s5">Uso permitido</a></li>
+<li><a href="#s6">Precios y pago</a></li>
+<li><a href="#s7">Cancelación y suspensión</a></li>
+<li><a href="#s8">Información del Cliente</a></li>
+<li><a href="#s9">Encargo de datos personales</a></li>
+<li><a href="#s10">Disponibilidad, seguridad y soporte</a></li>
+<li><a href="#s11">Propiedad intelectual</a></li>
+<li><a href="#s12">Responsabilidad</a></li>
+<li><a href="#s13">Modificaciones a los Términos</a></li>
+<li><a href="#s14">Aclaraciones, legislación aplicable y jurisdicción</a></li>
+<li><a href="#s15">Disposiciones generales</a></li>
+<li><a href="#s16">Marco legal y autoridades</a></li>
+</ol>
+</nav>
+<h2 id="s1">1. Definiciones</h2>
+<p>Para efectos del presente instrumento se entenderá por:</p>
+<ul>
+<li><strong>AxtarGet o el Prestador:</strong> AxtarGet S.A.S., titular de ProcessNova.</li>
+<li><strong>Cliente:</strong> la persona física o moral que contrata o utiliza el Servicio.</li>
+<li><strong>Servicio:</strong> el sistema ProcessNova y su soporte.</li>
+<li><strong>Cuenta:</strong> el registro de un negocio y de las personas que este autoriza.</li>
+<li><strong>Usuario:</strong> cada persona que accede con una Cuenta.</li>
+<li><strong>Información del Cliente:</strong> la que el Cliente y sus Usuarios capturan en el Servicio.</li>
+<li><strong>Plan:</strong> el conjunto de funciones y el precio contratados.</li>
+</ul>
+<h2 id="s2">2. Identidad del Prestador</h2>
+<p class="fund">Fundamento: artículo 76 BIS, fracción III, de la Ley Federal de Protección al Consumidor (LFPC).</p>
+{% include "legal/responsable.html" %}
+<h2 id="s3">3. Objeto del Servicio</h2>
+<p class="fund">Fundamento: para los comprobantes fiscales, artículos 29 y 29-A del Código Fiscal de la Federación.</p>
+<p>El Prestador pone a disposición del Cliente un sistema en línea de caja, inventario y administración de negocios, que comprende ventas, compras, clientes, finanzas, facturas y, según el Plan, logística, recursos humanos y un asistente de inteligencia artificial. El Cliente reconoce lo siguiente:</p>
+<ul>
+<li><strong>Facturas:</strong> las que genera el sistema <strong>no se timbran ante el SAT y no constituyen un CFDI válido</strong>. El Cliente deberá emitir sus comprobantes fiscales por conducto de un proveedor autorizado.</li>
+<li><strong>Cuentas y reportes:</strong> son herramientas de apoyo; no sustituyen los servicios de un contador ni constituyen asesoría fiscal, legal o laboral.</li>
+<li><strong>Inteligencia artificial:</strong> sus respuestas y sugerencias pueden contener errores, por lo que deberán verificarse antes de tomar decisiones.</li>
+</ul>
+<h2 id="s4">4. Cuenta y Usuarios</h2>
+<p>El Cliente deberá ser mayor de 18 años y proporcionar información veraz. Le corresponde custodiar las contraseñas, determinar quién accede y con qué permisos, y responder por los actos de sus Usuarios. Deberá notificar de inmediato cualquier sospecha de acceso no autorizado.</p>
+<h2 id="s5">5. Uso permitido</h2>
+<p>Queda prohibido utilizar el Servicio para actividades ilícitas, intentar acceder a información de otros negocios, vulnerar o sobrecargar el sistema, copiarlo, revenderlo o extraer su código, así como capturar datos personales sin derecho a tratarlos.</p>
+<h2 id="s6">6. Precios y pago</h2>
+<p class="fund">Fundamento: artículos 7 y 76 BIS, fracciones V y VIII, de la LFPC.</p>
+<p>Los Planes mensuales se ofrecen en pesos mexicanos:</p>
+<ul>
+<li><strong>Básico:</strong> $949 mensuales.</li>
+<li><strong>Profesional:</strong> $1,499 mensuales.</li>
+<li><strong>Empresarial:</strong> desde $2,500 mensuales, conforme a cotización.</li>
+</ul>
+<p>El alcance de cada Plan es el publicado en la página de precios al momento de su contratación. La creación de la Cuenta no genera por sí sola cargo alguno. Previamente a cualquier cobro, el Prestador informará el monto total con impuestos, la forma y la fecha de pago, y recabará la aceptación del Cliente. No se efectuarán cargos automáticos ni recurrentes sin su consentimiento expreso; de aceptarse dicha modalidad, se le informarán previamente monto, periodicidad y fecha. En caso de renovación automática, el aviso se dará con al menos 5 días naturales de anticipación para permitir la cancelación sin penalización. Las modificaciones de precio se notificarán con al menos 30 días de anticipación y surtirán efecto a partir del periodo siguiente. Ante la falta de pago, el Prestador podrá suspender el acceso, previo aviso.</p>
+<h2 id="s7">7. Cancelación y suspensión</h2>
+<p class="fund">Fundamento: artículo 76 BIS, fracciones VIII y IX, de la LFPC.</p>
+<p>No existe plazo forzoso. El administrador de la Cuenta podrá cancelar de inmediato, en cualquier momento, desde el propio sistema, en <strong>Configuración → Suscripción</strong>. También podrá solicitarlo a <a href="mailto:contactoisfaj@gmail.com">contactoisfaj@gmail.com</a> desde el correo de la Cuenta. La cancelación se registrará al confirmarse en el sistema o al recibirse la solicitud por correo, y a partir de entonces no se generarán nuevos cargos; el acceso se conservará hasta la conclusión del periodo pagado. No procede el reembolso de periodos ya iniciados, salvo cobros indebidos, fallas imputables al Prestador que impidan usar el Servicio o disposición legal.</p>
+<p>El Prestador podrá suspender o cancelar la Cuenta que incumpla estos Términos o ponga en riesgo a terceros. Salvo urgencia o mandato de autoridad, lo notificará previamente y el Cliente podrá formular aclaraciones.</p>
+<h2 id="s8">8. Información del Cliente</h2>
+<p class="fund">Fundamento: artículo 24 de la Ley Federal de Protección de Datos Personales en Posesión de los Particulares y artículo 30 del Código Fiscal de la Federación.</p>
+<p>La Información del Cliente es propiedad de este. El Cliente podrá descargar sus ventas en formato CSV y solicitar copia de la información restante a <a href="mailto:contactoisfaj@gmail.com">contactoisfaj@gmail.com</a>. Cancelada la Cuenta, dispondrá de 30 días naturales para solicitarla; transcurrido dicho plazo, el Prestador podrá bloquearla y suprimirla, salvo aquella que la ley obligue a conservar. El Cliente deberá mantener sus propios respaldos y la documentación fiscal correspondiente.</p>
+<h2 id="s9">9. Encargo de datos personales</h2>
+<p class="fund">Fundamento: artículos 2, fracción XII, 18, 19 y 20 de la Ley Federal de Protección de Datos Personales en Posesión de los Particulares y artículos 49, 50 y 54 de su Reglamento.</p>
+<p>Respecto de los datos de sus clientes, empleados y proveedores, el Cliente tiene el carácter de Responsable y el Prestador el de Encargado. El Prestador se obliga a:</p>
+<ul>
+<li>Tratarlos exclusivamente para la prestación del Servicio y conforme a las instrucciones del Cliente.</li>
+<li>Guardar confidencialidad, aun después de concluida la relación.</li>
+<li>Aplicar medidas de seguridad e informar sin demora cualquier vulneración que los afecte.</li>
+<li>No transferirlos, salvo instrucción del Cliente o mandato de autoridad competente.</li>
+<li>Suprimirlos o devolverlos al término de la relación, conforme al numeral 8.</li>
+</ul>
+<p>El Cliente autoriza la subcontratación de los proveedores descritos en el <a href="{% url 'privacy' %}">Aviso de Privacidad</a>. Le corresponde poner su aviso de privacidad a disposición de los Titulares, recabar los consentimientos que procedan (en particular los de sus empleados) y atender sus solicitudes, para lo cual el Prestador brindará colaboración.</p>
+<h2 id="s10">10. Disponibilidad, seguridad y soporte</h2>
+<p class="fund">Fundamento: artículo 76 BIS, fracciones I y II, de la LFPC.</p>
+<p>La información del Cliente se utiliza en forma confidencial y se protege mediante conexión cifrada (HTTPS), cifrado de contraseñas y permisos por rol.</p>
+<p>El Prestador procurará la disponibilidad del Servicio, sin perjuicio de las interrupciones derivadas de mantenimiento, fallas de internet o de proveedores, o causas ajenas a su control. La venta sin conexión es un apoyo temporal: el Cliente deberá sincronizar al restablecerse la red y abstenerse de borrar antes los datos del navegador. El alcance del soporte depende del Plan contratado.</p>
+<h2 id="s11">11. Propiedad intelectual</h2>
+<p class="fund">Fundamento: artículos 101, 102 y 106 de la Ley Federal del Derecho de Autor.</p>
+<p>ProcessNova, su código, diseño y marcas pertenecen a AxtarGet S.A.S. El Prestador otorga al Cliente una licencia de uso no exclusiva e intransferible mientras la Cuenta permanezca vigente.</p>
+<h2 id="s12">12. Responsabilidad</h2>
+<p class="fund">Fundamento: artículos 85 y 90 de la LFPC.</p>
+<p>En la medida permitida por la ley, la responsabilidad total del Prestador por daños directos se limita al importe pagado por el Cliente en los 3 meses anteriores al hecho, sin comprender ganancias no obtenidas ni daños indirectos. Este límite no se aplica en caso de dolo o culpa grave, respecto de las obligaciones en materia de datos personales, ni a los derechos que por ley no puedan limitarse o renunciarse. Tratándose de un consumidor protegido por la LFPC, no se aplicará cláusula alguna que libere al Prestador de su responsabilidad civil.</p>
+<h2 id="s13">13. Modificaciones a los Términos</h2>
+<p class="fund">Fundamento: artículo 90, fracción I, de la LFPC.</p>
+<p>Las modificaciones relevantes se notificarán dentro del sistema o por correo electrónico al menos 30 días antes de su aplicación. El Cliente que no esté de acuerdo podrá cancelar sin penalización antes de esa fecha. Las modificaciones no alteran el periodo ya pagado y, tratándose de un consumidor protegido por la LFPC, solo le serán aplicables si las acepta.</p>
+<h2 id="s14">14. Aclaraciones, legislación aplicable y jurisdicción</h2>
+<p class="fund">Fundamento: artículos 2, fracción I, 99 y 117 de la LFPC y artículo 1093 del Código de Comercio.</p>
+<p>Las aclaraciones podrán dirigirse a <a href="mailto:contactoisfaj@gmail.com">contactoisfaj@gmail.com</a> o al teléfono <a href="tel:+527226842434">+52 722 684 2434</a> y se atenderán en un máximo de 10 días hábiles. Los presentes Términos se rigen por las leyes de los Estados Unidos Mexicanos. El Cliente que tenga carácter de consumidor conforme a la Ley Federal de Protección al Consumidor, incluidas las microempresas acreditadas en los casos que dicha ley señala, podrá acudir ante PROFECO. Para lo demás, las partes se someten a los tribunales competentes del Estado de México, salvo que la ley otorgue al Cliente otro fuero. La invalidez de una cláusula no afecta la vigencia de las restantes.</p>
+<h2 id="s15">15. Disposiciones generales</h2>
+<p class="fund">Fundamento: artículos 85 y 90 de la LFPC.</p>
+<ul>
+<li><strong>Acuerdo íntegro:</strong> estos Términos, el Aviso de Privacidad y el Plan aceptado constituyen el acuerdo entre las partes. Lo pactado por escrito para un Plan Empresarial prevalece en lo que difiera.</li>
+<li><strong>Vigencia:</strong> desde la creación de la Cuenta hasta su cancelación. Subsisten las obligaciones que por su naturaleza deban permanecer, como la confidencialidad, la protección de datos personales y los adeudos.</li>
+<li><strong>Caso fortuito o fuerza mayor:</strong> ninguna de las partes responderá por incumplimientos causados por hechos ajenos a su control razonable, sin perjuicio del derecho del Cliente a cancelar y de los que la ley le reconozca.</li>
+<li><strong>Cesión:</strong> el Cliente no podrá ceder su Cuenta sin consentimiento del Prestador. Si AxtarGet transmitiera el Servicio a otra empresa, lo notificará previamente y el Cliente podrá cancelar sin penalización.</li>
+<li><strong>Notificaciones:</strong> el Prestador las dirigirá al correo de la Cuenta o dentro del sistema; el Cliente, al correo señalado en el numeral 2.</li>
+<li><strong>No renuncia:</strong> la falta de ejercicio de un derecho no implica su renuncia.</li>
+</ul>
+<h2 id="s16">16. Marco legal y autoridades</h2>
+{% include "legal/marco.html" %}
 </main>
 {% include "partials/public_footer.html" %}
 <script>

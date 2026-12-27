@@ -71,6 +71,11 @@
   <svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg>Diseño del ticket
 </a>
 {% endif %}
+{% if can.subscription_cancel %}
+<a href="{% url 'users:subscription' %}" data-skeleton="formulario" class="{{ link }}"{% if view_name == 'users:subscription' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg>Suscripción
+</a>
+{% endif %}
 {% if can.ai %}
 <a href="{% url 'ai_engine:assistant' %}" data-skeleton="generico" class="{{ link }}"{% if namespace == 'ai_engine' %} aria-current="page"{% endif %}>
   <svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg>Asistente IA
