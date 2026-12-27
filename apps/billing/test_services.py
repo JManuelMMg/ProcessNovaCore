@@ -1,0 +1,75 @@
+from datetime import date
+from decimal import Decimal
+from unittest import mock
+
+from django.utils import timezone
+
+from apps.users.testing import TenantTestCase
+
+from . import pey
+from .models import PlanPayment
+from .services import confirm_payment
+
+TODAY = date(2027, 1, 10)
+
+
+class ConfirmPaymentTests(TenantTestCase):
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.object(timezone, 'localdate', return_value=TODAY)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def payment(self, link='L1', **fields):
+        return PlanPayment.objects.create(organization=self.org, plan='basico', amount=Decimal('949.00'),
+                                          link_id=link, **fields)
+
+    def confirm(self, payment, status='PAID', amount=949.0):
+        with mock.patch.object(pey, 'get_link', return_value={'status': status, 'amount': amount}):
+            return confirm_payment(payment)
+
+    def test_paid_link_adds_one_month(self):
+        payment = self.payment()
+        self.assertEqual(self.confirm(payment), 'paid')
+        payment.refresh_from_db()
+        self.assertEqual((payment.period_start, payment.period_end), (TODAY, date(2027, 2, 10)))
+        self.assertIsNotNone(payment.paid_at)
+
+    def test_second_payment_starts_where_first_ends(self):
+        self.confirm(self.payment('L1'))
+        second = self.payment('L2')
+        self.confirm(second)
+        second.refresh_from_db()
+        self.assertEqual((second.period_start, second.period_end), (date(2027, 2, 10), date(2027, 3, 10)))
+
+    def test_expired_period_starts_today(self):
+        self.payment('OLD', status='paid', period_end=date(2026, 6, 1))
+        payment = self.payment('L2')
+        self.confirm(payment)
+        payment.refresh_from_db()
+        self.assertEqual(payment.period_start, TODAY)
+
+    def test_repeated_confirmation_changes_nothing(self):
+        payment = self.payment()
+        self.confirm(payment)
+        self.assertEqual(self.confirm(payment), 'paid')
+        payment.refresh_from_db()
+        self.assertEqual(payment.period_end, date(2027, 2, 10))
+
+    def test_wrong_amount_goes_to_review(self):
+        for index, amount in enumerate((1, None, 'x')):
+            with self.subTest(amount=amount):
+                payment = self.payment(f'W{index}')
+                self.assertEqual(self.confirm(payment, amount=amount), 'review')
+                payment.refresh_from_db()
+                self.assertEqual((payment.status, payment.period_end), ('review', None))
+
+    def test_not_paid_yet_stays_pending(self):
+        payment = self.payment()
+        for status in ('PENDING', 'PROCESSING', 'PARTIAL'):
+            self.assertEqual(self.confirm(payment, status=status), 'pending')
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, 'pending')
+
+    def test_integer_amount_matches(self):
+        self.assertEqual(self.confirm(self.payment(), amount=949), 'paid')
