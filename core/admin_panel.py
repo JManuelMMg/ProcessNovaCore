@@ -34,6 +34,7 @@ MENU = (
         ('Facturas', 'finance_invoice', 'description'),
         ('Ingresos', 'finance_income', 'trending_up'),
         ('Gastos', 'finance_expense', 'trending_down'),
+        ('Pagos de planes', 'billing_planpayment', 'payments'),
     )),
     ('Operación', (
         ('Envíos', 'logistics_shipment', 'package_2'),

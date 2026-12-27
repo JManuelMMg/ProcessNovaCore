@@ -139,6 +139,15 @@ AUTH_PASSWORD_VALIDATORS = [
 
 
 
+# Cobro de la mensualidad con pey.mx. Sin clave o sin dirección pública no hay botón de pago.
+PEY_API_KEY = os.environ.get('PEY_API_KEY', '')
+PEY_WEBHOOK_SECRET = os.environ.get('PEY_WEBHOOK_SECRET', '')
+# pey exige direcciones https para regresar al cliente.
+PUBLIC_BASE_URL = (os.environ.get('PUBLIC_BASE_URL') or (
+    f"https://{os.environ['RENDER_EXTERNAL_HOSTNAME']}"
+    if os.environ.get('RENDER_EXTERNAL_HOSTNAME') else '')).rstrip('/')
+
+
 # Consola de soporte (/admin/): mismo aspecto que el panel de la aplicación.
 UNFOLD = {
     'SITE_TITLE': 'ProcessNova',
@@ -184,6 +193,7 @@ INSTALLED_APPS = [
     'apps.ai_engine',
     'apps.notifications',
     'apps.sales',
+    'apps.billing',
 ]
 
 MIDDLEWARE = [
