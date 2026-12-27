@@ -1,6 +1,6 @@
 # Cobro de los planes con pey.mx (link de pago + webhook)
 
-Fecha: 2026-12-26. Estado: **pendiente de aprobación**.
+Fecha: 2026-12-26. Estado: **aprobado** (2026-12-26).
 
 ## Para qué
 
