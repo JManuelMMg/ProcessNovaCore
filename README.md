@@ -312,6 +312,30 @@ La conversión de precios no se puede deshacer, por diseño. Revertir las migrac
 - La existencia inicial del formulario de producto se captura en la unidad base. Las presentaciones se eligen en la pantalla de entrada de existencias.
 - El caché del tablero no distingue el rol del usuario: un usuario de sucursal podría ver los ingresos de toda la empresa hasta por 5 minutos.
 
+## Cobro de planes con pey
+
+El administrador central paga un mes en `/plan/` con un link de [pey.mx](https://docs.pey.mx). pey avisa a `/api/webhooks/pey` y el sistema registra el periodo. No hay cargos automáticos ni se bloquea a nadie por falta de pago.
+
+| Variable | Para qué |
+|---|---|
+| `PEY_API_KEY` | API key de pey (sección «Desarrollador») |
+| `PEY_WEBHOOK_SECRET` | Secreto `whsec_…` del webhook. El botón de pago solo aparece con las tres variables |
+| `PUBLIC_BASE_URL` | Dirección pública con https. En Render se toma sola si no se define |
+
+Para publicarlo:
+
+1. En portal.pey.mx: cuenta bancaria en «Finanzas» (CoDi tarda 5 días hábiles) y API key en «Desarrollador».
+2. Respaldo de la base en Neon: hay una migración nueva.
+3. Define las variables en Render, sube el código y confirma en el log que `migrate` terminó.
+4. En pey, registra el webhook `https://<dominio>/api/webhooks/pey`, copia su secreto a `PEY_WEBHOOK_SECRET` y vuelve a desplegar.
+5. pey no tiene ambiente de pruebas. Con un negocio tuyo: `python manage.py cobro_de_prueba <id> --monto 0.01`. Es dinero real y, al pagarse, cuenta como un mes.
+
+Sin Shell en Render: en `/plan/`, el superusuario tiene el botón «Cobro de prueba de $1».
+
+Si cambias la API key, pey ya no deja consultar los links pendientes creados con la anterior: bórralos en la consola de soporte.
+
+Si un pago no aparece, «Comprobar pago» en `/plan/` lo consulta. Un pago «Por revisar» llegó con un monto distinto.
+
 ## Contribuciones
 
 Antes de contribuir, lee las políticas de seguridad y la guía de estilo.

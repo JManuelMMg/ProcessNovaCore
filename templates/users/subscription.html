@@ -4,6 +4,7 @@
 <div class="mb-6">
     <h1 class="text-3xl font-bold text-gray-800">Suscripción</h1>
     <p class="text-mute mt-1">{{ request.organization.name }}</p>
+    <p class="mt-2"><a class="underline" href="{% url 'billing:plan' %}">Ver mi plan y pagar</a></p>
 </div>
 <div class="card p-6 max-w-2xl">
     {% if cancellation %}
