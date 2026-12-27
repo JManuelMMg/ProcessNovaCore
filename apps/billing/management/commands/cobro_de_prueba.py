@@ -27,7 +27,7 @@ class Command(BaseCommand):
         if not valid:
             raise CommandError(f'El monto va de 0.01 a {MAXIMUM}, con dos decimales como máximo.')
         if not payments_enabled():
-            raise CommandError('Faltan PEY_API_KEY o PUBLIC_BASE_URL.')
+            raise CommandError('Faltan PEY_API_KEY, PEY_WEBHOOK_SECRET o PUBLIC_BASE_URL.')
         organization = Organization.objects.filter(pk=organization_id).first()
         if organization is None:
             raise CommandError(f'No existe el negocio {organization_id}.')

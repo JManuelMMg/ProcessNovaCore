@@ -2,6 +2,7 @@
 import json
 from decimal import Decimal
 from http.client import HTTPException
+from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
@@ -31,7 +32,9 @@ def _call(method: str, path: str, body: dict | None = None) -> dict:
         with urlopen(request, timeout=TIMEOUT) as response:
             answer = json.load(response)
     except (OSError, HTTPException, ValueError) as error:
-        raise PeyError(f'{method} {path}: {error}') from error
+        # Solo el tipo y el código: el texto de algunos errores trae la cabecera con la clave.
+        reason = f'HTTP {error.code}' if isinstance(error, HTTPError) else type(error).__name__
+        raise PeyError(f'{method} {path}: {reason}') from None
     if not isinstance(answer, dict):
         raise PeyError(f'{method} {path}: respuesta inesperada')
     return answer

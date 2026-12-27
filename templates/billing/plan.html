@@ -4,7 +4,8 @@
 <div class="mb-6">
     <h1 class="text-3xl font-bold text-gray-800">Mi plan</h1>
     <p class="text-mute mt-1">{{ request.organization.name }} ·
-        {% if paid_until %}Pagado hasta el {{ paid_until|date:"d/m/Y" }}{% else %}Sin periodo pagado{% endif %}</p>
+        {% if current %}Plan {{ current.plan_label }} · {% endif %}{% if paid_until %}Pagado hasta el {{ paid_until|date:"d/m/Y" }}{% else %}Sin periodo pagado{% endif %}</p>
+    {% for p in upcoming %}<p class="text-sm text-mute">Desde el {{ p.period_start|date:"d/m/Y" }}: {{ p.plan_label }}</p>{% endfor %}
 </div>
 
 {% if selected %}
@@ -44,6 +45,7 @@
     {% endfor %}
 </div>
 <p class="text-sm text-mute mt-4 max-w-2xl">
+    {% if enabled and starts_on %}El mes que pagues empieza el {{ starts_on|date:"d/m/Y" }}, cuando termina lo ya pagado.{% endif %}
     {% if enabled %}Al elegir «Pagar un mes» aceptas ese cargo único, conforme a los <a class="underline" href="{% url 'terms' %}">Términos y condiciones</a>.{% endif %}
     El plan Empresarial se cotiza en <a class="underline" href="mailto:{{ team_email }}">{{ team_email }}</a>.
     {% if not enabled %}Por ahora, para pagar escríbenos a ese correo.{% endif %}

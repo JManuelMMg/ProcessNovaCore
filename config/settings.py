@@ -140,8 +140,9 @@ AUTH_PASSWORD_VALIDATORS = [
 
 
 # Cobro de la mensualidad con pey.mx. Sin clave o sin dirección pública no hay botón de pago.
-PEY_API_KEY = os.environ.get('PEY_API_KEY', '')
-PEY_WEBHOOK_SECRET = os.environ.get('PEY_WEBHOOK_SECRET', '')
+# Sin espacios ni saltos de línea, que se cuelan al pegar la clave.
+PEY_API_KEY = os.environ.get('PEY_API_KEY', '').strip()
+PEY_WEBHOOK_SECRET = os.environ.get('PEY_WEBHOOK_SECRET', '').strip()
 # pey exige direcciones https para regresar al cliente.
 PUBLIC_BASE_URL = (os.environ.get('PUBLIC_BASE_URL') or (
     f"https://{os.environ['RENDER_EXTERNAL_HOSTNAME']}"

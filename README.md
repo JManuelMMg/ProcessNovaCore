@@ -318,8 +318,8 @@ El administrador central paga un mes en `/plan/` con un link de [pey.mx](https:/
 
 | Variable | Para qué |
 |---|---|
-| `PEY_API_KEY` | API key de pey (sección «Desarrollador»). Sin ella no hay botón de pago |
-| `PEY_WEBHOOK_SECRET` | Secreto `whsec_…` del webhook |
+| `PEY_API_KEY` | API key de pey (sección «Desarrollador») |
+| `PEY_WEBHOOK_SECRET` | Secreto `whsec_…` del webhook. El botón de pago solo aparece con las tres variables |
 | `PUBLIC_BASE_URL` | Dirección pública con https. En Render se toma sola si no se define |
 
 Para publicarlo:
@@ -329,6 +329,8 @@ Para publicarlo:
 3. Define las variables en Render, sube el código y confirma en el log que `migrate` terminó.
 4. En pey, registra el webhook `https://<dominio>/api/webhooks/pey`, copia su secreto a `PEY_WEBHOOK_SECRET` y vuelve a desplegar.
 5. pey no tiene ambiente de pruebas. Con un negocio tuyo: `python manage.py cobro_de_prueba <id> --monto 0.01`. Es dinero real y, al pagarse, cuenta como un mes.
+
+Si cambias la API key, pey ya no deja consultar los links pendientes creados con la anterior: bórralos en la consola de soporte.
 
 Si un pago no aparece, «Comprobar pago» en `/plan/` lo consulta. Un pago «Por revisar» llegó con un monto distinto.
 

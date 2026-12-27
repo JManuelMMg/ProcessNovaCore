@@ -19,4 +19,5 @@ class PlanPaymentAdmin(ModelAdmin):
         return False
 
     def has_delete_permission(self, request, obj=None):
-        return False
+        # La consola pregunta por cada pago al borrar un negocio: solo se conserva el dinero recibido.
+        return obj is not None and obj.status == 'pending'

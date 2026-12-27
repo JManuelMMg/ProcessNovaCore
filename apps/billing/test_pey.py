@@ -54,6 +54,14 @@ class PeyClientTests(SimpleTestCase):
                     self.create()
                 self.assertNotIn('clave-secreta', str(caught.exception))
 
+    def test_key_with_stray_newline_never_reaches_the_message(self):
+        # http.client mete la cabecera entera en el texto de este error.
+        error = ValueError("Invalid header value b'Bearer clave-secreta\\n'")
+        with mock.patch.object(pey, 'urlopen', side_effect=error):
+            with self.assertRaises(pey.PeyError) as caught:
+                self.create()
+        self.assertNotIn('clave-secreta', str(caught.exception))
+
     def test_link_url_must_be_https(self):
         answer = {'id': '01ABC', 'url': 'javascript:alert(1)'}
         with mock.patch.object(pey, 'urlopen', return_value=reply(answer)):

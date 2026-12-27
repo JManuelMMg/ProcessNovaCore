@@ -11,7 +11,7 @@ from . import pey
 from .models import PlanPayment
 
 
-@override_settings(PEY_API_KEY='k', PUBLIC_BASE_URL='https://x.test')
+@override_settings(PEY_API_KEY='k', PEY_WEBHOOK_SECRET='whsec_x', PUBLIC_BASE_URL='https://x.test')
 class TestChargeCommandTests(TenantTestCase):
     def setUp(self):
         super().setUp()

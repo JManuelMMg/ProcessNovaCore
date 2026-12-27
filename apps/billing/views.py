@@ -8,6 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.users.emails import TEAM_EMAIL
@@ -23,7 +24,8 @@ logger = logging.getLogger(__name__)
 
 
 def payments_enabled() -> bool:
-    return bool(settings.PEY_API_KEY and settings.PUBLIC_BASE_URL)
+    # Sin el secreto el webhook rechaza todo: se cobraría sin registrar el pago.
+    return bool(settings.PEY_API_KEY and settings.PEY_WEBHOOK_SECRET and settings.PUBLIC_BASE_URL)
 
 
 def plan_admin(view):
@@ -56,11 +58,17 @@ def plan(request):
     """Solo muestra: regresar de pey no activa nada."""
     payments = PlanPayment.objects.for_org(request.organization)
     selected = request.GET.get('pago', '')
+    today = timezone.localdate()
+    end = paid_until(request.organization)
+    covered = payments.filter(status='paid', period_end__gte=today)
     return render(request, 'billing/plan.html', {
         'plans': PLANS,
         'payments': payments[:24],
         'selected': payments.filter(pk=selected).first() if selected.isdecimal() else None,
-        'paid_until': paid_until(request.organization),
+        'paid_until': end,
+        'current': covered.filter(period_start__lte=today).order_by('-period_start').first(),
+        'upcoming': covered.filter(period_start__gt=today).order_by('period_start'),
+        'starts_on': end if end and end > today else None,
         'enabled': payments_enabled(),
         'team_email': TEAM_EMAIL,
     })

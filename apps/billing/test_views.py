@@ -3,17 +3,18 @@ from unittest import mock
 
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.users.models import Organization
 from apps.users.testing import TenantTestCase
 
 from . import pey
-from .models import PlanPayment
+from .models import PlanPayment, add_month
 
 URL = 'https://pay.pey.mx/L1'
 
 
-@override_settings(PEY_API_KEY='k', PUBLIC_BASE_URL='https://x.test')
+@override_settings(PEY_API_KEY='k', PEY_WEBHOOK_SECRET='whsec_x', PUBLIC_BASE_URL='https://x.test')
 class PlanScreenTests(TenantTestCase):
     def setUp(self):
         super().setUp()
@@ -90,6 +91,23 @@ class PlanScreenTests(TenantTestCase):
         self.assertContains(response, 'Pagado hasta')
         foreign.refresh_from_db()
         self.assertEqual(foreign.status, 'pending')
+
+    def test_without_webhook_secret_nobody_can_be_charged(self):
+        with override_settings(PEY_WEBHOOK_SECRET=''):
+            self.assertNotContains(self.client.get(reverse('billing:plan')), 'Pagar un mes')
+            self.pay()
+        self.assertFalse(PlanPayment.objects.exists())
+
+    def test_shows_current_and_next_plan(self):
+        today = timezone.localdate()
+        month = add_month(today)
+        for plan, start in (('profesional', today), ('basico', month)):
+            PlanPayment.objects.create(organization=self.org, plan=plan, amount=1, status='paid',
+                                       period_start=start, period_end=add_month(start))
+        response = self.client.get(reverse('billing:plan'))
+        self.assertContains(response, 'Plan Profesional')
+        self.assertContains(response, f'Desde el {month:%d/%m/%Y}: Básico')
+        self.assertContains(response, f'El mes que pagues empieza el {add_month(month):%d/%m/%Y}')
 
     def test_without_api_key_no_pay_button(self):
         with override_settings(PEY_API_KEY=''):
