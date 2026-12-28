@@ -3,14 +3,9 @@
 @font-face { font-family:"Inter PN"; font-weight:600; font-display:swap; src:url("../unfold/fonts/inter/Inter-SemiBold.woff2") format("woff2"); }
 @font-face { font-family:"Inter PN"; font-weight:700; font-display:swap; src:url("../unfold/fonts/inter/Inter-Bold.woff2") format("woff2"); }
 
-:root {
-  --page:#FFFFFF; --ink:#0F172A; --mute:#475569; --line:#E2E8F0; --softbg:#F8FAFC;
-  --action:#4F46E5; --action-strong:#4338CA; --vivid:#6366F1; --soft:#EEF2FF; --soft-ink:#3730A3;
-}
+:root { --page:#FFFFFF; --softbg:#F8FAFC; }
 body { font-family:"Inter PN","Segoe UI",system-ui,sans-serif; background:var(--page); font-variant-numeric:normal; overflow-x:clip; }
 .brand img { background:var(--ink); }
-#pn-cookies button { background:var(--action) !important; }
-#pn-cookies a { color:#A5B4FC !important; }
 
 main section, main section + section { padding:120px 0; }
 main h2 { text-align:center; font-size:clamp(2.1rem,4.6vw,3.6rem); letter-spacing:-.04em; max-width:18ch; margin-inline:auto; }

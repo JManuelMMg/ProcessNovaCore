@@ -160,9 +160,9 @@ UNFOLD = {
     'STYLES': [lambda request: static('css/admin.css')],
     'DASHBOARD_CALLBACK': 'core.admin_panel.dashboard',
     'COLORS': {'primary': {
-        '50': '#e8f7f5', '100': '#d9f3ef', '200': '#b2e6df', '300': '#7dd4ca', '400': '#2ec4b6',
-        '500': '#12a397', '600': '#0a7d74', '700': '#086660', '800': '#07524e', '900': '#063f3c',
-        '950': '#032826',
+        '50': '#eef2ff', '100': '#e0e7ff', '200': '#c7d2fe', '300': '#a5b4fc', '400': '#818cf8',
+        '500': '#6366f1', '600': '#4f46e5', '700': '#4338ca', '800': '#3730a3', '900': '#312e81',
+        '950': '#1e1b4b',
     }},
     'SIDEBAR': {
         'show_search': True,

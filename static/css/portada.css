@@ -1,7 +1,7 @@
   :root {
-    --page:#EDF2F2; --surface:#FFFFFF; --ink:#1D242C; --mute:#5C6772; --line:#D7E0E1;
-    --action:#0A7D74; --action-strong:#086660; --vivid:#2EC4B6; --soft:#D9F3EF; --soft-ink:#24524E;
-    --slate-ink:#C4D3D7; --slate-line:#35414D; --warn:#6B4700; --warn-bg:#FBECC9;
+    --page:#F1F5F9; --surface:#FFFFFF; --ink:#0F172A; --mute:#475569; --line:#E2E8F0;
+    --action:#4F46E5; --action-strong:#4338ca; --vivid:#818CF8; --soft:#E0E7FF; --soft-ink:#3730A3;
+    --slate-ink:#CBD5E1; --slate-line:#334155; --warn:#6B4700; --warn-bg:#FBECC9;
     --lift:0 18px 40px -18px rgba(29,36,44,.28), 0 2px 6px rgba(29,36,44,.06);
   }
   * { box-sizing:border-box; margin:0; padding:0; }

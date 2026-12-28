@@ -8,21 +8,21 @@
 /* Código de terceros: no define clases de esta interfaz. */
 @source not "../static/vendor";
 
-/* Paleta 1 (turquesa y pizarra, claro). `static` hace que Tailwind emita todas las
+/* Paleta índigo y pizarra, clara. `static` hace que Tailwind emita todas las
    variables aunque aún no haya una clase que las use. */
 @theme static {
   --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
 
-  --color-page: #edf2f2;
-  --color-ink: #1d242c;
-  --color-mute: #5c6772;
-  --color-line: #d7e0e1;
-  --color-rail: #1d242c;
-  --color-rail-ink: #8fa0ab;
-  --color-rail-on: #2a343e;
-  --color-brand-soft: #d9f3ef;
+  --color-page: #f1f5f9;
+  --color-ink: #0f172a;
+  --color-mute: #475569;
+  --color-line: #e2e8f0;
+  --color-rail: #0f172a;
+  --color-rail-ink: #94a3b8;
+  --color-rail-on: #1e293b;
+  --color-brand-soft: #e0e7ff;
   /* Solo decorativo (logo, barra de progreso, brillos): nunca como color de texto. */
-  --color-vivid: #2ec4b6;
+  --color-vivid: #818cf8;
   --color-ok: #0b7a5a;
   --color-ok-bg: #d9f3ea;
   --color-warn: #6b4700;
@@ -30,29 +30,29 @@
   --color-err: #a12622;
   --color-err-bg: #fdecea;
 
-  --color-brand-50: #e8f7f5;
-  --color-brand-100: #d9f3ef;
-  --color-brand-200: #b2e6df;
-  --color-brand-300: #7dd4ca;
-  --color-brand-400: #2ec4b6;
-  --color-brand-500: #12a397;
-  --color-brand-600: #0a7d74;
-  --color-brand-700: #086660;
-  --color-brand-800: #07524e;
-  --color-brand-900: #063f3c;
-  --color-brand-950: #032826;
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-200: #c7d2fe;
+  --color-brand-300: #a5b4fc;
+  --color-brand-400: #818cf8;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+  --color-brand-800: #3730a3;
+  --color-brand-900: #312e81;
+  --color-brand-950: #1e1b4b;
 
-  --color-gray-50: #f6f9f9;
-  --color-gray-100: #edf2f2;
-  --color-gray-200: #d7e0e1;
-  --color-gray-300: #bac6c9;
-  --color-gray-400: #8d9aa1;
-  --color-gray-500: #5c6772;
-  --color-gray-600: #47525c;
-  --color-gray-700: #333d46;
-  --color-gray-800: #252d35;
-  --color-gray-900: #1d242c;
-  --color-gray-950: #12181e;
+  --color-gray-50: #f8fafc;
+  --color-gray-100: #f1f5f9;
+  --color-gray-200: #e2e8f0;
+  --color-gray-300: #cbd5e1;
+  --color-gray-400: #94a3b8;
+  --color-gray-500: #475569;
+  --color-gray-600: #475569;
+  --color-gray-700: #334155;
+  --color-gray-800: #1e293b;
+  --color-gray-900: #0f172a;
+  --color-gray-950: #020617;
 }
 
 @layer base {
@@ -227,7 +227,7 @@
   }
   .sk {
     border-radius: 8px;
-    background-image: linear-gradient(90deg, #e1e8e9 25%, #f4f7f7 50%, #e1e8e9 75%);
+    background-image: linear-gradient(90deg, #e2e8f0 25%, #f4f7f7 50%, #e2e8f0 75%);
     background-size: 300% 100%;
     animation: pn-shimmer 1.4s linear infinite;
   }
@@ -267,11 +267,11 @@
     stroke-linecap: butt;
   }
   .logo-draw .tr {
-    stroke: #2ec4b6;
+    stroke: #818cf8;
     stroke-width: 4;
   }
   .logo-draw .orb {
-    fill: #2ec4b6;
+    fill: #818cf8;
     transform-origin: 60px 60px;
   }
   .logo-draw .logo-text {
@@ -299,9 +299,9 @@
   }
   .logo-on-dark .hx { stroke: #7b8794; }
   .logo-on-dark .wm { color: #c7d2dc; }
-  .logo-on-dark .wm i { color: #2ec4b6; }
+  .logo-on-dark .wm i { color: #818cf8; }
   .logo-on-dark .tg { color: #6f858c; }
-  .logo-on-light .hx { stroke: #47525c; }
+  .logo-on-light .hx { stroke: #475569; }
   .logo-on-light .wm { color: var(--color-gray-900); }
   .logo-on-light .wm i { color: var(--color-brand-600); }
   .logo-on-light .tg { color: var(--color-gray-500); }
