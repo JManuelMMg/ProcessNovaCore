@@ -77,6 +77,9 @@
 <a href="{% url 'users:business_types' %}" data-skeleton="formulario" class="{{ link }}"{% if view_name == 'users:business_types' %} aria-current="page"{% endif %}>
   <svg class="ic" aria-hidden="true"><use href="#i-box"/></svg>Giros del negocio
 </a>
+<a href="{% url 'users:fiscal_data' %}" data-skeleton="formulario" class="{{ link }}"{% if view_name == 'users:fiscal_data' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-building"/></svg>Datos fiscales
+</a>
 <a href="{% url 'users:ticket_design' %}" data-skeleton="formulario" class="{{ link }}"{% if view_name == 'users:ticket_design' %} aria-current="page"{% endif %}>
   <svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg>Diseño del ticket
 </a>

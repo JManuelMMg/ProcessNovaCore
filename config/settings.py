@@ -224,6 +224,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'core.context_processors.tenant_context',
+                'core.context_processors.google_login',
                 'apps.billing.context_processors.plan_notice',
             ],
         },
@@ -350,6 +351,10 @@ else:
 # Authentication Configuration
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'dashboard'
+
+# «Continuar con Google». Sin las dos claves el botón no aparece.
+GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
+GOOGLE_CLIENT_SECRET = os.environ.get('GOOGLE_CLIENT_SECRET', '')
 LOGOUT_REDIRECT_URL = 'landing'
 
 # OpenRouter Configuration

@@ -7,7 +7,7 @@ from django.utils.http import urlsafe_base64_encode
 from django.utils.encoding import force_bytes
 from django.conf import settings
 from apps.inventory.profiles import BUSINESS_CHOICES, GENERAL
-from .models import User, Membership, Branch, UserInvitation
+from .models import Organization, User, Membership, Branch, UserInvitation
 
 
 INPUT_CLASS = 'field'
@@ -137,6 +137,31 @@ class OrganizationRegistrationForm(BusinessTypesCleanMixin, CustomUserCreationFo
         rfc = self.cleaned_data.get('rfc').upper()
         # No validamos aquí para manejarlo en la vista y ofrecer opciones
         return rfc
+
+
+class ShortProfileForm(BusinessTypesCleanMixin, forms.Form):
+    """Lo único que se pide después de entrar con Google."""
+    organization_name = forms.CharField(
+        max_length=255, label='Nombre del negocio', widget=forms.TextInput(attrs={'class': INPUT_CLASS}))
+    business_types = business_types_field()
+    acepta = forms.BooleanField(
+        label='Aviso de privacidad y términos',
+        error_messages={'required': 'Para crear tu cuenta, acepta el aviso de privacidad y los términos.'},
+    )
+
+
+class FiscalDataForm(forms.ModelForm):
+    class Meta:
+        model = Organization
+        fields = ['rfc', 'razon_social', 'regimen_fiscal', 'codigo_postal']
+        labels = {'rfc': 'RFC', 'razon_social': 'Razón social',
+                  'regimen_fiscal': 'Régimen fiscal', 'codigo_postal': 'Código postal'}
+        widgets = {name: forms.TextInput(attrs={'class': INPUT_CLASS}) for name in fields}
+        error_messages = {'rfc': {'unique': 'Ese RFC ya está registrado en otra empresa.'}}
+
+    def clean_rfc(self):
+        # Vacío se guarda como NULL: varias empresas pueden no tener RFC todavía.
+        return (self.cleaned_data.get('rfc') or '').strip().upper() or None
 
 
 class UserInviteForm(forms.ModelForm):

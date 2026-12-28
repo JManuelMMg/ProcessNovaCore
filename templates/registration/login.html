@@ -17,6 +17,7 @@
             </div>
         {% endif %}
 
+        {% include "partials/google_button.html" %}
         <form method="post" action="{% url 'login' %}" class="space-y-4">
             {% csrf_token %}
             <div>

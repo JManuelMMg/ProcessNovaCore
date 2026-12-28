@@ -1,3 +1,4 @@
+from django.conf import settings
 from core.permissions import has_permission, ROLE_LABELS, get_user_role, MODULE_PERMISSIONS
 
 
@@ -15,3 +16,7 @@ def tenant_context(request):
         'user_role_label': ROLE_LABELS.get(role, role),
         'can': can,
     }
+
+
+def google_login(request):
+    return {'google_enabled': bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET)}

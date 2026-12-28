@@ -117,6 +117,10 @@ def invoice_from_sale(request, sale_id):
         messages.error(request, 'Esta venta tiene devoluciones: la factura saldría por el importe completo.')
         return redirect('sales:sale_detail', pk=sale.pk)
 
+    if not (request.organization.rfc and request.organization.razon_social):
+        messages.error(request, 'Para facturar, primero llena tus datos fiscales.')
+        return redirect('users:fiscal_data')
+
     if request.method == 'POST':
         form = InvoiceFromSaleForm(request.POST, organization=request.organization)
         if form.is_valid():

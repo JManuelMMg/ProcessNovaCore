@@ -18,9 +18,10 @@ class Organization(models.Model):
     business_types = models.JSONField(default=default_business_types, blank=True)
     # Diseño del ticket de venta; vacío significa el de fábrica (`apps.users.ticket`).
     ticket_settings = models.JSONField(default=dict, blank=True)
-    rfc = models.CharField(max_length=13, unique=True)
-    razon_social = models.CharField(max_length=255)
-    regimen_fiscal = models.CharField(max_length=100)
+    # Vacíos en quien entra con Google hasta que llene «Datos fiscales».
+    rfc = models.CharField(max_length=13, unique=True, null=True, blank=True)
+    razon_social = models.CharField(max_length=255, blank=True)
+    regimen_fiscal = models.CharField(max_length=100, blank=True)
     address = models.TextField(blank=True)
     city = models.CharField(max_length=100, blank=True)
     state = models.CharField(max_length=100, blank=True)

@@ -54,8 +54,8 @@ def send_cancellation_notice(record):
         '',
         f'Folio: {record.pk}',
         f'Fecha: {timezone.localtime(record.created_at):%d/%m/%Y %H:%M %Z}',
-        f'Negocio: {organization.name} ({organization.razon_social})',
-        f'RFC: {organization.rfc}',
+        f'Negocio: {organization.name} ({organization.razon_social or "sin razón social"})',
+        f'RFC: {organization.rfc or "sin registrar"}',
         f'Solicitó: {user.get_full_name() or user.get_username()} <{user.email}>',
     ])
     message = EmailMessage(

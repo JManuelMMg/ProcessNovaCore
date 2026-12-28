@@ -19,7 +19,8 @@ from apps.inventory.profiles import apply_profiles
 from core.antispam import client_ip
 from core.permissions import permission_required, tenant_required
 from .models import AuditLog, Membership, Organization, Branch, User, UserInvitation
-from .forms import UserInviteForm, BranchForm, BusinessTypesForm, EmailInviteForm, AcceptInviteForm
+from .forms import (UserInviteForm, BranchForm, BusinessTypesForm, EmailInviteForm, AcceptInviteForm,
+                    FiscalDataForm)
 from .emails import TEAM_EMAIL, send_cancellation_notice, send_user_invitation
 from apps.sales.sample import sample_sale
 from .ticket import TicketDesignForm, ticket_config
@@ -160,6 +161,21 @@ def business_types_edit(request):
     else:
         form = BusinessTypesForm(initial={'business_types': organization.business_types})
     return render(request, 'users/business_types.html', {'form': form})
+
+
+@login_required
+@tenant_required
+@permission_required('users_manage')
+def fiscal_data(request):
+    """RFC y razón social, para quien no los dio al registrarse."""
+    # Copia recién leída: un formulario inválido no debe ensuciar la de la petición.
+    organization = Organization.objects.get(pk=request.organization.pk)
+    form = FiscalDataForm(request.POST or None, instance=organization)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Datos fiscales guardados.')
+        return redirect('users:fiscal_data')
+    return render(request, 'users/fiscal_data.html', {'form': form})
 
 
 @login_required

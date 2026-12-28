@@ -1,0 +1,24 @@
+{% extends "registration/_access.html" %}
+{% block title %}Completa tu perfil - ProcessNova{% endblock %}
+{% block width %}max-w-2xl{% endblock %}
+{% block card %}
+<h1 class="mb-2 text-center text-2xl font-bold text-ink">Completa tu perfil</h1>
+<p class="mb-6 text-center text-sm text-mute">Entraste con {{ person.email }}. Solo falta tu negocio.</p>
+
+{% if form.errors %}<div class="alert alert-error mb-4" role="alert">Revisa los campos marcados.</div>{% endif %}
+
+<form method="post" action="{% url 'google_complete' %}" class="space-y-6">
+    {% csrf_token %}
+    {% include "partials/form_field.html" with field=form.organization_name %}
+    {% include 'partials/giro_chips.html' with field=form.business_types %}
+    <div>
+        <p class="mb-2 text-sm text-mute"><strong>Aviso de privacidad simplificado.</strong> AxtarGet S.A.S., con domicilio en San Felipe del Progreso, Estado de México, trata el nombre y correo que entrega Google y los datos del negocio para crear la cuenta, prestar el servicio, cobrar el plan que se contrate y protegerla. No se recaban datos sensibles ni se utilizan para publicidad de terceros. Para limitar su uso o ejercer los derechos ARCO, la persona titular podrá escribir a contactoisfaj@gmail.com.</p>
+        <label class="flex min-h-11 items-center gap-2 text-sm text-ink">
+            <input type="checkbox" name="acepta" required class="size-5 shrink-0" {% if form.acepta.value %}checked{% endif %}>
+            <span>Acepto el <a href="{% url 'privacy' %}" class="font-semibold text-brand-700 underline" target="_blank">aviso de privacidad</a> y los <a href="{% url 'terms' %}" class="font-semibold text-brand-700 underline" target="_blank">términos</a>.</span>
+        </label>
+        {% for e in form.acepta.errors %}<p class="mt-1 text-sm text-err" role="alert">{{ e }}</p>{% endfor %}
+    </div>
+    <button type="submit" class="btn btn-primary w-full">Crear mi empresa</button>
+</form>
+{% endblock %}

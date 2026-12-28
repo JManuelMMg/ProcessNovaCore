@@ -21,7 +21,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.views.generic import TemplateView
 from core import views
-from apps.users import views as user_views
+from apps.users import google, views as user_views
 from apps.billing.webhook import pey_webhook
 from core.auth_views import SafePasswordResetView
 from core.antispam import limit_posts
@@ -55,6 +55,9 @@ urlpatterns = [
          name='password_change'),
     path('login/', limit_posts('login-ip', '30/m')(limit_posts('login-user', '10/m', key='post:username')(
         auth_views.LoginView.as_view(template_name='registration/login.html'))), name='login'),
+    path('google/', google.start, name='google_start'),
+    path('google/callback/', google.callback, name='google_callback'),
+    path('google/perfil/', limit_posts('register', '10/h')(google.complete), name='google_complete'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
     path('register/', limit_posts('register', '10/h')(views.register), name='register'),
     # Recuperación de usuario
