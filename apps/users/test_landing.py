@@ -2,9 +2,10 @@
 import json
 import re
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.staticfiles import finders
-from django.test import SimpleTestCase
+from django.test import TestCase
 from django.urls import reverse
 
 from apps.inventory.profiles import BUSINESS_CHOICES, GENERAL
@@ -27,7 +28,7 @@ def csp_directives(response):
     return {name: sources.split() for name, _, sources in (d.partition(' ') for d in header.split('; '))}
 
 
-class LandingTests(SimpleTestCase):
+class LandingTests(TestCase):
     def setUp(self):
         self.response = self.client.get(reverse('landing'))
         self.assertEqual(self.response.status_code, 200)
@@ -63,6 +64,18 @@ class LandingTests(SimpleTestCase):
             for amount, kilos in product['kilos'].items():
                 expected = quantity_for_amount(Decimal(amount), Decimal(product['price']))
                 self.assertEqual(kilos, str(expected), f"{product['name']} ${amount}")
+
+    def test_los_precios_son_los_del_catalogo(self):
+        for text in ('$299', '$499', '$899', '$2,990', '$4,990', '$8,990', '$199', '$399', '$699', '$2,500',
+                     'quedan 20'):
+            self.assertIn(text, self.html)
+        for old in ('$949', '$1,499'):
+            self.assertNotIn(old, self.html)
+
+    def test_sin_lugares_no_se_ofrece_el_precio_de_fundador(self):
+        with patch('core.views.founder_spots_left', return_value=0):
+            html = self.client.get(reverse('landing')).content.decode()
+        self.assertNotIn('fundador', html.lower())
 
     def test_los_giros_son_los_del_registro(self):
         for key, label in BUSINESS_CHOICES:

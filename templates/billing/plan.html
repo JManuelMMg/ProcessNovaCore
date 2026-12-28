@@ -3,18 +3,16 @@
 {% block content %}
 <div class="mb-6">
     <h1 class="text-3xl font-bold text-gray-800">Mi plan</h1>
-    <p class="text-mute mt-1">{{ request.organization.name }} ·
-        {% if current %}Plan {{ current.plan_label }} · {% endif %}{% if paid_until %}Pagado hasta el {{ paid_until|date:"d/m/Y" }}{% else %}Sin periodo pagado{% endif %}</p>
-    {% for p in upcoming %}<p class="text-sm text-mute">Desde el {{ p.period_start|date:"d/m/Y" }}: {{ p.plan_label }}</p>{% endfor %}
+    <p class="text-mute mt-1">{{ request.organization.name }}</p>
 </div>
 
 {% if selected %}
 <div class="card p-6 max-w-2xl mb-6">
-    <h2 class="text-xl font-bold text-gray-800">{{ selected.plan_label }} · ${{ selected.amount|floatformat:"-2g" }} MXN</h2>
+    <h2 class="text-xl font-bold text-gray-800">{{ selected.plan_label }} · {{ selected.get_period_display }} · ${{ selected.amount|floatformat:"-2g" }} MXN</h2>
     {% if selected.status == 'paid' %}
         <div class="alert alert-success mt-3" role="status">Pagado. Cubre del {{ selected.period_start|date:"d/m/Y" }} al {{ selected.period_end|date:"d/m/Y" }}.</div>
     {% elif selected.status == 'review' %}
-        <div class="alert alert-warning mt-3" role="alert">Recibimos un monto distinto. Lo estamos revisando; escríbenos a <a class="underline" href="mailto:{{ team_email }}">{{ team_email }}</a>.</div>
+        <div class="alert alert-warning mt-3" role="alert">Recibimos tu pago y lo estamos revisando. Escríbenos a <a class="underline" href="mailto:{{ team_email }}">{{ team_email }}</a>.</div>
     {% else %}
         <p class="mt-3"><strong>Esperando confirmación.</strong> Se paga hoy, una sola vez, en la página segura de pey. No hay cargos automáticos.</p>
         <div class="mt-4 flex flex-wrap gap-3 items-center">
@@ -28,17 +26,33 @@
 </div>
 {% endif %}
 
-<div class="grid grid-cols-1 sm:grid-cols-2 gap-6 max-w-2xl">
-    {% for key, data in plans.items %}
+{% if subscription %}
+<div class="card p-6 mb-6">
+    <h2 class="text-xl font-bold text-gray-800">Plan {{ subscription.plan_info.name }}</h2>
+    <p class="text-mute">{{ status_label }}{% if subscription.covered_until %} · cubierto hasta el {{ subscription.covered_until|date:"d/m/Y" }}{% endif %}{% if subscription.is_founder %} · precio de fundador{% endif %}</p>
+    <dl class="mt-4 grid gap-3 sm:grid-cols-3">
+        <div><dt class="text-sm text-mute">Usuarios (con invitaciones)</dt><dd class="font-semibold">{{ users }}{% if user_limit %} de {{ user_limit }}{% else %} · sin límite{% endif %}</dd></div>
+        <div><dt class="text-sm text-mute">Sucursales activas</dt><dd class="font-semibold">{{ branches }} de {{ branch_limit }}</dd></div>
+        {% if ai_limit %}<div><dt class="text-sm text-mute">Preguntas de IA al mes</dt><dd class="font-semibold">{{ ai_limit }}</dd></div>{% endif %}
+    </dl>
+</div>
+{% endif %}
+
+<div class="grid gap-4 sm:grid-cols-3">
+    {% for offer in offers %}
     <div class="card p-6">
-        <h2 class="text-xl font-bold text-gray-800">{{ data.0 }}</h2>
-        <p class="mt-2"><span class="text-3xl font-bold">${{ data.1|floatformat:"-2g" }}</span> MXN al mes</p>
-        <p class="text-sm text-mute">IVA incluido</p>
-        {% if enabled %}
-        <form method="post" action="{% url 'billing:pay' %}" class="mt-4">
+        <h2 class="text-xl font-bold text-gray-800">{{ offer.plan.name }}</h2>
+        <p class="mt-2"><span class="text-3xl font-bold">${{ offer.monthly|floatformat:"-2g" }}</span> MXN al mes</p>
+        <p class="text-sm text-mute">o ${{ offer.yearly|floatformat:"-2g" }} al año · IVA incluido</p>
+        {% if offer.founder %}<p class="text-sm font-semibold">Precio de fundador</p>{% endif %}
+        <p class="text-sm mt-2">{{ offer.plan.summary }}</p>
+        <ul class="mt-2 list-disc pl-5 text-sm text-mute">{% for bullet in offer.plan.bullets %}<li>{{ bullet }}</li>{% endfor %}</ul>
+        {% if enabled and offer.allowed %}
+        <form method="post" action="{% url 'billing:pay' %}" class="mt-4 flex flex-wrap gap-2">
             {% csrf_token %}
-            <input type="hidden" name="plan" value="{{ key }}">
-            <button type="submit" class="btn btn-primary">Pagar un mes</button>
+            <input type="hidden" name="plan" value="{{ offer.plan.key }}">
+            <button type="submit" class="btn btn-primary" name="period" value="monthly">Pagar un mes</button>
+            <button type="submit" class="btn" name="period" value="yearly">Pagar un año</button>
         </form>
         {% endif %}
     </div>
@@ -53,10 +67,8 @@
 </form>
 {% endif %}
 <p class="text-sm text-mute mt-4 max-w-2xl">
-    {% if enabled and starts_on %}El mes que pagues empieza el {{ starts_on|date:"d/m/Y" }}, cuando termina lo ya pagado.{% endif %}
-    {% if enabled %}Al elegir «Pagar un mes» aceptas ese cargo único, conforme a los <a class="underline" href="{% url 'terms' %}">Términos y condiciones</a>.{% endif %}
-    El plan Empresarial se cotiza en <a class="underline" href="mailto:{{ team_email }}">{{ team_email }}</a>.
-    {% if not enabled %}Por ahora, para pagar escríbenos a ese correo.{% endif %}
+    {% if enabled %}Lo que pagues empieza cuando termina lo ya cubierto. Al elegir «Pagar» aceptas ese cargo único, conforme a los <a class="underline" href="{% url 'terms' %}">Términos y condiciones</a>.{% else %}Por ahora, para pagar escríbenos a <a class="underline" href="mailto:{{ team_email }}">{{ team_email }}</a>.{% endif %}
+    Para cambiar de plan antes de que termine lo pagado, <a class="underline" href="https://wa.me/527226842434" target="_blank" rel="noopener">escríbenos por WhatsApp</a> o a <a class="underline" href="mailto:{{ team_email }}">{{ team_email }}</a>.
 </p>
 
 {% if payments %}

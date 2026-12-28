@@ -45,5 +45,5 @@ def pey_webhook(request):
         logger.warning('pey aún no da por pagado el pago %s', payment.pk)
         return HttpResponse(status=500)
     if status == 'review':
-        logger.error('El pago %s quedó por revisar: el monto no coincide', payment.pk)
+        logger.error('El pago %s quedó por revisar', payment.pk)
     return HttpResponse()

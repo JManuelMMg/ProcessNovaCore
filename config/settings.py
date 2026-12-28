@@ -186,6 +186,7 @@ INSTALLED_APPS = [
     'django_ratelimit',
     'core',
     'apps.users',
+    'apps.billing',
     'apps.inventory',
     'apps.crm',
     'apps.finance',
@@ -194,7 +195,6 @@ INSTALLED_APPS = [
     'apps.ai_engine',
     'apps.notifications',
     'apps.sales',
-    'apps.billing',
 ]
 
 MIDDLEWARE = [
@@ -208,6 +208,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'core.middleware.TenantMiddleware',
+    'apps.billing.middleware.PlanMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -223,6 +224,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'core.context_processors.tenant_context',
+                'apps.billing.context_processors.plan_notice',
             ],
         },
     },
