@@ -32,6 +32,9 @@ class Organization(models.Model):
     currency = models.CharField(max_length=3, default='MXN', help_text='Moneda principal')
     timezone = models.CharField(max_length=50, default='America/Mexico_City')
     is_active = models.BooleanField(default=True)
+    trial_ends = models.DateField(
+        'fin de la prueba', null=True, blank=True,
+        help_text='Vacío: el negocio usa todo sin pagar. Con fecha: después de ella necesita un plan.')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

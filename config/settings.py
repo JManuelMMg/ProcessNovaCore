@@ -208,6 +208,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'core.middleware.TenantMiddleware',
+    'apps.billing.gate.PlanGateMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'

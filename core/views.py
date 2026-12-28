@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 import logging
@@ -12,7 +13,9 @@ from django.db import transaction
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseServerError
 from django.urls import reverse
 from django.conf import settings
+from django.utils import timezone
 
+from apps.billing.access import TRIAL_DAYS
 from core import home
 from core.antispam import client_ip
 from apps.inventory.profiles import BUSINESS_CHOICES, GENERAL, apply_profiles
@@ -263,6 +266,7 @@ def register(request):
                             regimen_fiscal=form.cleaned_data['regimen_fiscal'],
                             codigo_postal=form.cleaned_data['codigo_postal'],
                             business_types=form.cleaned_data['business_types'],
+                            trial_ends=timezone.localdate() + timedelta(days=TRIAL_DAYS),
                         )
                         Branch.objects.create(
                             organization=org,
