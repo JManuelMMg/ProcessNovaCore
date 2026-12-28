@@ -1,5 +1,5 @@
 {% comment %}Una gráfica: título, lienzo y la misma información en tabla.{% endcomment %}
-<figure class="card min-w-0 p-4">
+<figure class="card min-w-0 p-4 {{ span }}">
     <figcaption class="card-title mb-1">{{ title }}</figcaption>
     <p class="page-sub mb-2">{{ note }}</p>
     <div class="relative">
@@ -8,7 +8,7 @@
     </div>
     <details class="mt-2 text-sm">
         <summary class="row-link cursor-pointer">Ver datos</summary>
-        <table class="w-full">{% for item in data %}<tr class="border-t border-line"><th scope="row" class="py-1 text-left font-normal">{{ item.label }}</th><td class="py-1 text-right">{{ item.value }}</td></tr>{% endfor %}</table>
+        <table class="w-full">{% for item in data %}<tr class="border-t border-line"><th scope="row" class="py-1 text-left font-normal">{{ item.label }}</th><td class="py-1 text-right">{{ item.text|default:item.value }}</td></tr>{% endfor %}</table>
     </details>
     {{ data|json_script:source }}
 </figure>

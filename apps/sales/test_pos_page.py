@@ -46,7 +46,7 @@ class PageParser(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        if tag == 'script':
+        if tag == 'script' and attrs.get('type') != 'application/json':  # los datos no son código
             self._script = [attrs.get('src'), '']
         if tag == 'option' and self._select is not None:
             if self._select['value'] is None or 'selected' in attrs:
@@ -2030,7 +2030,7 @@ class PosKeypadTests(PageTestCase):
 
 
 class ServiceWorkerTests(SimpleTestCase):
-    CACHE = 'processnova-pos-v7'
+    CACHE = 'processnova-pos-v8'
     LOCAL = (
         '/sales/pos/', '/static/js/barcode-scanner.js',
         '/static/vendor/barcode-detector/ponyfill.js', '/static/vendor/barcode-detector/zxing_reader.wasm',
@@ -2106,7 +2106,7 @@ class ServiceWorkerTests(SimpleTestCase):
             await sw.request('/sales/api/get-cart/', {mode: 'cors'});
             await sw.request('/sales/pos/', {mode: 'navigate'});
             return {
-                stored: [...sw.stores.get('processnova-pos-v7').keys()],
+                stored: [...sw.stores.get('processnova-pos-v8').keys()],
                 fonts: await sw.request('https://fonts.googleapis.com/css2', {}),
                 post: await sw.request('/sales/api/checkout/', {method: 'POST'}),
             };

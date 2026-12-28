@@ -1,5 +1,7 @@
+from datetime import timedelta
+
 from django import forms
-from .models import Employee, Department, Position
+from .models import Department, Employee, LeaveRequest, Payroll, Position
 
 INPUT = 'field'
 
@@ -68,6 +70,7 @@ class EmployeeForm(forms.ModelForm):
             'status': forms.Select(attrs={'class': INPUT}),
             'notes': forms.Textarea(attrs={'class': INPUT, 'rows': 3}),
         }
+        labels = {'salary': 'Sueldo mensual'}
 
     def __init__(self, *args, organization=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -105,3 +108,80 @@ class EmployeeForm(forms.ModelForm):
         if organization:
             self.fields['position'].queryset = Position.objects.for_org(organization)
             self.fields['department'].queryset = Department.objects.for_org(organization)
+
+
+def _date_input():
+    return forms.DateInput(attrs={'class': INPUT, 'type': 'date'}, format='%Y-%m-%d')
+
+
+class LeaveForm(forms.ModelForm):
+    days = forms.IntegerField(label='Días', required=False, min_value=1,
+                              help_text='Vacío: se cuentan los días del periodo sin domingos.',
+                              widget=forms.NumberInput(attrs={'class': INPUT}))
+
+    class Meta:
+        model = LeaveRequest
+        fields = ['employee', 'type', 'start_date', 'end_date', 'days', 'reason']
+        labels = {'employee': 'Empleado', 'type': 'Tipo', 'start_date': 'Del', 'end_date': 'Al', 'reason': 'Motivo'}
+        widgets = {'employee': forms.Select(attrs={'class': INPUT}), 'type': forms.Select(attrs={'class': INPUT}),
+                   'start_date': _date_input(), 'end_date': _date_input(),
+                   'reason': forms.Textarea(attrs={'class': INPUT, 'rows': 2})}
+
+    def __init__(self, *args, organization, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['employee'].queryset = Employee.objects.for_org(organization).exclude(status='terminated')
+
+    def clean(self):
+        data = super().clean()
+        start, end = data.get('start_date'), data.get('end_date')
+        if not (start and end):
+            return data
+        if end < start:
+            self.add_error('end_date', 'No puede ser antes del inicio.')
+            return data
+        if (end - start).days > 366:
+            self.add_error('end_date', 'El periodo no puede pasar de un año.')
+            return data
+        if not data.get('days'):
+            data['days'] = sum((start + timedelta(days=n)).weekday() != 6 for n in range((end - start).days + 1)) or 1
+        employee = data.get('employee')
+        if employee and employee.leave_requests.filter(
+                status__in=['pending', 'approved'], start_date__lte=end, end_date__gte=start).exists():
+            raise forms.ValidationError('Ya hay una solicitud en esas fechas.')
+        return data
+
+
+class PeriodForm(forms.Form):
+    period_start = forms.DateField(label='Del', widget=_date_input())
+    period_end = forms.DateField(label='Al', widget=_date_input())
+
+    def clean(self):
+        data = super().clean()
+        start, end = data.get('period_start'), data.get('period_end')
+        if start and end and not 0 <= (end - start).days <= 31:
+            raise forms.ValidationError('El periodo va de un día a un mes.')
+        return data
+
+
+class PayrollForm(forms.ModelForm):
+    class Meta:
+        model = Payroll
+        fields = ['worked_days', 'overtime_pay', 'bonuses', 'commissions', 'allowances',
+                  'isr', 'imss', 'infonavit', 'other_deductions']
+        labels = {'worked_days': 'Días pagados', 'overtime_pay': 'Horas extra', 'bonuses': 'Bonos',
+                  'commissions': 'Comisiones', 'allowances': 'Apoyos y vales', 'isr': 'ISR', 'imss': 'IMSS',
+                  'infonavit': 'Infonavit', 'other_deductions': 'Otros descuentos'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs.update({'class': INPUT, 'min': '0'})
+
+    def clean(self):
+        data = super().clean()
+        for name, value in data.items():
+            if value is not None and value < 0:
+                self.add_error(name, 'No puede ser negativo.')
+        if (data.get('worked_days') or 0) > 31:
+            self.add_error('worked_days', 'No más de 31.')
+        return data

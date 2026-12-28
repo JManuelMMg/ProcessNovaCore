@@ -1,54 +1,29 @@
 {% extends 'base.html' %}
+{% load money %}
 {% block title %}Finanzas - Facturas{% endblock %}
 {% block content %}
+<div class="page-head"><div><h1 class="page-title">Facturas</h1><p class="page-sub">Preparadas a partir de tus ventas, todavía sin timbrar</p></div></div>
 {% include 'finance/_tabs.html' %}
-<div class="mb-8">
-    <h1 class="text-3xl font-bold text-gray-800 mb-2">Facturas</h1>
-    <p class="text-gray-600">Gestión de facturas</p>
+<div class="mb-4 grid grid-cols-3 gap-3">
+    <div class="card border-t-4 border-t-brand-600 p-4"><p class="page-sub">Facturas</p><p class="truncate text-2xl font-bold">{{ count }}</p></div>
+    <div class="card border-t-4 border-t-brand-600 p-4"><p class="page-sub">Importe</p><p class="truncate text-2xl font-bold">{{ total|money }}</p></div>
+    <div class="card border-t-4 border-t-brand-600 p-4"><p class="page-sub">IVA</p><p class="truncate text-2xl font-bold">{{ tax|money }}</p></div>
 </div>
-<div class="bg-white rounded-xl shadow-md overflow-x-auto">
+<div class="card overflow-x-auto">
     {% if invoices %}
-    <table class="w-full">
-        <thead class="bg-gray-50">
-            <tr>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Número</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Cliente</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Fecha</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Total</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Estado</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">CFDI</th>
-                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase">Acciones</th>
-            </tr>
-        </thead>
-        <tbody class="divide-y divide-gray-200">
+    <table class="tabla">
+        <thead><tr><th>Número y cliente</th><th>Fecha</th><th class="num">Total</th><th>Estado</th></tr></thead>
+        <tbody>
             {% for invoice in invoices %}
-            <tr class="hover:bg-gray-50">
-                <td class="px-6 py-4 text-sm font-medium text-gray-900">{{ invoice.number }}</td>
-                <td class="px-6 py-4 text-sm text-gray-600">{{ invoice.customer.name }}</td>
-                <td class="px-6 py-4 text-sm text-gray-600">{{ invoice.date }}</td>
-                <td class="px-6 py-4 text-sm font-medium text-gray-900">${{ invoice.total }}</td>
-                <td class="px-6 py-4 text-sm">
-                    <span class="px-2 py-1 text-xs rounded-full {% if invoice.status == 'paid' %}bg-green-100 text-green-800{% elif invoice.status == 'overdue' %}bg-red-100 text-red-800{% elif invoice.status == 'sent' %}bg-yellow-100 text-yellow-800{% else %}bg-gray-100 text-gray-800{% endif %}">
-                        {% if invoice.status == 'stamped' %}Emitida{% else %}{{ invoice.get_status_display }}{% endif %}
-                    </span>
-                </td>
-                <td class="px-6 py-4 text-sm">
-                    <span class="pill pill-warn whitespace-nowrap">Sin validez fiscal</span>
-                </td>
-                <td class="px-6 py-4 text-sm font-medium">
-                    <a href="{% url 'finance:invoice_detail' invoice.pk %}" class="text-green-600 hover:text-green-900">Ver</a>
-                </td>
+            <tr>
+                <td><a class="row-link" href="{% url 'finance:invoice_detail' invoice.pk %}">{{ invoice.number }}</a><span class="block text-xs text-gray-500">{{ invoice.customer.name }}</span></td>
+                <td data-th="Fecha">{{ invoice.date|date:"d/m/Y" }}</td>
+                <td data-th="Total" class="num font-semibold">{{ invoice.total|money }}</td>
+                <td data-th="Estado"><span class="pill {% if invoice.status == 'paid' %}pill-ok{% elif invoice.status == 'cancelled' or invoice.status == 'overdue' %}pill-err{% else %}pill-warn{% endif %}">{% if invoice.status == 'stamped' %}Emitida{% else %}{{ invoice.get_status_display }}{% endif %}</span> <span class="pill pill-warn whitespace-nowrap">Sin validez fiscal</span></td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
-    {% else %}
-    <div class="px-6 py-16 text-center">
-        <p class="text-gray-500 text-lg">No hay facturas registradas</p>
-    </div>
-    {% endif %}
-</div>
-<div class="mt-6 flex gap-4">
-    <a href="{% url 'finance:dashboard' %}" class="text-gray-600 hover:text-green-600">Volver al dashboard</a>
+    {% else %}<p class="empty">Todavía no hay facturas. Se preparan desde una venta.</p>{% endif %}
 </div>
 {% endblock %}

@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.db import models
 from core.models import TenantAwareModel
 from auditlog.registry import auditlog
@@ -245,9 +247,10 @@ class Payroll(TenantAwareModel):
         return f"Nómina {self.employee.full_name} - {self.period_start} a {self.period_end}"
     
     def calculate_totals(self):
-        if self.base_salary and self.worked_days > 0:
-            self.daily_salary = self.base_salary / 30
-            regular_pay = self.daily_salary * self.worked_days
+        if self.base_salary:
+            cent = Decimal('0.01')
+            self.daily_salary = (self.base_salary / 30).quantize(cent)
+            regular_pay = (self.base_salary * self.worked_days / 30).quantize(cent)
             self.gross_salary = regular_pay + self.overtime_pay + self.bonuses + self.commissions + self.allowances
             self.total_deductions = self.isr + self.imss + self.infonavit + self.other_deductions
             self.net_salary = self.gross_salary - self.total_deductions

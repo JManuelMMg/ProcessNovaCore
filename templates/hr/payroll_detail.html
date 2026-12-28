@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% load money %}
+{% block title %}Recibo de {{ payroll.employee.full_name }}{% endblock %}
+{% block content %}
+<a href="{% url 'hr:payroll_list' %}" class="back-link print:hidden"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Volver a nómina</a>
+<div class="page-head">
+    <div class="min-w-0">
+        <h1 class="page-title break-words">{{ payroll.employee.full_name }}</h1>
+        <p class="page-sub">{{ request.organization.name }} · {{ payroll.period_start|date:'d/m/Y' }} – {{ payroll.period_end|date:'d/m/Y' }} · {{ payroll.get_status_display }}{% if payroll.payment_date %} el {{ payroll.payment_date|date:'d/m/Y' }}{% endif %}</p>
+    </div>
+    <button type="button" onclick="window.print()" class="btn btn-secondary print:hidden">Imprimir recibo</button>
+</div>
+<div class="grid items-start gap-4 lg:grid-cols-2">
+    <dl class="card space-y-2 p-5">
+        <div class="flex justify-between"><dt>Sueldo mensual</dt><dd>{{ payroll.base_salary|money }}</dd></div>
+        <div class="flex justify-between"><dt>Días pagados</dt><dd>{{ payroll.worked_days }}</dd></div>
+        <div class="flex justify-between"><dt>Horas extra</dt><dd>{{ payroll.overtime_pay|money }}</dd></div>
+        <div class="flex justify-between"><dt>Bonos y comisiones</dt><dd>{{ payroll.bonuses|money }} + {{ payroll.commissions|money }}</dd></div>
+        <div class="flex justify-between"><dt>Apoyos y vales</dt><dd>{{ payroll.allowances|money }}</dd></div>
+        <div class="flex justify-between font-semibold"><dt>Total de percepciones</dt><dd>{{ payroll.gross_salary|money }}</dd></div>
+        <div class="flex justify-between"><dt>ISR</dt><dd>-{{ payroll.isr|money }}</dd></div>
+        <div class="flex justify-between"><dt>IMSS</dt><dd>-{{ payroll.imss|money }}</dd></div>
+        <div class="flex justify-between"><dt>Infonavit</dt><dd>-{{ payroll.infonavit|money }}</dd></div>
+        <div class="flex justify-between"><dt>Otros descuentos</dt><dd>-{{ payroll.other_deductions|money }}</dd></div>
+        <div class="flex justify-between border-t border-line pt-2 text-lg font-bold"><dt>Neto a pagar</dt><dd>{{ payroll.net_salary|money }}</dd></div>
+    </dl>
+    <div class="space-y-4 print:hidden">
+        {% if payroll.status == 'draft' %}
+        <form method="post" class="card space-y-4 p-5">
+            {% csrf_token %}
+            <div class="grid gap-3 sm:grid-cols-2">{% for field in form %}{% include 'partials/form_field.html' with field=field %}{% endfor %}</div>
+            <button name="action" value="save" class="btn btn-secondary">Guardar cambios</button>
+        </form>
+        {% endif %}
+        {% if payroll.status == 'draft' or payroll.status == 'approved' %}
+        <form method="post" class="card flex flex-wrap gap-2 p-5">
+            {% csrf_token %}
+            {% if payroll.status == 'draft' %}<button name="action" value="approve" class="btn btn-primary">Aprobar</button><button name="action" value="cancel" class="btn btn-ghost">Cancelar recibo</button>
+            {% else %}<button name="action" value="pay" class="btn btn-primary">Marcar como pagado</button>{% endif %}
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,9 +1,27 @@
 {% extends 'base.html' %}
-{% load money %}
+{% load money static %}
 {% block title %}Finanzas{% endblock %}
 {% block content %}
 {% include 'finance/_head.html' %}
-<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+<div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    {% for kpi in kpis %}
+    <div class="card border-t-4 border-t-brand-600 p-4">
+        <p class="page-sub">{{ kpi.label }}</p>
+        <p class="truncate text-2xl font-bold lg:text-3xl{% if kpi.negative %} text-err{% endif %}">{{ kpi.value }}</p>
+        {% if kpi.delta %}<p class="mt-1 text-xs font-semibold {% if kpi.good %}text-ok{% else %}text-err{% endif %}">{{ kpi.delta }} <span class="font-normal text-gray-500">vs. {% if same_days %}mismos días de {% endif %}{{ compared_with|lower }}</span></p>{% endif %}
+    </div>
+    {% endfor %}
+</div>
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+    {% include 'finance/_chart_pair.html' with title='Entró y salió por mes' note='Últimos 6 meses' kind='pair' source='by-month' data=by_month span='lg:col-span-2' %}
+    {% if by_category %}{% include 'partials/chart.html' with title='En qué se fue' note='Gastos del mes por categoría' kind='rows' source='by-category' data=by_category %}
+    {% else %}<div class="card p-4"><p class="card-title">En qué se fue</p><p class="empty">Sin gastos este mes.</p></div>{% endif %}
+    {% include 'finance/_chart_pair.html' with title='Cómo va el mes' note='Acumulado día por día' kind='lines' source='running' data=running span='lg:col-span-2' %}
+    {% if by_payment %}{% include 'partials/chart.html' with title='Cómo te pagaron' note='Ventas del mes por forma de pago' kind='rows' source='by-payment' data=by_payment %}
+    {% else %}<div class="card p-4"><p class="card-title">Cómo te pagaron</p><p class="empty">Sin ventas este mes.</p></div>{% endif %}
+    {% if top_products %}{% include 'partials/chart.html' with title='Lo que más se vendió' note='5 productos con más importe en el mes' kind='rows' source='top-products' data=top_products span='lg:col-span-3' %}{% endif %}
+</div>
+<div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
     <div class="card self-start p-5">
         <h2 class="card-title mb-3">La cuenta del mes</h2>
         <dl class="text-sm">
@@ -20,7 +38,6 @@
         </dl>
         <p class="page-sub mt-3">Dinero que entró menos dinero que salió. No es la ganancia por producto.</p>
     </div>
-
     {% if by_branch %}
     <div class="card self-start overflow-x-auto">
         <h2 class="card-title px-4 py-3">Por sucursal</h2>
@@ -40,4 +57,6 @@
     </div>
     {% endif %}
 </div>
+<script src="{% static 'js/pn-modules.js' %}"></script>
+<script>PNModules.init(document)</script>
 {% endblock %}

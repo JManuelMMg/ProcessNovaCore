@@ -21,7 +21,7 @@ FEATURES = {
     'finance': 'Gastos e ingresos',
     'ai': 'Asistente IA',
     'logistics': 'Pedidos y envíos',
-    'hr': 'Expedientes del equipo',
+    'hr': 'Recursos humanos',
 }
 _NEGOCIO = frozenset({'purchases', 'customers', 'finance'})
 
@@ -66,7 +66,12 @@ PLANS = {plan.key: plan for plan in (
          f'3 sucursales (extra: ${EXTRA_BRANCH_PRICE} al mes) y usuarios sin límite', (
              'Todo lo de Negocio',
              f'Asistente IA ({AI_QUESTIONS_PER_MONTH} preguntas al mes)',
-             'Pedidos y envíos',
-             'Expedientes del equipo',
+             'Pedidos, envíos, rutas y paqueterías',
+             'Expedientes, asistencia, vacaciones y nómina',
          )),
 )}
+
+# Solo sucursales extra se cobran aparte.
+EXTRA_BRANCH_PLAN = 'sucursales'
+# Planes que se vendieron antes: sus pagos conservan el nombre y dan acceso completo.
+LEGACY_PLANS = {'basico': 'Básico', 'profesional': 'Profesional'}

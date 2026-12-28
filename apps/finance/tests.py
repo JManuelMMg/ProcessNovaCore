@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from decimal import Decimal
 from unittest import mock
 from xml.etree import ElementTree
@@ -272,3 +273,19 @@ class InvoiceTests(TenantTestCase):
         )
         self.assertEqual(response.status_code, 302)
         self.assertEqual(Invoice.objects.get().folio, 1)
+
+
+class InvoiceOnceTests(TenantTestCase):
+    def test_a_second_request_for_the_same_sale_returns_the_same_invoice(self):
+        sale = Sale.objects.create(organization=self.org, branch=self.branch, status='paid', total=D('116'))
+        first = cfdi.create_invoice_from_sale(sale, self.customer, self.org)
+        again = cfdi.create_invoice_from_sale(sale, self.customer, self.org)
+        self.assertEqual(first.pk, again.pk)
+        self.assertEqual(Invoice.objects.count(), 1)
+
+    def test_the_date_is_the_local_one_not_utc(self):
+        # 2026-03-02 03:00 UTC todavía es 1 de marzo en México.
+        sale = Sale.objects.create(organization=self.org, branch=self.branch, status='paid', total=D('116'))
+        with mock.patch('django.utils.timezone.now', return_value=datetime(2026, 3, 2, 3, tzinfo=timezone.utc)):
+            invoice = cfdi.create_invoice_from_sale(sale, self.customer, self.org)
+        self.assertEqual(str(invoice.date), '2026-03-01')

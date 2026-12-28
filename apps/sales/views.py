@@ -15,7 +15,7 @@ import json
 import logging
 
 from apps.billing.models import READONLY
-from apps.users.ticket import ticket_config
+from apps.users.ticket import offline_ticket_header, ticket_config
 from core.permissions import has_permission, permission_required, tenant_required
 from .cart import build_line, change_quantity, check_available, resolve_code, unit_price_for
 from .models import Sale, SaleItem, SalesPayment
@@ -170,6 +170,30 @@ def _read_new_customer(value):
     if not isinstance(phone, str) or (phone.strip() and not crm.phone_ok(phone)) or len(phone.strip()) > 20:
         raise CartError('El celular lleva de 10 a 15 dígitos, con lada.')
     return name, phone.strip()
+
+
+def _read_customer(request, data):
+    """(cliente elegido, datos del cliente nuevo): a lo más uno de los dos."""
+    customer_id = data.get('customer_id')
+    has_id = customer_id is not None and customer_id != ''
+    if data.get('new_customer') is not None:
+        if has_id:
+            raise CartError('Elige un cliente o crea uno nuevo, no los dos.')
+        return None, _read_new_customer(data['new_customer'])
+    if not has_id:
+        return None, None
+    customer = Customer.objects.for_org(request.organization).filter(
+        id=_read_id(customer_id, 'Cliente'),
+    ).first()
+    if not customer:
+        raise CartError('Cliente no encontrado.')
+    return customer, None
+
+
+def _create_customer(organization, new_customer):
+    name, phone = new_customer
+    return (crm.find_by_phone(organization, phone) if phone else None) \
+        or Customer.objects.create(organization=organization, name=name, phone=phone)
 
 
 def _parse_money(value):
@@ -334,6 +358,7 @@ def pos_view(request):
         'branches': branches,
         'can_create_products': request.user_role in ('admin_central', 'branch_manager'),
         'unit_choices': UNIT_CHOICES,
+        'ticket_header': offline_ticket_header(request.organization, request.branch, request.user),
     })
 
 
@@ -480,20 +505,7 @@ def api_checkout(request):
     payment_method = _read_payment_method(data.get('payment_method'))
     amount_paid = _read_amount_paid(data.get('amount_paid'))
     sale_type = _read_sale_type(data.get('sale_type'))
-    customer = None
-    new_customer = None
-    customer_id = data.get('customer_id')
-    has_id = customer_id is not None and customer_id != ''
-    if data.get('new_customer') is not None:
-        if has_id:
-            raise CartError('Elige un cliente o crea uno nuevo, no los dos.')
-        new_customer = _read_new_customer(data['new_customer'])
-    elif has_id:
-        customer = Customer.objects.for_org(request.organization).filter(
-            id=_read_id(customer_id, 'Cliente'),
-        ).first()
-        if not customer:
-            raise CartError('Cliente no encontrado.')
+    customer, new_customer = _read_customer(request, data)
 
     with transaction.atomic():
         sale = _draft_sale(request, lock=True)
@@ -518,9 +530,7 @@ def api_checkout(request):
 
         if new_customer:
             # Se crea con la venta: si algo falla antes, no queda un cliente suelto.
-            name, phone = new_customer
-            customer = (crm.find_by_phone(request.organization, phone) if phone else None) \
-                or Customer.objects.create(organization=request.organization, name=name, phone=phone)
+            customer = _create_customer(request.organization, new_customer)
 
         for item in items:
             move_stock(
@@ -793,6 +803,14 @@ def _sync_offline_sale(request, sale_data):
     )
     sale.paid_amount = amount_paid
     sale.change_amount = max(Decimal('0'), _parse_money(sale_data.get('change')))
+    # La venta ya se cobró: un cliente que no se pueda poner no debe perderla.
+    try:
+        customer, new_customer = _read_customer(request, sale_data)
+        if new_customer:
+            customer = _create_customer(request.organization, new_customer)
+        sale.customer = customer
+    except CartError as error:
+        sale.notes += f'\nCliente no registrado: {error}'
     sale.status = 'paid'
     sale.save()
     return sale

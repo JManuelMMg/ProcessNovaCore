@@ -41,7 +41,10 @@ def _stocks_qs(request):
 @permission_required('inventory_view')
 def product_list(request):
     products = _products_qs(request).select_related('category')
-    return render(request, 'inventory/product_list.html', {'products': products})
+    query = request.GET.get('q', '').strip()
+    if query:
+        products = products.filter(Q(name__icontains=query) | Q(sku__icontains=query) | Q(barcode__icontains=query))
+    return render(request, 'inventory/product_list.html', {'products': products, 'query': query})
 
 
 @login_required

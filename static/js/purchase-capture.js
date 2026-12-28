@@ -121,8 +121,15 @@
     function pick(product, presentationId, scanned) {
         const chosen = presentationId
             ?? String((product.presentations.find(item => item.active) || {id: ''}).id);
-        const line = [...list.children].find(item => item.dataset.product === String(product.id)
-            && $('[data-presentation]', item).value === chosen) || addLine(product, chosen);
+        const found = [...list.children].find(item => item.dataset.product === String(product.id)
+            && $('[data-presentation]', item).value === chosen);
+        const line = found || addLine(product, chosen);
+        // Pasar otra vez el lector sobre lo mismo cuenta una pieza más.
+        if (scanned) {
+            const quantity = $('[data-qty]', line);
+            quantity.value = found ? String((num(quantity.value) || 1) + 1) : '1';
+            paint(line);
+        }
         find.value = '';
         show([]);
         // Con lector de códigos el cursor se queda en el buscador para el siguiente.

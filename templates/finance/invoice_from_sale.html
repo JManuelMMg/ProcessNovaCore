@@ -2,19 +2,19 @@
 {% block title %}Facturar Venta #{{ sale.id }}{% endblock %}
 {% block content %}
 <div class="mb-8">
-    <a href="{% url 'sales:sale_detail' sale.pk %}" class="text-green-600">← Volver a venta</a>
-    <h1 class="text-3xl font-bold text-gray-800 mt-4">Generar factura</h1>
-    <p class="text-gray-600">Venta #{{ sale.id }} — Total: ${{ sale.total }}</p>
+    <a href="{% url 'sales:sale_detail' sale.pk %}" class="back-link">← Volver a venta</a>
+    <h1 class="page-title">Generar factura</h1>
+    <p class="page-sub">Venta #{{ sale.id }} — Total: ${{ sale.total }}</p>
 </div>
-<div class="bg-white rounded-xl shadow-md p-8 max-w-lg">
+<div class="card max-w-lg p-6">
     <form method="post">
         {% csrf_token %}
         <div class="mb-4">
-            <label class="block text-sm font-medium text-gray-700 mb-1">{{ form.customer.label }}</label>
+            <label class="label">{{ form.customer.label }}</label>
             {{ form.customer }}
             <p class="text-xs text-gray-500 mt-1">El cliente debe tener RFC registrado en CRM para facturación.</p>
         </div>
-        <button type="submit" class="px-6 py-3 bg-green-600 text-white rounded-xl hover:bg-green-700 font-semibold">
+        <button type="submit" class="btn btn-primary">
             Crear factura borrador
         </button>
     </form>

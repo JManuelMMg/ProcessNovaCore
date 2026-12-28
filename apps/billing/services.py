@@ -3,14 +3,15 @@
 Un negocio sin suscripción registrada no tiene límites.
 """
 from datetime import timedelta
+from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 from django.utils import timezone
 
-from apps.users.models import Branch, Membership, UserInvitation
+from apps.users.models import Branch, Membership, Organization, UserInvitation
 
-from . import plans
-from .models import Subscription, add_months
+from . import pey, plans
+from .models import ACTIVE, PlanPayment, Subscription, add_months
 
 
 def subscription_of(organization):
@@ -27,19 +28,99 @@ def start_trial(organization, plan='negocio', days=plans.TRIAL_DAYS):
     return subscription
 
 
-def register_payment(subscription, period):
-    """Suma un mes o un año a partir de lo que ya está cubierto."""
+def next_period(subscription, period):
+    """Primer y último día del siguiente periodo, a partir de lo ya cubierto."""
     today = timezone.localdate()
     covered = subscription.covered_until()
     start = max(covered + timedelta(days=1), today) if covered else today
     months = 12 if period == Subscription.YEARLY else 1
+    return start, add_months(start, months) - timedelta(days=1)
+
+
+def register_payment(subscription, period):
+    """Suma un mes o un año a partir de lo que ya está cubierto."""
     subscription.period = period
     if subscription.cancelled_at and subscription.founder_since:
         subscription.founder_lost = True
-    subscription.paid_until = add_months(start, months) - timedelta(days=1)
+    subscription.paid_until = next_period(subscription, period)[1]
     subscription.cancelled_at = None
-    subscription.save(update_fields=['period', 'paid_until', 'cancelled_at', 'founder_lost', 'updated_at'])
+    subscription.save(update_fields=['plan', 'period', 'paid_until', 'cancelled_at', 'founder_since',
+                                     'founder_lost', 'updated_at'])
     return subscription
+
+
+def gets_founder_price(subscription):
+    """Fundador vigente, o primer pago de un negocio cuando quedan lugares."""
+    if subscription and subscription.is_founder():
+        return True
+    first = not subscription or not (subscription.founder_since or subscription.founder_lost
+                                     or subscription.paid_until or subscription.cancelled_at)
+    return first and founder_spots_left() > 0
+
+
+def amount_for(subscription, plan_key, period, founder):
+    """Lo que cuesta pagar en línea un periodo de ese plan."""
+    plan = plans.PLANS[plan_key]
+    monthly = plan.founder if founder else plan.monthly
+    if subscription:
+        monthly += subscription.extras_for(plan_key) * plans.EXTRA_BRANCH_PRICE
+    return Decimal(monthly * (plans.ANNUAL_MONTHS if period == Subscription.YEARLY else 1))
+
+
+def can_change_to(subscription, plan_key):
+    """Con un periodo pagado corriendo solo se renueva el mismo plan: cambiarlo lo hace el equipo."""
+    return not subscription or subscription.status() != ACTIVE or subscription.plan == plan_key
+
+
+def _same_amount(reported, expected: Decimal) -> bool:
+    try:
+        return Decimal(str(reported)) == expected
+    except InvalidOperation:
+        return False
+
+
+def _apply(payment):
+    """Lleva un pago confirmado a la suscripción. `False` si lo tiene que revisar una persona."""
+    subscription = Subscription.objects.select_for_update().filter(
+        organization_id=payment.organization_id).first()
+    if payment.plan == 'prueba':
+        plan_key = subscription.plan if subscription else plans.EXTRA_BRANCH_PLAN
+    else:
+        plan_key = payment.plan if payment.plan in plans.PLANS else plans.EXTRA_BRANCH_PLAN
+    if not can_change_to(subscription, plan_key):
+        return False
+    if subscription is None:
+        subscription = Subscription.objects.create(organization_id=payment.organization_id, plan=plan_key)
+    if (payment.plan in plans.PLANS and not subscription.founder_since
+            and payment.amount < amount_for(subscription, plan_key, payment.period, founder=False)):
+        subscription.founder_since = timezone.localdate()
+    subscription.plan = plan_key
+    payment.period_start, payment.period_end = next_period(subscription, payment.period)
+    register_payment(subscription, payment.period)
+    return True
+
+
+def confirm_payment(payment: PlanPayment) -> str:
+    """Pregunta a pey y devuelve el estado en que queda el pago. Deja pasar `PeyError`."""
+    if payment.status != 'pending':
+        return payment.status
+    # La consulta va fuera de la transacción: no se bloquea nada mientras pey contesta.
+    link = pey.get_link(payment.link_id)
+    if link.get('status') != 'PAID':
+        return 'pending'
+    with transaction.atomic():
+        # Con el negocio bloqueado, dos pagos suyos encadenan sus periodos en vez de encimarlos.
+        Organization.objects.select_for_update(no_key=True).get(pk=payment.organization_id)
+        payment = PlanPayment.objects.get(pk=payment.pk)
+        if payment.status != 'pending':
+            return payment.status
+        if _same_amount(link.get('amount'), payment.amount) and _apply(payment):
+            payment.status = 'paid'
+            payment.paid_at = timezone.now()
+        else:
+            payment.status = 'review'
+        payment.save(update_fields=['status', 'period_start', 'period_end', 'paid_at'])
+    return payment.status
 
 
 def founder_spots_left():

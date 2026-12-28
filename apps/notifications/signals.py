@@ -22,16 +22,17 @@ def _fit_title(title):
 
 
 @receiver(post_save, sender=Sale)
-def create_sale_notification(sender, instance, created, **kwargs):
-    if created:
+def create_sale_notification(sender, instance, **kwargs):
+    # Una venta nace como carrito en ceros: se avisa cuando queda cobrada, y una sola vez.
+    if instance.status == 'paid' and not Notification.objects.filter(type='sale', related_type='sale', related_id=instance.pk).exists():
         Notification.objects.create(
             organization=instance.organization,
             type='sale',
             channel='in_app',
             priority='medium',
-            title=_fit_title(f'Venta creada: {instance.number}'),
+            title=_fit_title(f'Venta cobrada: {instance.number}'),
             message=f'Se ha registrado una venta por ${instance.total}',
-            link=f'/sales/{instance.pk}/',
+            link=f'/sales/history/{instance.pk}/',
             related_type='sale',
             related_id=instance.pk,
             status='read'

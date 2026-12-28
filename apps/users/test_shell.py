@@ -64,6 +64,7 @@ LINKS = {   # nombre de ruta -> roles que lo ven (según core.permissions.MODULE
     'notifications:inbox': set(),  # el buzón es de la plataforma: ningún rol de empresa lo ve
     'users:user_list': {'admin_central'},
     'users:branch_list': {'admin_central'},
+    'users:subscription': {'admin_central'},
 }
 
 

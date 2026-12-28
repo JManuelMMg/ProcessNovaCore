@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block title %}Vacaciones - Recursos humanos{% endblock %}
+{% block content %}
+{% include 'hr/_head.html' with tab='leave' %}
+<div class="grid items-start gap-4 lg:grid-cols-3">
+    <form method="post" class="card space-y-3 p-5">
+        {% csrf_token %}
+        <h2 class="card-title">Nueva solicitud</h2>
+        {% for error in form.non_field_errors %}<p class="alert alert-error" role="alert">{{ error }}</p>{% endfor %}
+        {% for field in form %}{% include 'partials/form_field.html' with field=field %}{% endfor %}
+        <button type="submit" class="btn btn-primary">Registrar</button>
+    </form>
+    <div class="space-y-4 lg:col-span-2">
+        <div class="card overflow-x-auto">
+            <h2 class="card-title px-4 pt-4">Solicitudes</h2>
+            {% if requests %}
+            <table class="tabla">
+                <thead><tr><th>Empleado</th><th>Fechas</th><th class="num">Días</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+                <tbody>
+                    {% for leave in requests %}
+                    <tr>
+                        <td><span class="font-semibold">{{ leave.employee.full_name }}</span><span class="block text-xs text-gray-500">{{ leave.get_type_display }}</span></td>
+                        <td data-th="Fechas">{{ leave.start_date|date:'d/m/Y' }} – {{ leave.end_date|date:'d/m/Y' }}</td>
+                        <td data-th="Días" class="num">{{ leave.days }}</td>
+                        <td data-th="Estado"><span class="pill {% if leave.status == 'approved' %}pill-ok{% else %}pill-warn{% endif %}">{{ leave.get_status_display }}</span></td>
+                        <td class="num">
+                            {% if leave.status == 'pending' or leave.status == 'approved' %}
+                            <form method="post" action="{% url 'hr:leave_decide' leave.pk %}" class="flex justify-end gap-1">
+                                {% csrf_token %}
+                                {% if leave.status == 'pending' %}<button name="decision" value="approved" class="btn btn-secondary">Aprobar</button><button name="decision" value="rejected" class="btn btn-ghost">Rechazar</button>
+                                {% else %}<button name="decision" value="cancelled" class="btn btn-ghost">Cancelar</button>{% endif %}
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}<p class="empty">Todavía no hay solicitudes.</p>{% endif %}
+        </div>
+        <div class="card overflow-x-auto">
+            <h2 class="card-title px-4 pt-4">Vacaciones por persona</h2>
+            <table class="tabla">
+                <thead><tr><th>Empleado</th><th class="num">Años</th><th class="num">Le tocan</th><th class="num">Tomados</th><th class="num">Le quedan</th></tr></thead>
+                <tbody>
+                    {% for row in balances %}
+                    <tr><td class="font-semibold">{{ row.employee.full_name }}</td><td data-th="Años" class="num">{{ row.years }}</td><td data-th="Le tocan" class="num">{{ row.due }}</td><td data-th="Tomados" class="num">{{ row.taken }}</td><td data-th="Le quedan" class="num">{{ row.left }}</td></tr>
+                    {% empty %}<tr><td colspan="5">Sin expedientes.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            <p class="px-4 pb-4 text-xs text-gray-500">Según la Ley Federal del Trabajo, por el año de servicio en curso.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

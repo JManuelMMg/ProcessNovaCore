@@ -22,6 +22,7 @@ from django.conf.urls.static import static
 from django.views.generic import TemplateView
 from core import views
 from apps.users import views as user_views
+from apps.billing.webhook import pey_webhook
 from core.auth_views import SafePasswordResetView
 from core.antispam import limit_posts
 
@@ -92,6 +93,7 @@ urlpatterns = [
     path('notifications/', include('apps.notifications.urls', namespace='notifications')),
     path('sales/', include('apps.sales.urls', namespace='sales')),
     path('users/', include('apps.users.urls', namespace='users')),
+    path('api/webhooks/pey', pey_webhook, name='pey_webhook'),
     path('plan/', include('apps.billing.urls', namespace='billing')),
 ]
 

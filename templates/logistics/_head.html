@@ -8,7 +8,7 @@
 <nav class="tabs" aria-label="Secciones de logística">
     <a href="{% url 'logistics:order_list' %}" class="tab" data-skeleton="tabla"{% if tab == 'orders' %} aria-current="page"{% endif %}>Pedidos</a>
     <a href="{% url 'logistics:shipment_list' %}" class="tab" data-skeleton="tabla"{% if tab == 'shipments' %} aria-current="page"{% endif %}>Envíos</a>
-    <a href="{% url 'logistics:route_list' %}" class="tab">Rutas</a>
-    <a href="{% url 'logistics:carrier_list' %}" class="tab">Transportistas</a>
+    <a href="{% url 'logistics:route_list' %}" class="tab"{% if tab == 'routes' %} aria-current="page"{% endif %}>Rutas</a>
+    <a href="{% url 'logistics:carrier_list' %}" class="tab"{% if tab == 'carriers' %} aria-current="page"{% endif %}>Paqueterías</a>
     <a href="{% url 'logistics:logistics_analytics' %}" class="tab">Análisis</a>
 </nav>

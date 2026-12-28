@@ -9,5 +9,8 @@
     <a href="{% url 'hr:employee_list' %}" class="tab" data-skeleton="tabla"{% if tab == 'files' %} aria-current="page"{% endif %}>Expedientes</a>
     <a href="{% url 'hr:permissions' %}" class="tab" data-skeleton="tabla"{% if tab == 'permissions' %} aria-current="page"{% endif %}>Permisos por puesto</a>
     <a href="{% url 'hr:department_list' %}" class="tab" data-skeleton="tabla">Departamentos</a>
+    <a href="{% url 'hr:attendance' %}" class="tab"{% if tab == 'attendance' %} aria-current="page"{% endif %}>Asistencia</a>
+    <a href="{% url 'hr:leave_list' %}" class="tab"{% if tab == 'leave' %} aria-current="page"{% endif %}>Vacaciones</a>
+    {% if can.hr %}<a href="{% url 'hr:payroll_list' %}" class="tab"{% if tab == 'payroll' %} aria-current="page"{% endif %}>Nómina</a>{% endif %}
     <a href="{% url 'hr:hr_analytics' %}" class="tab">Análisis</a>
 </nav>
