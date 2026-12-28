@@ -1,4 +1,3 @@
-from decimal import Decimal
 from pathlib import Path
 import logging
 from csp.decorators import csp_update
@@ -18,45 +17,37 @@ from core.antispam import client_ip
 from apps.billing import plans
 from apps.billing.services import founder_spots_left, start_trial
 from apps.inventory.profiles import BUSINESS_CHOICES, GENERAL, apply_profiles
-from apps.sales.pricing import quantity_for_amount
 from apps.users.forms import OrganizationRegistrationForm, UsernameRecoveryForm
 from apps.users.models import AuditLog, Organization, Membership, Branch
 
 logger = logging.getLogger(__name__)
 
 
-# La báscula de ejemplo de la portada: botón, nombre en la frase y precio por kilo.
-SCALE_PRODUCTS = (
-    ('Huevo', 'huevo', 42),
-    ('Jamón', 'jamón de pavo', 180),
-    ('Queso', 'queso panela', 160),
-    ('Frijol', 'frijol negro', 34),
-)
-SCALE_AMOUNTS = (10, 20, 50, 100)
-
-
-def _scale_demo():
-    """Kilos por cada monto, con la misma cuenta que hace la caja."""
-    return [
-        {
-            'label': label,
-            'name': name,
-            'price': price,
-            'kilos': {
-                str(amount): str(quantity_for_amount(Decimal(amount), Decimal(price)))
-                for amount in SCALE_AMOUNTS
-            },
-        }
-        for label, name, price in SCALE_PRODUCTS
-    ]
+# La venta de ejemplo que muestra la portada por cada giro: producto, cómo se vende, cantidad e importe.
+GIRO_EXAMPLES = {
+    'abarrotes': ('Huevo', 'por kilo', '0.476 kg', '$20'),
+    'ferreteria': ('Clavo de 2 pulgadas', 'por kilo', '0.250 kg', '$14'),
+    'cremeria': ('Queso panela', 'por kilo', '0.312 kg', '$50'),
+    'fruteria': ('Jitomate', 'por kilo', '1.200 kg', '$36'),
+    'carniceria': ('Bistec de res', 'por kilo', '0.500 kg', '$110'),
+    'papeleria': ('Cartulina', 'por pieza', '6 piezas', '$42'),
+    'farmacia': ('Gasa estéril', 'por caja', '1 caja', '$38'),
+    'materias_primas': ('Harina', 'por kilo', '2.000 kg', '$44'),
+    'jarceria': ('Cloro a granel', 'por litro', '3 litros', '$39'),
+    'refaccionaria': ('Bujía', 'por pieza', '4 piezas', '$240'),
+    'materiales': ('Cemento', 'por bulto', '5 bultos', '$1,225'),
+}
 
 
 @csp_update({'frame-src': ['https://www.google.com/maps/embed']})  # el mapa de Contacto
 def landing_page(request):
     try:
         return render(request, 'landing.html', {
-            'scale': _scale_demo(),
-            'giros': [label for key, label in BUSINESS_CHOICES if key != GENERAL],
+            'giros': [
+                dict(zip(('label', 'product', 'how', 'qty', 'total'),
+                         (label, *GIRO_EXAMPLES.get(key, ('Producto', 'por pieza', '1 pieza', '$10')))))
+                for key, label in BUSINESS_CHOICES if key != GENERAL
+            ],
             'plans': plans.PLANS.values(),
             'founder_left': founder_spots_left(),
             'founder_spots': plans.FOUNDER_SPOTS,

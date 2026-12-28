@@ -1,7 +1,6 @@
 """La portada carga sin errores, muestra el mapa y solo promete lo que existe."""
-import json
 import re
-from decimal import Decimal
+from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.staticfiles import finders
@@ -9,7 +8,6 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.inventory.profiles import BUSINESS_CHOICES, GENERAL
-from apps.sales.pricing import quantity_for_amount
 
 # Cadenas y comentarios, para que 'rgba(' o 'translateY(' no cuenten como llamadas.
 JS_NOISE = r"//[^\n]*|/\*.*?\*/|'(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"|`(?:\\.|[^`\\])*`"
@@ -19,7 +17,8 @@ JS_DEFINITIONS = (
 )
 JS_KEYWORDS = {'if', 'for', 'while', 'switch', 'catch', 'function'}
 JS_BROWSER = {
-    'Number', 'requestAnimationFrame', 'cancelAnimationFrame',
+    'Number', 'requestAnimationFrame', 'addEventListener', 'matchMedia', 'getComputedStyle', 'parseFloat',
+    'IntersectionObserver', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout',
 }
 
 
@@ -47,23 +46,24 @@ class LandingTests(TestCase):
         self.assertNotIn('google.com', other['Content-Security-Policy'])
 
     def test_los_scripts_no_llaman_funciones_inexistentes(self):
-        js = '\n'.join(re.findall(r'<script>(.*?)</script>', self.html, re.S))
+        self.assertRegex(self.html, r'/static/js/pn-inicio(\.[0-9a-f]{12})?\.js')
+        js = Path(finders.find('js/pn-inicio.js')).read_text(encoding='utf-8')
         js = re.sub(JS_NOISE, ' ', js, flags=re.S)
         defined = {name for pattern in JS_DEFINITIONS for name in re.findall(pattern, js)}
         called = set(re.findall(r'(?<![.\w$])([A-Za-z_$][\w$]*)\s*\(', js))
-        self.assertIn('weigh', called, 'no se leyeron los scripts')
+        self.assertIn('follow', called, 'no se leyó el script')
         self.assertEqual(called - defined - JS_KEYWORDS - JS_BROWSER, set())
 
-    def test_la_bascula_hace_la_misma_cuenta_que_la_caja(self):
-        data = re.search(r'<script id="bascula" type="application/json">(.*?)</script>', self.html, re.S)
-        self.assertIsNotNone(data, 'la portada no trae las cuentas de la báscula')
-        products = {product['name']: product for product in json.loads(data.group(1))}
-        self.assertEqual(products['huevo']['kilos']['20'], '0.476')
-        for product in products.values():
-            self.assertEqual(sorted(product['kilos'], key=int), ['10', '20', '50', '100'])
-            for amount, kilos in product['kilos'].items():
-                expected = quantity_for_amount(Decimal(amount), Decimal(product['price']))
-                self.assertEqual(kilos, str(expected), f"{product['name']} ${amount}")
+    def test_cada_giro_trae_su_venta_de_ejemplo(self):
+        examples = re.findall(r'<li data-product="([^"]*)" data-how="([^"]*)" data-qty="([^"]*)" data-total="([^"]*)">', self.html)
+        self.assertEqual(len(examples), len([key for key, _ in BUSINESS_CHOICES if key != GENERAL]))
+        for example in examples:
+            self.assertTrue(all(example), example)
+
+    def test_nova_acompana_la_pagina(self):
+        self.assertIn('id="nova"', self.html)
+        self.assertIn('aria-label="Ocultar a Nova"', self.html)
+        self.assertGreaterEqual(len(re.findall(r'\sdata-nova="[^"]+"', self.html)), 6)
 
     def test_los_precios_son_los_del_catalogo(self):
         for text in ('$299', '$499', '$899', '$2,990', '$4,990', '$8,990', '$199', '$399', '$699', '$2,500',
@@ -128,6 +128,8 @@ class LandingTests(TestCase):
 
     def test_las_imagenes_existen(self):
         sources = re.findall(r'<img[^>]*\ssrc="/static/([^"]+)"', self.html)
+        # Con collectstatic el nombre lleva una huella.
+        sources = [re.sub(r'\.[0-9a-f]{12}(?=\.\w+$)', '', path) for path in sources]
         self.assertIn('img/portada-caja.webp', sources)
         for path in sources:
             self.assertIsNotNone(finders.find(path), path)

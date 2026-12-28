@@ -8,6 +8,7 @@
 <title>ProcessNova — caja e inventario para tu tienda</title>
 <link rel="icon" type="image/png" href="{% static 'img/favicon.png' %}">
 <link rel="stylesheet" href="{% static 'css/portada.css' %}">
+<link rel="stylesheet" href="{% static 'css/inicio.css' %}">
 {% include "partials/social_meta.html" %}
 </head>
 <body>
@@ -15,97 +16,88 @@
 {% include "partials/public_header.html" %}
 
 <main id="inicio">
-  <div class="wrap hero">
-    <div>
-      <h1>Automatiza tu empresa.</h1>
+  <section class="opening" data-nova="Hola, soy Nova. Baja y te enseño la tienda." data-side="right">
+    <div class="wrap">
+      <div class="nova-slot" id="nova-slot"></div>
+      <h1><span class="word" style="--i:0">Automatiza</span> <span class="word" style="--i:1">tu</span> <span class="word" style="--i:2">empresa.</span></h1>
       <p class="lead">Caja, inventario y cuentas de tu tienda y sus sucursales, para vender como se vende en el mostrador: por pieza, por kilo o por monto.</p>
       <div class="actions">
         <a class="btn btn-main" href="{% url 'register' %}">Regístrate gratis</a>
-        <a class="btn btn-line" href="#caja">Ver la caja</a>
+        <a class="btn btn-line" href="#caja">Ver cómo funciona</a>
       </div>
       <p class="by">AxtarGet — Inteligencia en Soluciones Digitales</p>
+      <div class="shotbox"><img id="shot" src="{% static 'img/portada-caja.webp' %}" width="1600" height="1000" alt="Caja de ProcessNova: ticket con total de 64 pesos, lista de productos y teclado con una venta de huevo por 20 pesos"></div>
     </div>
+  </section>
 
-    <div class="scale">
-      <h2 id="ask">«Me da $20 de huevo»</h2>
-      <fieldset>
-        <legend>Producto</legend>
-        <div class="chips" id="products">
-          {% for product in scale %}<button type="button" data-product="{{ forloop.counter0 }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">{{ product.label }} ${{ product.price }}/kg</button>
+  <div class="wrap" data-nova="Esa cuenta de «dame veinte pesos» la caja la hace sola." data-side="left">
+    <p class="statement" id="statement"><span>Tu</span> <span>tienda</span> <span>no</span> <span>vende</span> <span>como</span> <span>un</span> <span>supermercado.</span> <span>Vende</span> <span>por</span> <span>kilo,</span> <span>por</span> <span>pieza</span> <span>y</span> <span>por</span> <span>«dame</span> <span>veinte</span> <span>pesos».</span> <span>ProcessNova</span> <span>hace</span> <span>esa</span> <span>cuenta</span> <span>por</span> <span>ti</span> <span>y</span> <span>la</span> <span>descuenta</span> <span>de</span> <span>tu</span> <span>inventario.</span></p>
+  </div>
+
+  <section id="giros" class="dialzone" data-nova="Desliza para girar la báscula: cada giro vende distinto." data-side="right">
+    <div class="dial">
+      <div class="wrap"><h2>Eliges tu giro y empiezas con todo acomodado</h2>
+        <p class="sub">Al registrarte marcas uno o varios. El sistema deja listas las categorías y sugiere la unidad de cada una.</p></div>
+      <div class="needle" aria-hidden="true"></div>
+      <div class="arc">
+        <svg viewBox="0 0 1040 1040" aria-hidden="true"><circle id="ticks" cx="520" cy="520" r="500" fill="none" stroke="#94A3B8" stroke-width="18" stroke-dasharray="2 16"/></svg>
+        <ul class="giro-list">
+          {% for giro in giros %}<li data-product="{{ giro.product }}" data-how="{{ giro.how }}" data-qty="{{ giro.qty }}" data-total="{{ giro.total }}">{{ giro.label }}</li>
           {% endfor %}
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>Monto</legend>
-        <div class="chips money" id="amounts">
-          <button type="button" data-amount="10" aria-pressed="false">$10</button>
-          <button type="button" data-amount="20" aria-pressed="true">$20</button>
-          <button type="button" data-amount="50" aria-pressed="false">$50</button>
-          <button type="button" data-amount="100" aria-pressed="false">$100</button>
-        </div>
-      </fieldset>
-      <canvas class="scene" data-s="bascula" role="img" aria-label="El producto elegido cae a la báscula"></canvas>
-      <div class="readout" aria-live="polite" aria-atomic="true">
-        <output id="kg">0.476<span>kg</span></output>
-        <p id="detail">de huevo. Se cobran $20.00.</p>
+        </ul>
       </div>
-      <p class="note">La caja hace esta cuenta sola y descuenta los kilos de tu inventario.</p>
-    </div>
-  </div>
-
-  <div class="dark" id="caja">
-    <div class="wrap">
-      <h2>El ticket, los productos y el teclado, a la vista</h2>
-      <p>Pantalla real de la caja con productos de ejemplo. Funciona en computadora y en tableta.</p>
-      <div class="shot"><div class="frame"><i></i><i></i><i></i><img src="{% static 'img/portada-caja.webp' %}" width="1600" height="1000" loading="lazy" alt="Caja de ProcessNova: ticket con total de 64 pesos, lista de productos y teclado con una venta de huevo por 20 pesos"></div></div>
-      <canvas class="sync" data-s="sync" role="img" aria-label="Ventas de varias sucursales que llegan a una sola cuenta, incluso después de quedarse sin internet"></canvas>
-      <button type="button" class="pause" id="pause">Pausar animación</button>
-      <div class="facts">
-        <div><h3>Cajas y bultos</h3><p>Vende la caja de refresco y el inventario descuenta sus 24 piezas.</p></div>
-        <div><h3>Se cae el internet y sigues</h3><p>La venta se guarda en el equipo y se sincroniza cuando vuelve la conexión.</p></div>
-        <div><h3>Varias sucursales</h3><p>Cada una con sus existencias y sus ventas, desde la misma cuenta.</p></div>
-      </div>
-    </div>
-  </div>
-
-  <section id="giros">
-    <div class="wrap">
-      <h2>Eliges tu giro y empiezas con todo acomodado</h2>
-      <p class="intro">Al registrarte marcas uno o varios giros. El sistema deja listas las categorías y sugiere la unidad de cada una.</p>
-      <ul class="giros">
-        {% for giro in giros %}<li>{{ giro }}</li>
-        {% endfor %}
-      </ul>
+      <div class="sale" id="sale" aria-live="polite"><strong id="sale-product"></strong><p id="sale-how"></p><b id="sale-total"></b><p id="sale-qty"></p><small class="sample">Venta de ejemplo</small></div>
     </div>
   </section>
 
-  <section id="modulos">
+  <section id="caja" data-nova="Así va un día en la tienda. Las cifras son de ejemplo." data-side="left">
     <div class="wrap">
-      <h2>Lo que hace hoy, sin letras chiquitas</h2>
-      <p class="intro">Lo que todavía no existe está marcado como próximamente.</p>
-      <div class="mods">
-        <div><h3>Caja y ventas</h3><p>Cobro por pieza, kilo o monto, menudeo y mayoreo, historial, cancelaciones y ventas del día, la semana y el mes.</p><span></span></div>
-        <div><h3>Inventario</h3><p>Productos con unidad y presentaciones, existencias por sucursal, entradas, movimientos y aviso de existencias bajas. Anota lo que compras a tus proveedores y lo que les debes, y manda por WhatsApp el pedido de lo que se acaba.</p></div>
-        <div><h3>Finanzas</h3><p>Anota tus gastos, corrígelos o anúlalos con su motivo, ve tus ingresos y prepara la factura a partir de una venta.</p><p class="soon"><b>Próximamente</b>timbrado fiscal</p></div>
-        <div><h3>Clientes</h3><p>Busca clientes por nombre o celular, agrúpalos en segmentos, mira sus últimas compras y avísales por WhatsApp cuando llevan tiempo sin venir.</p></div>
-        <div><h3>Logística</h3><p>Pedidos, su surtido y los envíos, con tus vehículos, rutas y paqueterías.</p></div>
-        <div><h3>Recursos humanos</h3><p>Expedientes, asistencia, vacaciones, recibos de nómina y permisos por puesto.</p></div>
-        <div><h3>Asistente IA</h3><p>Le preguntas por tu inventario, tus ventas o tus clientes y te responde con un análisis.</p><span></span></div>
+      <h2>Un día en tu negocio</h2>
+      <div class="story">
+        <div>
+          <article class="step"><time>8:00</time><h3>Abres la caja</h3><p>Cobras por pieza, por kilo o por monto. Si se cae el internet, la venta se guarda en el equipo y se sincroniza después.</p><div class="screen"><h4>Venta en curso</h4><p class="row"><span>Huevo, 0.476 kg</span><b>$20.00</b></p><p class="row"><span>Refresco, 2 piezas</span><b>$36.00</b></p><p class="row"><span>Queso panela, 0.250 kg</span><b>$40.00</b></p><p class="row"><span>Total</span><b>$96.00</b></p><small class="sample">Datos de ejemplo</small></div></article>
+          <article class="step"><time>12:00</time><h3>Te avisa lo que se acaba</h3><p>Revisas existencias y, desde el plan Negocio, mandas el pedido a tu proveedor por WhatsApp.</p><div class="screen"><h4>Por surtir</h4><p class="row"><span>Frijol negro</span><b>Quedan 3 kg</b></p><p class="row"><span>Azúcar</span><b>Quedan 2 kg</b></p><p class="row"><span>Aceite 1 L</span><b>Quedan 4</b></p><p class="row"><span>Pedido</span><b>Enviar</b></p><small class="sample">Datos de ejemplo</small></div></article>
+          <article class="step"><time>17:00</time><h3>Ves cómo va cada sucursal</h3><p>Con el plan Sucursales, cada una lleva sus ventas y existencias desde la misma cuenta.</p><div class="screen"><h4>Ventas de hoy</h4><p class="row"><span>Centro</span><b>$4,280</b></p><p class="row"><span>Mercado</span><b>$3,115</b></p><p class="row"><span>San José</span><b>$1,960</b></p><p class="row"><span>Total</span><b>$9,355</b></p><small class="sample">Datos de ejemplo</small></div></article>
+          <article class="step"><time>21:00</time><h3>Cierras con cuentas claras</h3><p>Ventas del día, compras y gastos anotados, sin libreta.</p><div class="screen"><h4>Resumen del día</h4><p class="row"><span>Ventas</span><b>$9,355</b></p><p class="row"><span>Compras</span><b>$3,200</b></p><p class="row"><span>Gastos</span><b>$640</b></p><p class="row"><span>Te quedan</span><b>$5,515</b></p><small class="sample">Datos de ejemplo</small></div></article>
+        </div>
+        <div class="stage" aria-hidden="true">
+          <div class="screen on"><h4>Venta en curso</h4><p class="row"><span>Huevo, 0.476 kg</span><b>$20.00</b></p><p class="row"><span>Refresco, 2 piezas</span><b>$36.00</b></p><p class="row"><span>Queso panela, 0.250 kg</span><b>$40.00</b></p><p class="row"><span>Total</span><b>$96.00</b></p><small class="sample">Datos de ejemplo</small></div>
+          <div class="screen"><h4>Por surtir</h4><p class="row"><span>Frijol negro</span><b>Quedan 3 kg</b></p><p class="row"><span>Azúcar</span><b>Quedan 2 kg</b></p><p class="row"><span>Aceite 1 L</span><b>Quedan 4</b></p><p class="row"><span>Pedido</span><b>Enviar</b></p><small class="sample">Datos de ejemplo</small></div>
+          <div class="screen"><h4>Ventas de hoy</h4><p class="row"><span>Centro</span><b>$4,280</b></p><p class="row"><span>Mercado</span><b>$3,115</b></p><p class="row"><span>San José</span><b>$1,960</b></p><p class="row"><span>Total</span><b>$9,355</b></p><small class="sample">Datos de ejemplo</small></div>
+          <div class="screen"><h4>Resumen del día</h4><p class="row"><span>Ventas</span><b>$9,355</b></p><p class="row"><span>Compras</span><b>$3,200</b></p><p class="row"><span>Gastos</span><b>$640</b></p><p class="row"><span>Te quedan</span><b>$5,515</b></p><small class="sample">Datos de ejemplo</small></div>
+        </div>
       </div>
     </div>
   </section>
 
-  <section id="precios">
+  <section id="modulos" data-nova="Dentro del sistema sí contesto preguntas sobre tu negocio, en el plan Sucursales." data-side="right">
+    <div class="wrap">
+      <h2>Todo en la misma cuenta</h2>
+      <p class="sub">Lo que todavía no existe está marcado como próximamente.</p>
+      <div class="bento">
+        <div class="tile reveal w4"><h3>Caja y ventas</h3><p>Cobro por pieza, kilo o monto, menudeo y mayoreo, historial, cancelaciones y ventas del día, la semana y el mes.</p><div class="bars" aria-hidden="true"><i style="--h:38%;--d:0ms"></i><i style="--h:55%;--d:70ms"></i><i style="--h:47%;--d:140ms"></i><i style="--h:72%;--d:210ms"></i><i style="--h:60%;--d:280ms"></i><i style="--h:88%;--d:350ms"></i><i style="--h:100%;--d:420ms"></i></div><small>Todos los planes</small></div>
+        <div class="tile reveal "><h3>Inventario</h3><p>Existencias por sucursal, entradas, movimientos y aviso de existencias bajas. Vende la caja de refresco y se descuentan sus 24 piezas.</p><small>Todos los planes</small></div>
+        <div class="tile reveal "><h3>Compras y proveedores</h3><p>Anota lo que compras y lo que debes, y manda por WhatsApp el pedido de lo que se acaba.</p><small>Desde Negocio</small></div>
+        <div class="tile reveal "><h3>Clientes</h3><p>Búscalos por nombre o celular, agrúpalos en segmentos y avísales por WhatsApp cuando llevan tiempo sin venir.</p><small>Desde Negocio</small></div>
+        <div class="tile reveal "><h3>Gastos e ingresos</h3><p>Anota tus gastos, corrígelos o anúlalos con su motivo y prepara la factura a partir de una venta.</p><p class="soon"><b>Próximamente</b> timbrado fiscal</p><small>Desde Negocio</small></div>
+        <div class="tile reveal w3"><h3>Pedidos y envíos</h3><p>Pedidos, su surtido y los envíos, con tus vehículos, rutas y paqueterías.</p><small>Plan Sucursales</small></div>
+        <div class="tile reveal w3"><h3>Recursos humanos</h3><p>Expedientes, asistencia, vacaciones, recibos de nómina y permisos por puesto.</p><small>Plan Sucursales</small></div>
+        <div class="tile reveal w6"><h3>Nova, tu asistente</h3><p>Le preguntas por tu inventario, tus ventas o tus clientes y te responde con un análisis.</p><p class="ask" id="ask">¿Qué productos se me van a acabar esta semana?</p><small>Plan Sucursales</small></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="precios" data-nova="Pruebas {{ trial_days }} días sin tarjeta." data-side="left">
     <div class="wrap pricing">
       <h2>Precios claros, sin contratos largos</h2>
-      <p class="intro">Prueba {{ trial_days }} días sin tarjeta. Cancela cuando quieras. Precios en pesos, con IVA incluido.</p>
+      <p class="sub">Prueba {{ trial_days }} días sin tarjeta. Cancela cuando quieras. Precios en pesos, con IVA incluido.</p>
       <fieldset class="period">
         <legend>Forma de pago</legend>
         <label><input type="radio" name="periodo" id="mensual" checked><span>Mensual</span></label>
         <label><input type="radio" name="periodo" id="anual"><span>Anual: pagas 10 meses</span></label>
       </fieldset>
       <div class="plans" id="planes">
-        {% for plan in plans %}<div class="plan{% if plan.recommended %} pick{% endif %}" id="plan-{{ plan.key }}">
+        {% for plan in plans %}<div class="plan reveal{% if plan.recommended %} pick{% endif %}" id="plan-{{ plan.key }}">
           <h3>{{ plan.name }}{% if plan.recommended %} <span class="tag">Recomendado</span>{% endif %}</h3>
           <div class="price by-month">${{ plan.monthly }}<small>MXN al mes</small></div>
           <div class="price by-year">${{ plan.yearly|floatformat:"0g" }}<small>MXN al año</small></div>
@@ -116,13 +108,12 @@
         </div>
         {% endfor %}
       </div>
-      <div class="dots" id="dots">{% for plan in plans %}<button type="button" aria-label="Ver plan {{ plan.name }}"></button>{% endfor %}</div>
       {% if founder_left %}<p class="note">Precio de fundador para las primeras {{ founder_spots }} empresas que paguen (quedan {{ founder_left }}): fijo 12 meses y después precio de lista, con aviso 30 días antes. Se pierde al cancelar.</p>{% endif %}
       <p class="note">¿Quieres que lo instalemos y capacitemos a tu equipo en persona? Desde ${{ installation_from|floatformat:"0g" }}, pago único y opcional. <a href="#contacto">Pregúntanos</a>.</p>
     </div>
   </section>
 
-  <section id="contacto">
+  <section id="contacto" data-nova="¿Prefieres hablar con una persona? Manda un WhatsApp." data-side="right">
     <div class="wrap contact">
       <div>
         <h2>¿Dudas? Escríbenos</h2>
@@ -138,78 +129,15 @@
   </section>
 </main>
 
+<div class="nova" id="nova" hidden>
+  <div class="nova-bubble" id="nova-bubble">
+    <p id="nova-text" aria-live="polite"></p>
+    <button type="button" class="nova-x" id="nova-x" aria-label="Ocultar a Nova">×</button>
+  </div>
+  <button type="button" class="nova-orb" id="nova-orb" aria-label="Nova: ir a la siguiente sección"><span class="eyes"><i></i><i></i></span></button>
+</div>
+
 {% include "partials/public_footer.html" %}
-
-{{ scale|json_script:"bascula" }}
-<script>
-  const products = JSON.parse(document.getElementById('bascula').textContent);
-  const state = { product: 0, amount: '20' };
-  const kg = document.getElementById('kg');
-  const detail = document.getElementById('detail');
-  const ask = document.getElementById('ask');
-  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let shown = Number(products[0].kilos['20']), frame;
-
-  function paint(value) { kg.firstChild.nodeValue = value.toFixed(3); }
-
-  // Como una báscula: el número corre hasta el peso nuevo y se asienta.
-  function weigh() {
-    const product = products[state.product];
-    const target = Number(product.kilos[state.amount]);
-    ask.textContent = `«Me da $${state.amount} de ${product.name}»`;
-    detail.textContent = `de ${product.name}. Se cobran $${state.amount}.00.`;
-    cancelAnimationFrame(frame);
-    if (still) { shown = target; paint(target); return; }
-    const from = shown;
-    let start;
-    frame = requestAnimationFrame(function step(now) {
-      start = start || now;
-      const t = Math.min((now - start) / 420, 1);
-      shown = from + (target - from) * (1 - Math.pow(1 - t, 4));
-      paint(shown);
-      if (t < 1) frame = requestAnimationFrame(step);
-    });
-  }
-
-  // Cada grupo guarda en el estado lo que diga el botón tocado.
-  function choose(group, key) {
-    group.addEventListener('click', event => {
-      const button = event.target.closest('button');
-      if (!button) return;
-      group.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === button));
-      state[key] = button.dataset[key];
-      weigh();
-    });
-  }
-  choose(document.getElementById('products'), 'product');
-  choose(document.getElementById('amounts'), 'amount');
-
-  // En el teléfono, el menú se cierra al elegir, al tocar fuera o con Escape.
-  const menu = document.getElementById('menu');
-  document.addEventListener('click', event => {
-    if (event.target.closest('#menu a') || !menu.contains(event.target)) menu.open = false;
-  });
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') menu.open = false;
-  });
-
-  // En el teléfono los planes se deslizan; sin JavaScript se ven uno debajo de otro.
-  const plans = document.getElementById('planes');
-  const cards = [...plans.querySelectorAll('.plan')];
-  const dots = [...document.querySelectorAll('#dots button')];
-  plans.classList.add('carousel');
-  const offset = card => card.offsetLeft - cards[0].offsetLeft;
-  function mark() {
-    const near = cards.map(card => Math.abs(offset(card) - plans.scrollLeft));
-    const current = near.indexOf(Math.min(...near));
-    dots.forEach((dot, i) => dot.setAttribute('aria-current', i === current));
-  }
-  dots.forEach((dot, i) => dot.addEventListener('click', () => plans.scrollTo({ left: offset(cards[i]) })));
-  plans.addEventListener('scroll', mark, { passive: true });
-  // Empieza en el plan recomendado.
-  plans.scrollLeft = offset(plans.querySelector('.pick'));
-  mark();
-</script>
-<script src="{% static 'js/pn-portada.js' %}" defer></script>
+<script src="{% static 'js/pn-inicio.js' %}"></script>
 </body>
 </html>
