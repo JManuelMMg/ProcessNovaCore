@@ -26,7 +26,8 @@ def can_return(sale) -> bool:
     """Solo ventas de mostrador sin descuentos globales ni factura."""
     lines = sale.items.aggregate(total=Sum('total'))['total'] or ZERO
     return (sale.status == 'paid' and not sale.order_id and lines == sale.total
-            and not sale.invoices.exists())
+            and not sale.invoices.exists()
+            and sale.items.filter(is_returned=False).exists())
 
 
 def _value(item, returned):

@@ -92,6 +92,10 @@ class NuevasFuncionesTests(TestCase):
         self.client.post(reverse('sales:sale_return', args=[sale.pk]),
                          {f'qty_{item.pk}': '1', 'method': 'cash', 'reason': 'roto'})
         self.assertEqual(sale.refunds.count(), 1)
+        response = self.client.get(reverse('finance:invoice_from_sale', args=[sale.pk]))
+        self.assertRedirects(response, reverse('sales:sale_detail', args=[sale.pk]),
+                             fetch_redirect_response=False)
+        self.assertFalse(sale.invoices.exists())
 
     def test_traspaso(self):
         url = reverse('inventory:transfer')
