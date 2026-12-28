@@ -59,8 +59,8 @@ PLANS = {plan.key: plan for plan in (
              'Caja: por pieza, kilo o monto, también sin internet',
              'Inventario e historial de ventas',
          )),
-    Plan('tiendita', 'Tiendita', 299, 199, 2, 5, frozenset(), 'WhatsApp en 48 horas hábiles',
-         '5 sucursales y 2 usuarios', (
+    Plan('tiendita', 'Tiendita', 299, 199, 4, 5, frozenset(), 'WhatsApp en 48 horas hábiles',
+         '5 sucursales y 4 usuarios', (
              'Caja: por pieza, kilo o monto, también sin internet',
              'Inventario e historial de ventas',
          )),

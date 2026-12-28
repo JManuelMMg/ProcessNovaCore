@@ -151,8 +151,11 @@ class LimitTests(PlanTestCase):
         super().setUp()
         self.sub = self.subscribe('tiendita')
         self.second = self.make_user('dos', 'employee')
+        # Con el administrador, los cuatro usuarios de Tiendita.
+        for username in ('cajero-a', 'cajero-b'):
+            self.make_user(username, 'employee')
 
-    def test_no_invita_a_un_tercero(self):
+    def test_no_invita_a_un_quinto(self):
         self.client.post(reverse('users:user_invite'), {'email': 'x@example.test', 'role': 'employee'})
         self.assertEqual(UserInvitation.objects.count(), 0)
 
