@@ -195,6 +195,7 @@
                     <div id="line-units" class="flex gap-1"></div>
                 </div>
                 <div id="line-shortcuts" class="mt-2 flex gap-1"></div>
+                <button type="button" id="line-scale" onclick="readScale()" class="hidden mt-2 min-h-11 w-full rounded-lg border border-slate-300 text-sm font-semibold hover:bg-slate-50">Leer báscula</button>
                 <div class="mt-2 flex min-h-7 flex-wrap items-baseline justify-between gap-x-3" aria-live="polite">
                     <p id="line-preview" class="text-slate-600"></p>
                     <p id="line-total" class="text-xl font-bold text-emerald-700"></p>
@@ -265,6 +266,7 @@
 <script src="/static/js/pos-offline.js"></script>
 <script src="/static/js/pos-ticket.js"></script>
 <script src="/static/js/pos-keypad.js"></script>
+<script src="/static/js/pos-scale.js"></script>
 <script src="/static/js/pos-customer.js"></script>
 <script src="/static/js/barcode-scanner.js"></script>
 <script>
@@ -1547,6 +1549,22 @@ function setLineTab(tab) {
     resetLineInput();
 }
 
+async function readScale() {
+    try {
+        const weight = await PosScale.read();
+        if (weight === null) {
+            byId('line-error').textContent = 'La báscula no dio un peso estable. Intenta otra vez.';
+            return;
+        }
+        setLineUnit('kg');
+        byId('line-input').value = String(weight);
+        byId('line-input').dispatchEvent(new Event('input'));
+    } catch (error) {
+        console.warn('Báscula:', error);
+        byId('line-error').textContent = 'No se pudo leer la báscula. Revisa que esté conectada.';
+    }
+}
+
 function setLineUnit(unit) {
     lineWindow.unit = unit;
     resetLineInput();
@@ -1580,6 +1598,7 @@ function renderLineWindow() {
     byId('line-options').replaceChildren(...options.map((option) => actionButton(
         option.label, choice(option.id === presentationId), () => selectPresentation(option.id))));
 
+    byId('line-scale').classList.toggle('hidden', !(PosScale.supported() && decimals && baseUnit === 'kg' && !byAmount));
     byId('line-tabs').classList.toggle('hidden', !decimals);
     byId('line-tab-measure').className = 'min-h-11 rounded-md text-sm font-semibold ' + (byAmount ? '' : 'bg-white shadow-sm');
     byId('line-tab-amount').className = 'min-h-11 rounded-md text-sm font-semibold ' + (byAmount ? 'bg-white shadow-sm' : '');

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'processnova-pos-v8';
+const CACHE_NAME = 'processnova-pos-v9';
 const POS_URL = '/sales/pos/';
 const OFFLINE_URLS = [
   POS_URL,
@@ -11,6 +11,7 @@ const OFFLINE_URLS = [
   '/static/js/pos-ticket.js',
   '/static/js/pn-ui.js',
   '/static/js/pos-keypad.js',
+  '/static/js/pos-scale.js',
 ];
 // Los de otros dominios, escritos como llegan en una petición.
 const THIRD_PARTY_URLS = OFFLINE_URLS
