@@ -113,6 +113,9 @@ def invoice_from_sale(request, sale_id):
     if existing:
         messages.info(request, 'Esta venta ya tiene factura.')
         return redirect('finance:invoice_detail', pk=existing.pk)
+    if sale.refunds.exists():
+        messages.error(request, 'Esta venta tiene devoluciones: la factura saldría por el importe completo.')
+        return redirect('sales:sale_detail', pk=sale.pk)
 
     if request.method == 'POST':
         form = InvoiceFromSaleForm(request.POST, organization=request.organization)
