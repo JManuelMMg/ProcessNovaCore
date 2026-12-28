@@ -16,7 +16,6 @@ from apps.users.models import Organization
 from core.permissions import permission_required, tenant_required
 
 from . import pey
-from .access import payments_enabled
 from .models import PlanPayment, paid_until
 from .plans import PLANS
 from .services import confirm_payment
@@ -25,6 +24,11 @@ logger = logging.getLogger(__name__)
 
 # Para probar pey con dinero real desde la pantalla: solo lo puede pagar el superusuario.
 TEST_AMOUNT = Decimal('1')
+
+
+def payments_enabled() -> bool:
+    # Sin el secreto el webhook rechaza todo: se cobraría sin registrar el pago.
+    return bool(settings.PEY_API_KEY and settings.PEY_WEBHOOK_SECRET and settings.PUBLIC_BASE_URL)
 
 
 def plan_admin(view):

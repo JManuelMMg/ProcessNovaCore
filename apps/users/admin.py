@@ -14,7 +14,7 @@ from .models import (
 
 @admin.register(Organization)
 class OrganizationAdmin(ModelAdmin):
-    list_display = ('name', 'rfc', 'razon_social', 'city', 'state', 'is_active', 'trial_ends', 'created_at')
+    list_display = ('name', 'rfc', 'razon_social', 'city', 'state', 'is_active', 'created_at')
     search_fields = ('name', 'rfc', 'razon_social', 'email')
 
     def delete_queryset(self, request, queryset):
