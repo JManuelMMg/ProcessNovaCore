@@ -1,9 +1,11 @@
 from django.urls import path
-from . import views
+from . import import_views, views
 
 app_name = 'inventory'
 
 urlpatterns = [
+    path('importar/', import_views.product_import, name='product_import'),
+    path('importar/plantilla/', import_views.product_import_template, name='product_import_template'),
     path('', views.product_list, name='product_list'),
     path('products/<int:pk>/', views.product_detail, name='product_detail'),
     path('products/new/', views.product_create, name='product_create'),

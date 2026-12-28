@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}Importar desde Excel{% endblock %}
+{% block content %}
+<a href="{% url 'inventory:product_list' %}" class="back-link" data-skeleton="tabla"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Volver a productos</a>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Importar desde Excel</h1>
+        <p class="page-sub">Sube tu lista, revisa lo que va a pasar y confirma. Hasta {{ max_rows }} productos por archivo.</p>
+    </div>
+</div>
+{% if error %}<p class="alert alert-error mb-4" role="alert">{{ error }}</p>{% endif %}
+
+{% if done %}
+<p class="alert alert-success mb-4">Listo: {{ new }} producto{{ new|pluralize }} nuevo{{ new|pluralize }} y {{ updated }} actualizado{{ updated|pluralize }}.</p>
+<a href="{% url 'inventory:product_list' %}" class="btn btn-primary" data-skeleton="tabla">Ver productos</a>
+{% elif preview %}
+<div class="card mb-4 space-y-3 p-5">
+    <h2 class="card-title">{{ new }} nuevo{{ new|pluralize }} · {{ updated }} por actualizar · {{ failed|length }} con error</h2>
+    <p class="page-sub">A los que ya existen se les cambia nombre, precio y costo; sus existencias no se tocan.{% if new and not branch %} No hay sucursal elegida: los nuevos entran sin existencias.{% endif %}</p>
+    {% if payload %}
+    <form method="post" data-single class="flex flex-wrap gap-2">
+        {% csrf_token %}
+        <input type="hidden" name="payload" value="{{ payload }}">
+        <button type="submit" class="btn btn-primary">Importar {{ new|add:updated }}</button>
+        <a href="{% url 'inventory:product_import' %}" class="btn btn-secondary">Cancelar</a>
+    </form>
+    {% endif %}
+</div>
+{% if sample %}
+<div class="card mb-4 overflow-x-auto">
+    <h2 class="card-title px-4 py-3">Las primeras filas correctas</h2>
+    <table class="tabla">
+        <thead><tr><th>Fila</th><th>Producto</th><th>Qué pasa</th></tr></thead>
+        <tbody>{% for row in sample %}<tr><td data-th="Fila">{{ row.row }}</td><td data-th="Producto">{{ row.name }}</td><td data-th="Qué pasa">{% if row.action == 'new' %}Se crea{% else %}Se actualiza{% endif %}</td></tr>{% endfor %}</tbody>
+    </table>
+</div>
+{% endif %}
+{% endif %}
+
+{% if failed %}
+<div class="card mb-4 mt-4 overflow-x-auto">
+    <h2 class="card-title px-4 py-3">Filas que no {% if done %}se importaron{% else %}se van a importar{% endif %}</h2>
+    <table class="tabla">
+        <thead><tr><th>Fila</th><th>Producto</th><th>Por qué</th></tr></thead>
+        <tbody>{% for row in failed %}<tr><td data-th="Fila">{{ row.row }}</td><td data-th="Producto">{{ row.name|default:"—" }}</td><td data-th="Por qué">{{ row.error }}</td></tr>{% endfor %}</tbody>
+    </table>
+</div>
+{% endif %}
+
+{% if not preview and not done %}
+<form method="post" enctype="multipart/form-data" class="card max-w-xl space-y-4 p-5" data-single>
+    {% csrf_token %}
+    <p><a href="{% url 'inventory:product_import_template' %}" class="row-link">Descarga la plantilla de Excel</a>. Solo «Nombre» y «Precio» son obligatorios.</p>
+    <div>
+        <label class="label" for="file">Archivo (.xlsx o .csv)</label>
+        <input id="file" type="file" name="file" class="field" accept=".xlsx,.csv" required>
+    </div>
+    <button type="submit" class="btn btn-primary w-full">Revisar archivo</button>
+</form>
+{% endif %}
+<script src="/static/js/purchase-actions.js"></script>
+{% endblock %}

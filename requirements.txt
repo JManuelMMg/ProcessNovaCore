@@ -17,3 +17,4 @@ django-csp>=4.0
 django-ratelimit>=4.0
 standardwebhooks>=1.0
 pillow>=10.0.0
+openpyxl>=3.1

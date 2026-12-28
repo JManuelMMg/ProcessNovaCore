@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% load money %}
+{% block title %}Corte de caja{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Corte de caja</h1>
+        <p class="page-sub">{{ branch.name }} · {% if last %}desde el corte del {{ last.created_at|date:"j M, H:i"|lower }}{% else %}todavía no hay cortes{% endif %}</p>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <form method="post" action="{% url 'sales:cash_close' %}" class="card space-y-4 p-5" data-single>
+        {% csrf_token %}
+        <h2 class="card-title">Cerrar caja</h2>
+        <div>
+            <label class="label" for="opening">Fondo con el que empezaste</label>
+            <input id="opening" name="opening" class="field min-h-12" inputmode="decimal" required value="{{ summary.opening }}">
+        </div>
+        <div>
+            <label class="label" for="counted">Efectivo que contaste en el cajón</label>
+            <input id="counted" name="counted" class="field min-h-12" inputmode="decimal" required autocomplete="off">
+        </div>
+        <div>
+            <label class="label" for="left">Cuánto dejas para mañana <span class="font-normal text-gray-500">(opcional)</span></label>
+            <input id="left" name="left" class="field min-h-12" inputmode="decimal" autocomplete="off">
+        </div>
+        <div>
+            <label class="label" for="notes">Nota <span class="font-normal text-gray-500">(opcional)</span></label>
+            <input id="notes" name="notes" class="field" maxlength="300">
+        </div>
+        <button type="submit" class="btn btn-primary min-h-12 w-full">Hacer corte</button>
+    </form>
+
+    <div class="space-y-4">
+        {% if manager %}
+        <div class="card p-5">
+            <h2 class="card-title mb-2">Lo que va desde el último corte</h2>
+            {% include 'sales/_cash_summary.html' %}
+        </div>
+        {% endif %}
+        <form method="post" action="{% url 'sales:cash_move' %}" class="card space-y-3 p-5" data-single>
+            {% csrf_token %}
+            <h2 class="card-title">Meter o sacar efectivo</h2>
+            <div class="grid grid-cols-2 gap-2">
+                <label class="flex min-h-11 items-center gap-2"><input type="radio" name="kind" value="out" checked> Retiro</label>
+                <label class="flex min-h-11 items-center gap-2"><input type="radio" name="kind" value="in"> Entrada</label>
+            </div>
+            <div><label class="label" for="amount">Importe</label><input id="amount" name="amount" class="field" inputmode="decimal" required autocomplete="off"></div>
+            <div><label class="label" for="note">Motivo</label><input id="note" name="note" class="field" maxlength="200" required placeholder="Ej. Pago al repartidor"></div>
+            <button type="submit" class="btn btn-secondary w-full">Anotar</button>
+            {% for move in manual %}
+            <div class="flex justify-between gap-3 text-sm"><span class="break-words">{{ move.note }} <span class="text-gray-500">· {{ move.created_by.username|default:"—" }}</span></span><span class="tabular-nums">{{ move.amount|money }}</span></div>
+            {% endfor %}
+        </form>
+    </div>
+</div>
+
+<div class="card mt-4 overflow-x-auto">
+    <h2 class="card-title px-4 py-3">Cortes anteriores</h2>
+    {% if cuts %}
+    <table class="tabla">
+        <thead><tr><th>Fecha</th><th>Quién</th><th class="num">Contado</th><th class="num">Diferencia</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+        <tbody>
+            {% for cut in cuts %}
+            <tr>
+                <td data-th="Fecha">{{ cut.created_at|date:"j M, H:i"|lower }}</td>
+                <td data-th="Quién">{{ cut.created_by.username|default:"—" }}</td>
+                <td data-th="Contado" class="num">{{ cut.counted|money }}</td>
+                <td data-th="Diferencia" class="num">{% if cut.difference %}<span class="pill pill-warn">{{ cut.difference|money }}</span>{% else %}<span class="pill">Cuadra</span>{% endif %}</td>
+                <td class="num"><a href="{% url 'sales:cut_detail' cut.pk %}" class="row-link" data-skeleton="detalle">Ver</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="empty">Aquí quedan los cortes que hagas.</p>
+    {% endif %}
+</div>
+<script src="/static/js/purchase-actions.js"></script>
+{% endblock %}

@@ -8,23 +8,29 @@ class CustomerForm(forms.ModelForm):
 
     class Meta:
         model = Customer
-        fields = ['name', 'phone', 'segment', 'email', 'rfc', 'address']
+        fields = ['name', 'phone', 'segment', 'credit_limit', 'email', 'rfc', 'address']
         labels = {'name': 'Nombre', 'phone': 'Celular', 'segment': 'Segmento', 'email': 'Correo',
-                  'rfc': 'RFC', 'address': 'Dirección'}
+                  'rfc': 'RFC', 'address': 'Dirección', 'credit_limit': 'Límite de fiado'}
         widgets = {
             'name': forms.TextInput(attrs={'class': 'field min-h-12', 'autocomplete': 'off',
                                            'placeholder': 'Ej. Juana Pérez o Tienda Don Beto'}),
             'phone': forms.TextInput(attrs={'class': 'field min-h-12', 'inputmode': 'tel',
                                             'placeholder': '10 dígitos'}),
             'segment': forms.Select(attrs={'class': 'field'}),
+            'credit_limit': forms.NumberInput(attrs={'class': 'field', 'step': '0.01', 'min': '0',
+                                                     'placeholder': 'Sin límite'}),
             'email': forms.EmailInput(attrs={'class': 'field'}),
             'rfc': forms.TextInput(attrs={'class': 'field'}),
             'address': forms.Textarea(attrs={'class': 'field', 'rows': 2}),
         }
 
-    def __init__(self, *args, organization=None, **kwargs):
+    def __init__(self, *args, organization=None, can_limit=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.organization = organization
+        if can_limit:
+            self.fields['credit_limit'].min_value = 0
+        else:
+            del self.fields['credit_limit']
         self.fields['segment'].queryset = (Segment.objects.for_org(organization).order_by('name')
                                            if organization else Segment.objects.none())
         self.fields['segment'].empty_label = 'Sin segmento'
@@ -46,6 +52,12 @@ class CustomerForm(forms.ModelForm):
         if other:
             raise forms.ValidationError(f'Ya tienes a {other.name} con ese celular.')
         return phone
+
+    def clean_credit_limit(self):
+        limit = self.cleaned_data['credit_limit']
+        if limit is not None and limit < 0:
+            raise forms.ValidationError('El límite no puede ser negativo.')
+        return limit
 
     def clean_rfc(self):
         return self.cleaned_data['rfc'].strip().upper()

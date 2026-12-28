@@ -24,6 +24,14 @@
         {% for error in segment.errors %}<p class="mt-1 text-sm text-err" role="alert">{{ error }}</p>{% endfor %}
     </div>
     {% endwith %}
+    {% if 'credit_limit' in form.fields %}{% with limit=form.credit_limit %}
+    <div>
+        <label class="label" for="{{ limit.id_for_label }}">{{ limit.label }} <span class="font-normal text-gray-500">(opcional)</span></label>
+        {{ limit }}
+        {% for error in limit.errors %}<p class="mt-1 text-sm text-err" role="alert">{{ error }}</p>{% endfor %}
+        <p class="page-sub mt-1">Lo más que puede deber. Vacío: sin límite. Cero: no se le fía.</p>
+    </div>
+    {% endwith %}{% endif %}
     <details class="more"{% if open_more %} open{% endif %}>
         <summary>Más datos: correo, RFC y dirección</summary>
         <div class="space-y-4 pt-2">

@@ -13,10 +13,12 @@ def _to(name):
 urlpatterns = [
     path('', views.customer_list, name='customer_list'),
     path('sin-venir/', views.gone_list, name='gone_list'),
+    path('fiado/', views.debt_list, name='debt_list'),
     path('segments/', views.segment_list, name='segment_list'),
     path('customers/new/', views.customer_create, name='customer_create'),
     path('customers/<int:pk>/', views.customer_detail, name='customer_detail'),
     path('customers/<int:pk>/edit/', views.customer_edit, name='customer_edit'),
+    path('customers/<int:pk>/payment/', views.customer_payment, name='customer_payment'),
     path('customers/<int:pk>/delete/', views.customer_delete, name='customer_delete'),
     path('api/customers/search/', views.api_customer_search, name='api_customer_search'),
     path('customers/<int:pk>/notes/', views.customer_note, name='customer_note'),

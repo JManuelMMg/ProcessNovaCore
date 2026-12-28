@@ -35,6 +35,28 @@
 </div>
 {% endif %}
 
+{% if balance or entries %}
+<div class="card mb-4 p-5">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 class="card-title">{% if balance < 0 %}Saldo a su favor{% else %}Debe{% endif %}</h2>
+        <p class="text-2xl font-bold tabular-nums">{{ balance|money|cut:"−" }}</p>
+    </div>
+    {% if balance > 0 %}
+    <form method="post" action="{% url 'crm:customer_payment' customer.pk %}" class="mt-3 flex flex-wrap items-end gap-2" data-single>
+        {% csrf_token %}
+        <div><label class="label" for="pay-amount">Abona</label><input id="pay-amount" name="amount" class="field" inputmode="decimal" required autocomplete="off"></div>
+        <div><label class="label" for="pay-method">Cómo paga</label><select id="pay-method" name="method" class="field">{% for value, label in methods %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+        <button type="submit" class="btn btn-primary">Anotar abono</button>
+    </form>
+    {% endif %}
+    <dl class="mt-3 text-sm">
+        {% for entry in entries %}
+        <div class="kv"><dt>{{ entry.created_at|date:"j M"|lower }} · {{ entry.get_kind_display }}{% if entry.sale %} {{ entry.sale.number }}{% endif %}</dt><dd>{{ entry.amount|money }}</dd></div>
+        {% endfor %}
+    </dl>
+</div>
+{% endif %}
+
 <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
     {% if scope.show_amounts %}
     <div class="card self-start overflow-x-auto lg:col-span-2">

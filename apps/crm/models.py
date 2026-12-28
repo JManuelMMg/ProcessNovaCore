@@ -58,6 +58,8 @@ class Customer(TenantAwareModel):
     address = models.TextField(blank=True)
     segment = models.ForeignKey(Segment, on_delete=models.SET_NULL, null=True, blank=True, related_name='customers')
     lead = models.OneToOneField(Lead, on_delete=models.SET_NULL, null=True, blank=True, related_name='customer')
+    # Tope de lo que puede deber. Vacío: sin tope. Cero: no se le fía.
+    credit_limit = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     lifetime_value = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     total_orders = models.IntegerField(default=0)
     last_purchase_date = models.DateField(null=True, blank=True)
@@ -77,6 +79,24 @@ class Customer(TenantAwareModel):
         if last_sale:
             self.last_purchase_date = last_sale.created_at.date()
         self.save()
+
+
+class CreditEntry(TenantAwareModel):
+    """Fiado: lo que se cargó (+) y lo que se abonó o canceló (-). El saldo es la suma."""
+
+    KINDS = [('charge', 'Fiado'), ('payment', 'Abono'), ('cancel', 'Venta cancelada')]
+
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name='credit_entries')
+    sale = models.ForeignKey('sales.Sale', on_delete=models.SET_NULL, null=True, blank=True, related_name='credit_entries')
+    branch = models.ForeignKey('users.Branch', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    kind = models.CharField(max_length=10, choices=KINDS)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    method = models.CharField(max_length=30, blank=True)
+    created_by = models.ForeignKey('users.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
 
 
 class Opportunity(TenantAwareModel):

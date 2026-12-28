@@ -180,6 +180,8 @@ class Sale(TenantAwareModel):
     paid_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     refunded_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     change_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    # Parte del total que el cliente quedó a deber (fiado).
+    credit_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -218,20 +220,24 @@ class Sale(TenantAwareModel):
             if self.customer:
                 self.customer.calculate_lifetime_value()
             
-            # Crear ingreso automático en Finanzas
-            from apps.finance.models import Income
-            Income.objects.create(
-                organization=self.organization,
-                sale=self,
-                customer=self.customer,
-                branch=self.branch,
-                created_by=self.created_by,
-                type='sale',
-                amount=self.total,
-                description=f"Ingreso por venta {self.number}",
-                date=date.today(),
-                reference=self.number
-            )
+            # Lo fiado no es dinero que haya entrado: su ingreso se anota con cada abono.
+            collected = self.total - self.credit_amount
+            from apps.sales.register import record_sale
+            record_sale(self, collected)
+            if not self.credit_amount or collected > 0:
+                from apps.finance.models import Income
+                Income.objects.create(
+                    organization=self.organization,
+                    sale=self,
+                    customer=self.customer,
+                    branch=self.branch,
+                    created_by=self.created_by,
+                    type='sale',
+                    amount=collected,
+                    description=f"Ingreso por venta {self.number}",
+                    date=date.today(),
+                    reference=self.number
+                )
 
     def calculate_total(self):
         self.subtotal = self.items.aggregate(Sum('subtotal'))['subtotal__sum'] or 0
@@ -330,6 +336,46 @@ class SalesPayment(TenantAwareModel):
         return f"Pago {self.id} - {self.amount} ({self.get_method_display()})"
 
 
+class CashCut(TenantAwareModel):
+    """Corte de caja: cierra lo movido en una sucursal desde el corte anterior."""
+
+    branch = models.ForeignKey('users.Branch', on_delete=models.CASCADE, related_name='cash_cuts')
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    opening = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    expected = models.DecimalField(max_digits=12, decimal_places=2)
+    counted = models.DecimalField(max_digits=12, decimal_places=2)
+    difference = models.DecimalField(max_digits=12, decimal_places=2)
+    # Efectivo que se queda en el cajón: el fondo del siguiente corte.
+    left = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    notes = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+
+
+class CashMove(TenantAwareModel):
+    """Dinero que entró (+) o salió (-) en la caja. Sin corte todavía: `cut` vacío."""
+
+    KINDS = [
+        ('sale', 'Venta'), ('abono', 'Abono de fiado'), ('cancel', 'Cancelación'),
+        ('in', 'Entrada de efectivo'), ('out', 'Retiro de efectivo'),
+    ]
+
+    branch = models.ForeignKey('users.Branch', on_delete=models.CASCADE, related_name='cash_moves')
+    cut = models.ForeignKey(CashCut, on_delete=models.SET_NULL, null=True, blank=True, related_name='moves')
+    sale = models.ForeignKey(Sale, on_delete=models.SET_NULL, null=True, blank=True, related_name='cash_moves')
+    kind = models.CharField(max_length=10, choices=KINDS)
+    method = models.CharField(max_length=30, choices=SalesPayment.PAYMENT_METHODS, default='cash')
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    note = models.CharField(max_length=200, blank=True)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at', 'pk']
+
+
 class Refund(TenantAwareModel):
     sale = models.ForeignKey(Sale, on_delete=models.CASCADE, related_name='refunds')
     reason = models.TextField()
@@ -355,3 +401,5 @@ auditlog.register(Sale)
 auditlog.register(SaleItem)
 auditlog.register(SalesPayment)
 auditlog.register(Refund)
+auditlog.register(CashCut)
+auditlog.register(CashMove)
