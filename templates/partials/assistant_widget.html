@@ -3,13 +3,22 @@
   Nova en todas las pantallas: un botón flotante que abre el chat encima de lo que se está haciendo.
   En el celular queda arriba de la barra inferior.
 {% endcomment %}
+<style>
+  #nova-toggle { background:#fff; box-shadow:0 8px 20px rgba(8,22,56,.28), 0 0 0 1px #cfe0fb; animation:nova-brillo 3s ease-in-out infinite; }
+  #nova-toggle[hidden] { display:none; }
+  #nova-toggle img { transition:transform .5s ease; }
+  #nova-toggle:hover img, #nova-toggle:focus-visible img { transform:rotate(60deg) scale(1.08); }
+  @keyframes nova-brillo { 50% { box-shadow:0 8px 20px rgba(8,22,56,.28), 0 0 0 6px rgba(86,214,255,.35); } }
+  @media (prefers-reduced-motion:reduce) { #nova-toggle { animation:none; } #nova-toggle img { transition:none; } }
+</style>
 <button type="button" id="nova-toggle" aria-label="Abrir a Nova, tu asistente" aria-expanded="false" aria-controls="nova-panel"
-        class="fixed {% if request.resolver_match.view_name == 'sales:pos' %}bottom-36{% else %}bottom-20{% endif %} right-4 z-30 max-[720px]:[body:has(.ticket-open)_&]:hidden flex size-14 items-center justify-center rounded-full bg-brand-600 text-2xl text-white shadow-lg hover:bg-brand-700 md:bottom-6 md:right-6">
-    <svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg>
+        class="fixed {% if request.resolver_match.view_name == 'sales:pos' %}bottom-36{% else %}bottom-20{% endif %} right-4 z-30 max-[720px]:[body:has(.ticket-open)_&]:hidden flex size-14 items-center justify-center rounded-full md:bottom-6 md:right-6">
+    <img src="{% static 'img/nova.webp' %}" alt="" width="192" height="192" style="width:48px;height:48px">
 </button>
 <section id="nova-panel" data-chat role="dialog" aria-label="Nova, tu asistente" hidden
          class="card fixed inset-x-2 bottom-[4.5rem] top-2 z-50 flex flex-col overflow-hidden shadow-lg md:left-auto md:right-6 md:top-auto md:bottom-6 md:h-[min(40rem,calc(100vh-3rem))] md:w-[26rem]">
     <div class="flex items-center gap-2 border-b border-line p-2 pl-4">
+        <img src="{% static 'img/nova.webp' %}" alt="" width="32" height="32">
         <h2 class="card-title mr-auto">Nova</h2>
         <a href="{% url 'ai_engine:assistant' %}" class="btn btn-ghost">Ampliar</a>
         <button type="button" id="chat-clear" class="btn btn-ghost">Borrar</button>

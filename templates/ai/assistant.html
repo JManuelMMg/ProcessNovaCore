@@ -15,7 +15,7 @@
 <section data-chat class="card flex h-[75vh] min-h-[28rem] flex-col overflow-hidden" aria-label="Conversación">
             <div id="chat-log" class="flex-1 space-y-3 overflow-y-auto p-4" role="log" aria-live="polite">
                 <div id="chat-start" class="py-6 text-center">
-                    <span class="mx-auto flex size-14 items-center justify-center rounded-2xl bg-brand-soft text-brand-700"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg></span>
+                    <img class="mx-auto" src="{% static 'img/nova.webp' %}" alt="" width="96" height="96">
                     <p class="mt-3 text-lg font-semibold">¿Qué quieres saber de tu negocio?</p>
                     <div class="mt-4 flex flex-wrap justify-center gap-2">
                         {% if can_analyze_inventory %}<button type="button" class="btn btn-secondary" data-ask="¿Qué productos tengo con poco stock?">¿Qué me falta surtir?</button>{% endif %}

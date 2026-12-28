@@ -19,11 +19,13 @@ class PartialsTests(TenantTestCase):
                      'people', 'truck', 'spark', 'mail', 'building', 'team', 'search', 'chat', 'x'):
             self.assertIn(f'id="i-{name}"', html)
 
-    def test_logo_has_twelve_drawn_paths_and_real_text(self):
+    def test_logo_has_the_emblem_and_real_text(self):
         html = render_to_string('partials/logo_mark.html', {'animate': True, 'variant': 'light'})
-        self.assertEqual(html.count('pathLength="1"'), 12)      # 2 mitades del hexágono + 10 circuitos
+        self.assertIn('img/nova.webp', html)
         self.assertIn('logo-draw', html)
         self.assertIn('logo-on-light', html)
+        dark = render_to_string('partials/logo_mark.html', {'variant': 'dark'})
+        self.assertIn('img/nova-oscuro.webp', dark)
         for text in ('Process', 'NovaCore', 'AxtarGet Development'):
             self.assertIn(text, html)
 
