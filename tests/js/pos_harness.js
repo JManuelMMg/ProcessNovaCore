@@ -603,6 +603,7 @@ function createResponse(body, { status = 200, type = 'basic', redirected = false
         body, status, type, redirected,
         ok: status >= 200 && status < 300,
         clone: () => response,
+        text: async () => String(body),
     };
     return response;
 }

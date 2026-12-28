@@ -48,5 +48,17 @@
     {% if user.is_authenticated and can.ai and request.resolver_match.namespace != 'ai_engine' %}{% include "partials/assistant_widget.html" %}{% endif %}
     <script src="/static/js/pn-ui.js"></script>
     <script>PN.init(window)</script>
+    {% if user.is_authenticated %}
+    <dialog id="install-help" class="card m-auto w-[calc(100vw-2rem)] max-w-sm p-4" aria-labelledby="install-help-title">
+      <h2 id="install-help-title" class="font-semibold">Instalar ProcessNova</h2>
+      <ol class="mt-2 list-decimal space-y-1 pl-5">
+        <li>Toca el botón <strong>Compartir</strong> del navegador.</li>
+        <li>Elige <strong>Agregar a inicio</strong>.</li>
+        <li>Toca <strong>Agregar</strong>.</li>
+      </ol>
+      <form method="dialog" class="mt-4"><button class="btn btn-primary w-full">Entendido</button></form>
+    </dialog>
+    <script src="{% static 'js/pn-install.js' %}"></script>
+    {% endif %}
 </body>
 </html>

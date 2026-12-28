@@ -1,4 +1,4 @@
-const CACHE_NAME = 'processnova-pos-v9';
+const CACHE_NAME = 'processnova-pos-v10';
 const POS_URL = '/sales/pos/';
 const OFFLINE_URLS = [
   POS_URL,
@@ -24,18 +24,31 @@ function isStorable(response) {
 }
 
 // Cada archivo se guarda por separado: que uno falle no deja sin los demás.
+async function store(cache, url) {
+  try {
+    // Otros dominios no siempre permiten CORS: se guardan como respuesta opaca.
+    const options = url.startsWith('http') ? { mode: 'no-cors' } : { cache: 'reload' };
+    const response = await fetch(new Request(url, options));
+    if (isStorable(response)) await cache.put(url, response);
+  } catch (error) {
+    console.warn('No se pudo guardar para uso sin conexión:', url, error);
+  }
+}
+
+// La hoja de estilos y las imágenes llevan un hash en producción: sus nombres salen de la caja.
+async function namedByRegister(cache) {
+  const page = await cache.match(POS_URL);
+  if (!page) return [];
+  const html = await page.clone().text();
+  const found = [...html.matchAll(/(?:href|src)="(\/static\/[^"]+)"/g)].map((match) => match[1]);
+  return [...new Set(found)].filter((url) => !OFFLINE_URLS.includes(url));
+}
+
 async function precache() {
   const cache = await caches.open(CACHE_NAME);
-  await Promise.all(OFFLINE_URLS.map(async (url) => {
-    try {
-      // Otros dominios no siempre permiten CORS: se guardan como respuesta opaca.
-      const options = url.startsWith('http') ? { mode: 'no-cors' } : { cache: 'reload' };
-      const response = await fetch(new Request(url, options));
-      if (isStorable(response)) await cache.put(url, response);
-    } catch (error) {
-      console.warn('No se pudo guardar para uso sin conexión:', url, error);
-    }
-  }));
+  await Promise.all(OFFLINE_URLS.map((url) => store(cache, url)));
+  const named = await namedByRegister(cache);
+  await Promise.all(named.map((url) => store(cache, url)));
 }
 
 self.addEventListener('install', (event) => {

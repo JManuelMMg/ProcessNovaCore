@@ -26,6 +26,9 @@
         {% if current_branch %}<p class="truncate text-rail-ink">Sucursal: {{ current_branch.name }}</p>{% endif %}
         {% if user_role_label %}<span class="pill">{{ user_role_label }}</span>{% endif %}
       </div>
+      <button type="button" data-install hidden class="side-link w-full text-left">
+        <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Instalar app
+      </button>
       <a href="{% url 'user_profile' %}" data-skeleton="formulario" class="side-link"{% if view_name == 'user_profile' %} aria-current="page"{% endif %}>
         <svg class="ic" aria-hidden="true"><use href="#i-user"/></svg><span class="truncate">{{ user.get_full_name|default:user.username }}</span>
       </a>
@@ -79,6 +82,9 @@
     </div>
     <div class="my-2 border-t border-line"></div>
 
+    <button type="button" data-install hidden class="menu-link w-full text-left">
+      <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Instalar app
+    </button>
     <a href="{% url 'user_profile' %}" data-skeleton="formulario" class="menu-link"{% if view_name == 'user_profile' %} aria-current="page"{% endif %}>
       <svg class="ic" aria-hidden="true"><use href="#i-user"/></svg><span class="truncate">{{ user.get_full_name|default:user.username }}</span>
     </a>

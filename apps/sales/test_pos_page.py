@@ -2030,7 +2030,7 @@ class PosKeypadTests(PageTestCase):
 
 
 class ServiceWorkerTests(SimpleTestCase):
-    CACHE = 'processnova-pos-v9'
+    CACHE = 'processnova-pos-v10'
     LOCAL = (
         '/sales/pos/', '/static/js/barcode-scanner.js',
         '/static/vendor/barcode-detector/ponyfill.js', '/static/vendor/barcode-detector/zxing_reader.wasm',
@@ -2061,6 +2061,26 @@ class ServiceWorkerTests(SimpleTestCase):
         # El CSS sale compilado de /static/: precachear el CDN era peso muerto y un punto de falla.
         source = SW_PATH.read_text(encoding='utf-8')
         self.assertNotIn('cdn.tailwindcss.com', source)
+
+    def test_precache_holds_every_static_file_the_register_names(self):
+        # En producción la hoja de estilos lleva un hash en el nombre: se lee de la propia página.
+        served = {url: {'body': 'x'} for url in (ORIGIN + path for path in self.LOCAL)}
+        served[ORIGIN + '/sales/pos/'] = {'body': (
+            '<link rel="stylesheet" href="/static/css/tailwind.abc123.css">'
+            '<img src="/static/img/nova-oscuro.def456.webp">'
+            '<a href="/inventory/">x</a>'
+        )}
+        named = ['/static/css/tailwind.abc123.css', '/static/img/nova-oscuro.def456.webp']
+        served.update({ORIGIN + path: {'body': 'x'} for path in named})
+
+        out = self.run_worker('''
+            await sw.install();
+            return [...sw.stores.values()].flatMap((rows) => [...rows.keys()]);
+        ''', routes=served)
+
+        for path in named:
+            self.assertIn(ORIGIN + path, out)
+        self.assertNotIn(ORIGIN + '/inventory/', out)
 
     def test_old_cache_is_removed(self):
         out = self.run_worker('''
@@ -2106,7 +2126,7 @@ class ServiceWorkerTests(SimpleTestCase):
             await sw.request('/sales/api/get-cart/', {mode: 'cors'});
             await sw.request('/sales/pos/', {mode: 'navigate'});
             return {
-                stored: [...sw.stores.get('processnova-pos-v9').keys()],
+                stored: [...sw.stores.get('processnova-pos-v10').keys()],
                 fonts: await sw.request('https://fonts.googleapis.com/css2', {}),
                 post: await sw.request('/sales/api/checkout/', {method: 'POST'}),
             };
