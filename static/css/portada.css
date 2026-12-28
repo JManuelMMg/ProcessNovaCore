@@ -77,7 +77,7 @@
   .soon { font-size:.85rem; color:var(--warn); }
   .soon b { display:inline-block; background:var(--warn-bg); border-radius:6px; padding:1px 8px; margin-right:6px; font-weight:600; }
 
-  .plans { display:grid; grid-template-columns:repeat(3,1fr); margin-top:36px; background:var(--surface); border-radius:16px; box-shadow:var(--lift); overflow:hidden; }
+  .plans { display:grid; grid-template-columns:repeat(4,1fr); margin-top:36px; background:var(--surface); border-radius:16px; box-shadow:var(--lift); overflow:hidden; }
   .plan { display:flex; flex-direction:column; padding:30px 28px; border-left:1px solid var(--line); }
   .plan:first-child { border-left:0; }
   .plan.pick { background:var(--soft); }

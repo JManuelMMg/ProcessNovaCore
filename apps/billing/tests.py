@@ -22,7 +22,8 @@ def today():
 class CatalogTests(SimpleTestCase):
     def test_precios_publicados(self):
         self.assertEqual([(p.monthly, p.founder, p.yearly) for p in plans.PLANS.values()],
-                         [(299, 199, 2990), (499, 399, 4990), (899, 699, 8990)])
+                         [(0, 0, 0), (299, 199, 2990), (499, 399, 4990), (899, 699, 8990)])
+        self.assertEqual([p.branches for p in plans.PLANS.values()], [4, 5, 10, 20])
 
     def test_sumar_meses_respeta_fin_de_mes(self):
         self.assertEqual(add_months(date(2027, 1, 31), 1), date(2027, 2, 28))
@@ -170,11 +171,17 @@ class LimitTests(PlanTestCase):
         self.client.post(reverse('users:user_deactivate', args=[third.pk]))
         self.assertFalse(Membership.objects.get(user=third).is_active)
 
-    def test_no_crea_segunda_sucursal(self):
-        self.client.post(reverse('users:branch_create'), {'name': 'Otra', 'is_active': 'on'})
-        self.assertEqual(Branch.objects.filter(organization=self.org).count(), 1)
+    def _fill_branches(self):
+        for number in range(2, 6):
+            Branch.objects.create(organization=self.org, name=f'S{number}')
+
+    def test_tiendita_no_crea_la_sexta_sucursal(self):
+        self._fill_branches()
+        self.client.post(reverse('users:branch_create'), {'name': 'Otra'})
+        self.assertEqual(Branch.objects.filter(organization=self.org).count(), 5)
 
     def test_no_reactiva_sucursal_por_encima_del_limite(self):
+        self._fill_branches()
         other = Branch.objects.create(organization=self.org, name='Otra', is_active=False)
         self.client.post(reverse('users:branch_edit', args=[other.pk]), {'name': 'Otra', 'is_active': 'on'})
         other.refresh_from_db()

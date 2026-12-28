@@ -72,6 +72,8 @@ class Subscription(models.Model):
 
     def status(self, today=None):
         today = today or timezone.localdate()
+        if self.plan == plans.FREE:
+            return ACTIVE
         if self.paid_until and today <= self.paid_until:
             return ACTIVE
         if self.trial_ends and today <= self.trial_ends:
@@ -104,6 +106,8 @@ class Subscription(models.Model):
         return self.plan_info.users
 
     def branch_limit(self):
+        if self.status() == TRIAL:
+            return plans.TRIAL_BRANCHES
         return self.plan_info.branches + self.extras_for(self.plan)
 
 

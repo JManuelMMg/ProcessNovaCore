@@ -29,7 +29,7 @@
 {% if subscription %}
 <div class="card p-6 mb-6">
     <h2 class="text-xl font-bold text-gray-800">Plan {{ subscription.plan_info.name }}</h2>
-    <p class="text-mute">{{ status_label }}{% if subscription.covered_until %} · cubierto hasta el {{ subscription.covered_until|date:"d/m/Y" }}{% endif %}{% if subscription.is_founder %} · precio de fundador{% endif %}</p>
+    <p class="text-mute">{{ status_label }}{% if subscription.covered_until and subscription.plan != 'gratis' %} · cubierto hasta el {{ subscription.covered_until|date:"d/m/Y" }}{% endif %}{% if subscription.is_founder %} · precio de fundador{% endif %}</p>
     <dl class="mt-4 grid gap-3 sm:grid-cols-3">
         <div><dt class="text-sm text-mute">Usuarios (con invitaciones)</dt><dd class="font-semibold">{{ users }}{% if user_limit %} de {{ user_limit }}{% else %} · sin límite{% endif %}</dd></div>
         <div><dt class="text-sm text-mute">Sucursales activas</dt><dd class="font-semibold">{{ branches }} de {{ branch_limit }}</dd></div>
@@ -38,7 +38,7 @@
 </div>
 {% endif %}
 
-<div class="grid gap-4 sm:grid-cols-3">
+<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
     {% for offer in offers %}
     <div class="card p-6">
         <h2 class="text-xl font-bold text-gray-800">{{ offer.plan.name }}</h2>
@@ -47,7 +47,14 @@
         {% if offer.founder %}<p class="text-sm font-semibold">Precio de fundador</p>{% endif %}
         <p class="text-sm mt-2">{{ offer.plan.summary }}</p>
         <ul class="mt-2 list-disc pl-5 text-sm text-mute">{% for bullet in offer.plan.bullets %}<li>{{ bullet }}</li>{% endfor %}</ul>
-        {% if enabled and offer.allowed %}
+        {% if offer.free %}
+        {% if can_use_free %}
+        <form method="post" action="{% url 'billing:free' %}" class="mt-4">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary">Usar el plan Gratis</button>
+        </form>
+        {% endif %}
+        {% elif enabled and offer.allowed %}
         <form method="post" action="{% url 'billing:pay' %}" class="mt-4 flex flex-wrap gap-2">
             {% csrf_token %}
             <input type="hidden" name="plan" value="{{ offer.plan.key }}">

@@ -61,7 +61,8 @@ def _offers(subscription):
     founder = services.gets_founder_price(subscription)
     return [{
         'plan': plan,
-        'founder': founder,
+        'free': plan.key == plans.FREE,
+        'founder': founder and plan.key != plans.FREE,
         'monthly': services.amount_for(subscription, plan.key, Subscription.MONTHLY, founder),
         'yearly': services.amount_for(subscription, plan.key, Subscription.YEARLY, founder),
         'allowed': services.can_change_to(subscription, plan.key),
@@ -82,6 +83,7 @@ def plan(request):
         'selected': payments.filter(pk=selected).first() if selected.isdecimal() else None,
         'enabled': payments_enabled(),
         'team_email': TEAM_EMAIL,
+        'can_use_free': not services.free_plan_problem(subscription),
     }
     if subscription:
         status = subscription.status()
@@ -104,7 +106,7 @@ def pay(request):
     amount = None
     if key == 'prueba' and request.user.is_superuser:
         amount, period = TEST_AMOUNT, Subscription.MONTHLY
-    elif key in plans.PLANS and period in dict(Subscription.PERIODS):
+    elif key in plans.PLANS and key != plans.FREE and period in dict(Subscription.PERIODS):
         if not services.can_change_to(subscription, key):
             messages.error(request, 'Para cambiar de plan antes de que termine lo pagado, escríbenos.')
             return redirect('billing:plan')
@@ -119,6 +121,17 @@ def pay(request):
         messages.error(request, 'No se pudo crear el link de pago. Intenta de nuevo.')
         return redirect('billing:plan')
     return redirect(_plan_url(payment))
+
+
+@require_POST
+@plan_admin
+def free(request):
+    problem = services.use_free_plan(request.organization)
+    if problem:
+        messages.error(request, problem)
+    else:
+        messages.success(request, 'Listo: tu negocio está en el plan Gratis.')
+    return redirect('billing:plan')
 
 
 @require_POST

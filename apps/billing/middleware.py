@@ -20,7 +20,7 @@ READONLY_ALLOWED = {
     'login', 'logout', 'register', 'password_change', 'password_reset', 'password_reset_confirm',
     'username_recovery', 'users:branch_switch', 'sales:api_switch_branch', 'sales:api_sync_offline',
     # Una cuenta vencida tiene que poder pagar y cancelar.
-    'billing:pay', 'billing:check', 'users:subscription',
+    'billing:pay', 'billing:check', 'billing:free', 'users:subscription',
 }
 SAFE_METHODS = ('GET', 'HEAD', 'OPTIONS')
 

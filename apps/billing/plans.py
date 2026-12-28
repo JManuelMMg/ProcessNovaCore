@@ -13,6 +13,10 @@ FOUNDER_MONTHS = 12
 EXTRA_BRANCH_PRICE = 199
 AI_QUESTIONS_PER_MONTH = 300
 INSTALLATION_FROM = 2500
+# Plan sin costo y sin vencimiento.
+FREE = 'gratis'
+# Sucursales durante la prueba, sea cual sea el plan.
+TRIAL_BRANCHES = 5
 
 # Funciones que no trae todo plan. Caja, inventario e historial de ventas vienen en todos.
 FEATURES = {
@@ -50,20 +54,25 @@ class Plan:
 
 
 PLANS = {plan.key: plan for plan in (
-    Plan('tiendita', 'Tiendita', 299, 199, 2, 1, frozenset(), 'WhatsApp en 48 horas hábiles',
-         '1 sucursal y 2 usuarios', (
+    Plan(FREE, 'Gratis', 0, 0, 2, 4, frozenset(), 'correo',
+         'La central y 3 sucursales, 2 usuarios', (
              'Caja: por pieza, kilo o monto, también sin internet',
              'Inventario e historial de ventas',
          )),
-    Plan('negocio', 'Negocio', 499, 399, 5, 1, _NEGOCIO, 'WhatsApp en 24 horas hábiles',
-         '1 sucursal y 5 usuarios', (
+    Plan('tiendita', 'Tiendita', 299, 199, 2, 5, frozenset(), 'WhatsApp en 48 horas hábiles',
+         '5 sucursales y 2 usuarios', (
+             'Caja: por pieza, kilo o monto, también sin internet',
+             'Inventario e historial de ventas',
+         )),
+    Plan('negocio', 'Negocio', 499, 399, 5, 10, _NEGOCIO, 'WhatsApp en 24 horas hábiles',
+         '10 sucursales y 5 usuarios', (
              'Todo lo de Tiendita',
              'Compras y proveedores',
              'Clientes',
              'Gastos e ingresos',
          ), recommended=True),
-    Plan('sucursales', 'Sucursales', 899, 699, None, 3, frozenset(FEATURES), 'WhatsApp el mismo día hábil',
-         f'3 sucursales (extra: ${EXTRA_BRANCH_PRICE} al mes) y usuarios sin límite', (
+    Plan('sucursales', 'Sucursales', 899, 699, None, 20, frozenset(FEATURES), 'WhatsApp el mismo día hábil',
+         f'20 sucursales (extra: ${EXTRA_BRANCH_PRICE} al mes) y usuarios sin límite', (
              'Todo lo de Negocio',
              f'Asistente IA ({AI_QUESTIONS_PER_MONTH} preguntas al mes)',
              'Pedidos, envíos, rutas y paqueterías',

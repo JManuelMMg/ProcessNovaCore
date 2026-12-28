@@ -69,7 +69,36 @@ def amount_for(subscription, plan_key, period, founder):
 
 def can_change_to(subscription, plan_key):
     """Con un periodo pagado corriendo solo se renueva el mismo plan: cambiarlo lo hace el equipo."""
-    return not subscription or subscription.status() != ACTIVE or subscription.plan == plan_key
+    return (not subscription or subscription.plan in (plan_key, plans.FREE)
+            or subscription.status() != ACTIVE)
+
+
+def free_plan_problem(subscription):
+    """Por qué no puede pasar al plan gratis; cadena vacía si puede."""
+    if not subscription or subscription.plan == plans.FREE:
+        return 'Ese cambio no aplica a tu cuenta.'
+    if subscription.status() == ACTIVE:
+        return 'Puedes pasar al plan Gratis cuando termine lo que ya pagaste.'
+    free = plans.PLANS[plans.FREE]
+    organization = subscription.organization
+    if (seats_used(organization) > free.users
+            or Branch.objects.filter(organization=organization, is_active=True).count() > free.branches):
+        return f'El plan Gratis admite {free.users} usuarios y {free.branches} sucursales: desactiva los que sobran.'
+    return ''
+
+
+@transaction.atomic
+def use_free_plan(organization):
+    """Deja al negocio en el plan gratis. Devuelve el motivo si no se pudo."""
+    subscription = Subscription.objects.select_for_update().filter(organization=organization).first()
+    problem = free_plan_problem(subscription)
+    if not problem:
+        if subscription.founder_since:
+            subscription.founder_lost = True
+        subscription.plan = plans.FREE
+        subscription.trial_ends = subscription.cancelled_at = None
+        subscription.save(update_fields=['plan', 'trial_ends', 'cancelled_at', 'founder_lost', 'updated_at'])
+    return problem
 
 
 def _same_amount(reported, expected: Decimal) -> bool:

@@ -57,7 +57,7 @@
         <div>
           <article class="step"><time>8:00</time><h3>Abres la caja</h3><p>Cobras por pieza, por kilo o por monto. Si se cae el internet, la venta se guarda en el equipo y se sincroniza después.</p><div class="screen"><h4>Venta en curso</h4><p class="row"><span>Huevo, 0.476 kg</span><b>$20.00</b></p><p class="row"><span>Refresco, 2 piezas</span><b>$36.00</b></p><p class="row"><span>Queso panela, 0.250 kg</span><b>$40.00</b></p><p class="row"><span>Total</span><b>$96.00</b></p><small class="sample">Datos de ejemplo</small></div></article>
           <article class="step"><time>12:00</time><h3>Te avisa lo que se acaba</h3><p>Revisas existencias y, desde el plan Negocio, mandas el pedido a tu proveedor por WhatsApp.</p><div class="screen"><h4>Por surtir</h4><p class="row"><span>Frijol negro</span><b>Quedan 3 kg</b></p><p class="row"><span>Azúcar</span><b>Quedan 2 kg</b></p><p class="row"><span>Aceite 1 L</span><b>Quedan 4</b></p><p class="row"><span>Pedido</span><b>Enviar</b></p><small class="sample">Datos de ejemplo</small></div></article>
-          <article class="step"><time>17:00</time><h3>Ves cómo va cada sucursal</h3><p>Con el plan Sucursales, cada una lleva sus ventas y existencias desde la misma cuenta.</p><div class="screen"><h4>Ventas de hoy</h4><p class="row"><span>Centro</span><b>$4,280</b></p><p class="row"><span>Mercado</span><b>$3,115</b></p><p class="row"><span>San José</span><b>$1,960</b></p><p class="row"><span>Total</span><b>$9,355</b></p><small class="sample">Datos de ejemplo</small></div></article>
+          <article class="step"><time>17:00</time><h3>Ves cómo va cada sucursal</h3><p>Cada una lleva sus ventas y existencias desde la misma cuenta.</p><div class="screen"><h4>Ventas de hoy</h4><p class="row"><span>Centro</span><b>$4,280</b></p><p class="row"><span>Mercado</span><b>$3,115</b></p><p class="row"><span>San José</span><b>$1,960</b></p><p class="row"><span>Total</span><b>$9,355</b></p><small class="sample">Datos de ejemplo</small></div></article>
           <article class="step"><time>21:00</time><h3>Cierras con cuentas claras</h3><p>Ventas del día, compras y gastos anotados, sin libreta.</p><div class="screen"><h4>Resumen del día</h4><p class="row"><span>Ventas</span><b>$9,355</b></p><p class="row"><span>Compras</span><b>$3,200</b></p><p class="row"><span>Gastos</span><b>$640</b></p><p class="row"><span>Te quedan</span><b>$5,515</b></p><small class="sample">Datos de ejemplo</small></div></article>
         </div>
         <div class="stage" aria-hidden="true">
@@ -101,10 +101,10 @@
           <h3>{{ plan.name }}{% if plan.recommended %} <span class="tag">Recomendado</span>{% endif %}</h3>
           <div class="price by-month">${{ plan.monthly }}<small>MXN al mes</small></div>
           <div class="price by-year">${{ plan.yearly|floatformat:"0g" }}<small>MXN al año</small></div>
-          {% if founder_left %}<p class="founder"><b>Precio de fundador:</b> <span class="by-month">${{ plan.founder }} al mes</span><span class="by-year">${{ plan.founder_yearly|floatformat:"0g" }} al año</span></p>{% endif %}
+          {% if founder_left and plan.monthly %}<p class="founder"><b>Precio de fundador:</b> <span class="by-month">${{ plan.founder }} al mes</span><span class="by-year">${{ plan.founder_yearly|floatformat:"0g" }} al año</span></p>{% endif %}
           <p>{{ plan.summary }}</p>
           <ul>{% for bullet in plan.bullets %}<li>{{ bullet }}</li>{% endfor %}<li>Soporte por {{ plan.support }}</li></ul>
-          <a class="btn {% if plan.recommended %}btn-main{% else %}btn-line{% endif %}" href="{% url 'register' %}">Probar {{ trial_days }} días</a>
+          <a class="btn {% if plan.recommended %}btn-main{% else %}btn-line{% endif %}" href="{% url 'register' %}">{% if plan.monthly %}Probar {{ trial_days }} días{% else %}Empezar gratis{% endif %}</a>
         </div>
         {% endfor %}
       </div>
