@@ -6,6 +6,8 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
+    # `organization` de Sale, SaleItem y SalesPayment ya la crea 0001_initial: aquí solo cambia su
+    # related_name (sin SQL). El archivo conserva su nombre: las bases migradas lo tienen registrado.
 
     dependencies = [
         ('sales', '0001_initial'),
@@ -14,23 +16,20 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.AddField(
+        migrations.AlterField(
             model_name='sale',
             name='organization',
-            field=models.ForeignKey(default=1, on_delete=django.db.models.deletion.CASCADE, related_name='%(class)s_set', to='users.organization'),
-            preserve_default=False,
+            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='%(class)s_set', to='users.organization'),
         ),
-        migrations.AddField(
+        migrations.AlterField(
             model_name='saleitem',
             name='organization',
-            field=models.ForeignKey(default=1, on_delete=django.db.models.deletion.CASCADE, related_name='%(class)s_set', to='users.organization'),
-            preserve_default=False,
+            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='%(class)s_set', to='users.organization'),
         ),
-        migrations.AddField(
+        migrations.AlterField(
             model_name='salespayment',
             name='organization',
-            field=models.ForeignKey(default=1, on_delete=django.db.models.deletion.CASCADE, related_name='%(class)s_set', to='users.organization'),
-            preserve_default=False,
+            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='%(class)s_set', to='users.organization'),
         ),
         migrations.AlterField(
             model_name='sale',

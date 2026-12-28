@@ -73,6 +73,23 @@ class MigrationStructureTests(SimpleTestCase):
         ):
             self.assertIn(node, plan)
 
+    def test_no_add_field_of_a_column_that_already_exists(self):
+        """PostgreSQL rechaza la columna repetida; SQLite reconstruye la tabla y lo oculta."""
+        loader = MigrationLoader(None)
+        plan = []
+        for leaf in loader.graph.leaf_nodes():
+            plan += [node for node in loader.graph.forwards_plan(leaf) if node not in plan]
+
+        state = loader.project_state(nodes=[], at_end=False)
+        duplicated = []
+        for app, name in plan:
+            for op in loader.graph.nodes[app, name].operations:
+                if isinstance(op, migrations.AddField):
+                    if op.name in state.models[app, op.model_name_lower].fields:
+                        duplicated.append(f'{app}.{name}: {op.model_name}.{op.name}')
+                op.state_forwards(app, state)
+        self.assertEqual(duplicated, [])
+
 
 class BaseQuantityMigrationTests(MigrationTestCase):
     def test_existing_sale_lines_get_base_quantity(self):
