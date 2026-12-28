@@ -24,6 +24,10 @@
 <a href="{% url 'crm:customer_list' %}" data-skeleton="lista" class="{{ link }}"{% if namespace == 'crm' %} aria-current="page"{% endif %}>
   <svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>Clientes
 </a>
+{% elif can.credit %}
+<a href="{% url 'crm:debt_list' %}" data-skeleton="tabla" class="{{ link }}"{% if view_name == 'crm:debt_list' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>Fiado
+</a>
 {% endif %}
 
 {% if can.inventory_view or can.purchases or can.logistics %}<p class="{{ heading }}">Productos</p>{% endif %}

@@ -31,6 +31,10 @@ def _crm(view):
     return login_required(tenant_required(permission_required('crm')(view)))
 
 
+def _credit(view):
+    return login_required(tenant_required(permission_required('credit')(view)))
+
+
 def _url(name, scope, **params):
     """La dirección de una pestaña conservando la sucursal elegida."""
     params = {key: value for key, value in params.items() if value not in ('', None)}
@@ -201,7 +205,7 @@ def customer_note(request, pk):
     return redirect('crm:customer_detail', pk=customer.pk)
 
 
-@_crm
+@_credit
 def debt_list(request):
     scope = services.Scope.from_request(request)
     owed = dict(CreditEntry.objects.for_org(scope.organization).values_list('customer')
@@ -211,10 +215,11 @@ def debt_list(request):
                      key=lambda pair: pair[0], reverse=True)
     return render(request, 'crm/debt_list.html', _context(
         scope, 'debt', rows, debtors=debtors,
-        total=sum((amount for amount, _ in debtors if amount > 0), Decimal('0'))))
+        total=sum((amount for amount, _ in debtors if amount > 0), Decimal('0')),
+        methods=credit.METHODS))
 
 
-@_crm
+@_credit
 @require_POST
 def customer_payment(request, pk):
     """Abono a lo fiado."""
@@ -234,6 +239,9 @@ def customer_payment(request, pk):
             messages.error(request, f'No se anotó el abono. {error}')
         else:
             messages.success(request, f'Abono de ${amount:,.2f} anotado.')
+    # La ficha es parte de Clientes: sin ese módulo se regresa a la lista de deudas.
+    if not has_permission(request.user, 'crm'):
+        return redirect('crm:debt_list')
     return redirect('crm:customer_detail', pk=customer.pk)
 
 

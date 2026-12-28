@@ -13,8 +13,8 @@ NAMESPACE_FEATURES = {
     'purchases': 'purchases', 'crm': 'customers', 'finance': 'finance',
     'ai_engine': 'ai', 'logistics': 'logistics', 'hr': 'hr',
 }
-# La caja busca clientes en todos los planes.
-OPEN_VIEWS = {'crm:api_customer_search'}
+# La caja busca clientes, fía y cobra lo fiado en todos los planes.
+OPEN_VIEWS = {'crm:api_customer_search', 'crm:debt_list', 'crm:customer_payment'}
 # Escrituras que siguen permitidas en solo lectura. La venta sin conexión se revisa en su vista.
 READONLY_ALLOWED = {
     'login', 'logout', 'register', 'password_change', 'password_reset', 'password_reset_confirm',

@@ -2,18 +2,32 @@
 {% load money %}
 {% block title %}Clientes - Fiado{% endblock %}
 {% block content %}
+{% if can.crm %}
 {% include 'crm/_head.html' %}
+{% else %}
+<div class="page-head"><div><h1 class="page-title">Fiado</h1><p class="page-sub">Quién te debe y cuánto.</p></div></div>
+{% endif %}
 <div class="card overflow-x-auto">
     {% if debtors %}
     <p class="px-4 py-3 text-lg font-bold">Te deben {{ total|money }}</p>
     <table class="tabla">
-        <thead><tr><th>Cliente</th><th>Celular</th><th class="num">Saldo</th></tr></thead>
+        <thead><tr><th>Cliente</th><th>Celular</th><th class="num">Saldo</th>{% if not can.crm %}<th>Abonar</th>{% endif %}</tr></thead>
         <tbody>
             {% for amount, customer in debtors %}
             <tr>
-                <td data-th="Cliente"><a href="{% url 'crm:customer_detail' customer.pk %}" class="row-link" data-skeleton="detalle">{{ customer.name }}</a></td>
+                <td data-th="Cliente">{% if can.crm %}<a href="{% url 'crm:customer_detail' customer.pk %}" class="row-link" data-skeleton="detalle">{{ customer.name }}</a>{% else %}{{ customer.name }}{% endif %}</td>
                 <td data-th="Celular">{{ customer.phone|default:"—" }}</td>
                 <td data-th="Saldo" class="num">{% if amount < 0 %}<span class="pill">A favor {{ amount|money|cut:"−" }}</span>{% else %}{{ amount|money }}{% endif %}</td>
+                {% if not can.crm %}
+                <td data-th="Abonar">{% if amount > 0 %}
+                    <form method="post" action="{% url 'crm:customer_payment' customer.pk %}" class="flex flex-wrap gap-2" data-single>
+                        {% csrf_token %}
+                        <input name="amount" class="field w-28" inputmode="decimal" required autocomplete="off" aria-label="Cuánto abona {{ customer.name }}">
+                        <select name="method" class="field w-auto" aria-label="Cómo paga">{% for value, label in methods %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+                        <button type="submit" class="btn btn-secondary">Abonar</button>
+                    </form>
+                {% endif %}</td>
+                {% endif %}
             </tr>
             {% endfor %}
         </tbody>

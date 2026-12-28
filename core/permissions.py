@@ -21,6 +21,8 @@ MODULE_PERMISSIONS = {
     'inventory_edit': [ROLE_ADMIN, ROLE_BRANCH_MANAGER],
     'sales_history': [ROLE_ADMIN, ROLE_BRANCH_MANAGER],
     'crm': [ROLE_ADMIN, ROLE_BRANCH_MANAGER, ROLE_EMPLOYEE],
+    # Lo fiado en la caja se cobra en todos los planes, aunque no traigan Clientes.
+    'credit': [ROLE_ADMIN, ROLE_BRANCH_MANAGER, ROLE_EMPLOYEE],
     # Cuánto compra cada cliente, y eliminar clientes: el empleado de caja no.
     'crm_amounts': [ROLE_ADMIN, ROLE_BRANCH_MANAGER],
     'crm_delete': [ROLE_ADMIN, ROLE_BRANCH_MANAGER],
