@@ -18,12 +18,13 @@ from core.permissions import has_permission, permission_required, tenant_require
 from .cart import build_line, change_quantity, check_available, resolve_code, unit_price_for
 from .models import Sale, SaleItem, SalesPayment
 from .pricing import CENT, MAX_MONEY
+from . import returns
 from apps.inventory.models import Product, ProductPresentation, Stock
 from apps.inventory.services import StockError, lock_stock, move_stock
 from apps.inventory.units import (
     MAX_QUANTITY, THOUSANDTH, UNIT_CHOICES, QuantityError, format_quantity,
 )
-from apps.crm import credit, services as crm
+from apps.crm import credit, loyalty, services as crm
 from apps.sales import register
 from apps.crm.models import Customer
 from apps.finance.models import Income
@@ -600,11 +601,11 @@ def api_scan_product(request):
             'id': product.id,
             'presentation_id': presentation.id if presentation else None,
             'name': product.name,
-            'price': float(product.price),
+            'price': float(product.sale_price),
             'sku': product.sku,
             'barcode': product.barcode,
             'stock': float(stock.quantity) if stock else 0,
-            'retail_price': float(product.price),
+            'retail_price': float(product.sale_price),
             'wholesale_price': float(unit_price_for(product, None, 'wholesale')),
         }
     })
@@ -658,7 +659,7 @@ def api_products_cache(request):
             'name': p.name,
             'sku': p.sku,
             'barcode': p.barcode or '',
-            'price': float(p.price),
+            'price': float(p.sale_price),
             'category_id': p.category_id,
             'stock': float(stock_map.get(p.id, 0)),
             'tax_rate': float(p.tax_rate),
@@ -940,6 +941,7 @@ def sale_detail(request, pk):
         'payments': payments,
         'refunds': refunds,
         'can_cancel': can_cancel,
+        'can_return': request.user_role in ('admin_central', 'branch_manager') and returns.can_return(sale),
         'sale_notes': _visible_notes(sale.notes),
     })
 
@@ -988,11 +990,13 @@ def sale_cancel(request, pk):
         stock = stocks.order_by('pk').first()
         if stock:
             move_stock(
-                stock, 'return', item.base_quantity,
+                stock, 'return',
+                item.base_quantity - (item.returned_quantity * item.unit_factor).quantize(Decimal('0.001')),
                 user=request.user, reference=f'Cancelación venta #{sale.number}',
             )
     sale.status = 'cancelled'
     sale.save()
+    loyalty.adjust_for_return(sale, sale.refunds.aggregate(Sum('amount'))['amount__sum'] or 0, sale.total)
     register.record_cancel(sale, request.user)
     credit.cancel_sale(sale, request.user)
     # Contraasiento: el ingreso original se conserva para auditoría.
@@ -1138,4 +1142,45 @@ def api_sales_stats(request):
             {**row, 'total_quantity': float(row['total_quantity'])} for row in top_products
         ],
         'daily_sales': daily_sales
+    })
+
+
+@login_required
+@tenant_required
+@permission_required('sales_history')
+@require_POST
+def sale_return(request, pk):
+    with transaction.atomic():
+        sale = get_object_or_404(_sales_qs(request).select_for_update(of=('self',)), pk=pk)
+        wanted = {int(key[4:]): value for key, value in request.POST.items()
+                  if key.startswith('qty_') and key[4:].isdecimal()}
+        method = request.POST.get('method')
+        if method not in ('cash', 'card_debit', 'card_credit', 'transfer'):
+            method = 'cash'
+        reason = ' '.join(request.POST.get('reason', '').split())[:300] or 'Devolución'
+        try:
+            with transaction.atomic():
+                refund = returns.give_back(sale, wanted, method=method, reason=reason, user=request.user)
+        except returns.ReturnError as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(request, f'Devolución registrada por ${refund.amount:,.2f}.')
+    return redirect('sales:sale_detail', pk=pk)
+
+
+@login_required
+@tenant_required
+@permission_required('pos')
+@require_GET
+def quote(request):
+    """La cotización del carrito actual, para imprimir o mandar. No aparta mercancía."""
+    sale = _draft_sale(request)
+    items = list(sale.items.select_related('product').order_by('id')) if sale else []
+    if not items:
+        messages.error(request, 'Agrega productos a la caja para cotizarlos.')
+        return redirect('sales:pos')
+    return render(request, 'sales/quote.html', {
+        'sale': sale, 'items': items, 'organization': request.organization,
+        'branch': request.branch, 'today': timezone.localdate(),
+        'valid_until': timezone.localdate() + timedelta(days=7),
     })

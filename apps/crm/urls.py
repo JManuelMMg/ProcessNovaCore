@@ -1,7 +1,7 @@
 from django.urls import path, reverse_lazy
 from django.views.generic import RedirectView
 
-from . import views
+from . import loyalty_views, views
 
 app_name = 'crm'
 
@@ -13,6 +13,8 @@ def _to(name):
 urlpatterns = [
     path('', views.customer_list, name='customer_list'),
     path('sin-venir/', views.gone_list, name='gone_list'),
+    path('puntos/', loyalty_views.points, name='points'),
+    path('customers/<int:pk>/canjear/', loyalty_views.redeem, name='redeem'),
     path('fiado/', views.debt_list, name='debt_list'),
     path('segments/', views.segment_list, name='segment_list'),
     path('customers/new/', views.customer_create, name='customer_create'),

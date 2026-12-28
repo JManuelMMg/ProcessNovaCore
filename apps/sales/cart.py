@@ -62,7 +62,7 @@ def unit_price_for(product, presentation, sale_type) -> Decimal:
         price = presentation.price
     else:
         factor = presentation.factor if presentation is not None else Decimal('1')
-        price = factor * product.price
+        price = factor * product.sale_price
         if sale_type == 'wholesale':
             price *= Decimal('1') - WHOLESALE_DISCOUNT_RATE
     return price.quantize(CENT, rounding=ROUND_HALF_UP)

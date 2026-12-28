@@ -28,12 +28,13 @@ def record_sale(sale, collected):
 
 def record_cancel(sale, user):
     """Devuelve lo que esa venta metió a la caja."""
-    moves = list(sale.cash_moves.values_list('method').annotate(total=Sum('amount')))
-    if not moves:  # Venta anterior a la caja: se toma de su pago.
+    moves = dict(sale.cash_moves.values_list('method').annotate(total=Sum('amount')))
+    if not sale.cash_moves.filter(kind='sale').exists():  # Venta anterior a la caja: se toma de su pago.
         payment = sale.payments.first()
         collected = sale.total - sale.credit_amount
-        moves = [(payment.method, collected)] if payment and collected > 0 else []
-    for method, total in moves:
+        if payment and collected > 0:
+            moves[payment.method] = moves.get(payment.method, ZERO) + collected
+    for method, total in moves.items():
         add_move(sale.organization, sale.branch, 'cancel', method, -total, user,
                  sale=sale, note=f'Venta {sale.number}')
 

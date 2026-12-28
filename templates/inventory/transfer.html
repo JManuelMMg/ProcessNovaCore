@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% load money quantities %}
+{% block title %}Traspasos{% endblock %}
+{% block content %}
+<a href="{% url 'inventory:product_list' %}" class="back-link" data-skeleton="tabla"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Inventario</a>
+<div class="page-head"><div><h1 class="page-title">Traspasos</h1><p class="page-sub">Pasa mercancía de una sucursal a otra.</p></div></div>
+
+<form method="post" class="card mb-4 max-w-xl space-y-4 p-5" data-single>
+    {% csrf_token %}
+    <div><label class="label" for="origin">Sale de</label>
+        <select id="origin" name="origin" class="field" required><option value="">Elige…</option>
+        {% for item in origins %}<option value="{{ item.pk }}">{{ item.name }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="target">Llega a</label>
+        <select id="target" name="target" class="field" required><option value="">Elige…</option>
+        {% for item in branches %}<option value="{{ item.pk }}">{{ item.name }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="product">Producto</label>
+        <select id="product" name="product" class="field" required><option value="">Elige…</option>
+        {% for item in products %}<option value="{{ item.pk }}">{{ item.name }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="quantity">Cantidad (en la unidad del producto)</label>
+    <input id="quantity" name="quantity" class="field" inputmode="decimal" required></div>
+    <button type="submit" class="btn btn-primary w-full">Pasar</button>
+</form>
+{% if recent %}
+<div class="card overflow-x-auto"><h2 class="card-title px-4 py-3">Traspasos recientes</h2>
+<table class="tabla"><thead><tr><th>Fecha</th><th>Producto</th><th>Cantidad</th><th>Movimiento</th></tr></thead><tbody>
+{% for move in recent %}<tr><td data-th="Fecha">{{ move.created_at|date:"d/m/Y H:i" }}</td><td data-th="Producto">{{ move.product.name }}</td><td data-th="Cantidad">{{ move.quantity|qty }}</td><td data-th="Movimiento">{{ move.reference }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+{% endblock %}

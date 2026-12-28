@@ -219,6 +219,8 @@ class Sale(TenantAwareModel):
             # Las compras del cliente salen de sus ventas: ya no se anota una nota por cada una.
             if self.customer:
                 self.customer.calculate_lifetime_value()
+                from apps.crm import loyalty
+                loyalty.earn(self)
             
             # Lo fiado no es dinero que haya entrado: su ingreso se anota con cada abono.
             collected = self.total - self.credit_amount

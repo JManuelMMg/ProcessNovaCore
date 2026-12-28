@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% load money quantities %}
+{% block title %}Caducidades{% endblock %}
+{% block content %}
+<a href="{% url 'inventory:product_list' %}" class="back-link" data-skeleton="tabla"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Inventario</a>
+<div class="page-head"><div><h1 class="page-title">Caducidades</h1><p class="page-sub">Anota lo que caduca y revisa lo que está por vencer. No cambia las existencias.</p></div></div>
+
+{% if branch %}
+<form method="post" class="card mb-4 max-w-xl space-y-4 p-5" data-single>
+    {% csrf_token %}
+    <p class="page-sub">Sucursal: {{ branch.name }}</p>
+    <div><label class="label" for="product">Producto</label>
+        <select id="product" name="product" class="field" required><option value="">Elige…</option>
+        {% for item in products %}<option value="{{ item.pk }}">{{ item.name }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="quantity">Cantidad</label><input id="quantity" name="quantity" class="field" inputmode="decimal" required></div>
+    <div><label class="label" for="expiry_date">Caduca el</label><input id="expiry_date" type="date" name="expiry_date" class="field" required></div>
+    <div><label class="label" for="batch_number">Lote (opcional)</label><input id="batch_number" name="batch_number" class="field" maxlength="80"></div>
+    <button type="submit" class="btn btn-primary w-full">Anotar</button>
+</form>
+{% endif %}
+<div class="card overflow-x-auto"><table class="tabla">
+<thead><tr><th>Caduca</th><th>Producto</th><th>Cantidad</th><th>Sucursal</th><th></th></tr></thead><tbody>
+{% for lot in lots %}<tr>
+<td data-th="Caduca">{{ lot.expiry_date|date:"d/m/Y" }} {% if lot.expiry_date < today %}<span class="pill pill-err">Vencido</span>{% elif lot.expiry_date <= soon %}<span class="pill pill-err">Pronto</span>{% endif %}</td>
+<td data-th="Producto">{{ lot.product.name }}</td><td data-th="Cantidad">{{ lot.quantity|qty }}</td><td data-th="Sucursal">{{ lot.stock.branch.name }}</td>
+<td><form method="post" action="{% url 'inventory:expiry_remove' lot.pk %}">{% csrf_token %}<button type="submit" class="btn btn-ghost">Quitar</button></form></td>
+</tr>{% empty %}<tr><td colspan="5">Todavía no anotas ninguna caducidad.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

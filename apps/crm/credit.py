@@ -44,10 +44,12 @@ def charge(sale, user):
 
 def cancel_sale(sale, user):
     """Quita de la deuda lo que se fió en esa venta; lo ya abonado queda a su favor."""
-    for entry in CreditEntry.objects.filter(sale=sale, kind='charge'):
+    entries = CreditEntry.objects.filter(sale=sale)
+    pending = entries.aggregate(total=Sum('amount'))['total'] or Decimal('0')
+    if pending:
         CreditEntry.objects.create(
-            organization=sale.organization, customer=entry.customer, sale=sale, branch=sale.branch,
-            kind='cancel', amount=-entry.amount, created_by=user)
+            organization=sale.organization, customer=entries.first().customer, sale=sale,
+            branch=sale.branch, kind='cancel', amount=-pending, created_by=user)
 
 
 def pay(customer, amount, method, branch, user):

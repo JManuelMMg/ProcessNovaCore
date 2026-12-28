@@ -1,0 +1,26 @@
+{% load money quantities static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cotización · {{ organization.name }}</title>
+  <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
+</head>
+<body class="mx-auto max-w-2xl p-6">
+  <h1 class="text-xl font-bold">{{ organization.name }}</h1>
+  <p>Cotización del {{ today|date:"d/m/Y" }} · vigente hasta el {{ valid_until|date:"d/m/Y" }}{% if branch %} · {{ branch.name }}{% endif %}</p>
+  <table class="mt-4 w-full text-sm">
+    <thead><tr class="border-b"><th class="text-left">Producto</th><th class="text-right">Cantidad</th><th class="text-right">Precio</th><th class="text-right">Importe</th></tr></thead>
+    <tbody>
+      {% for item in items %}<tr class="border-b"><td>{{ item.product.name }}</td><td class="text-right">{{ item.quantity|qty }} {{ item.unit_label }}</td><td class="text-right">{{ item.unit_price|money }}</td><td class="text-right">{{ item.total|money }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <p class="mt-3 text-right text-lg font-bold">Total {{ sale.total|money }}</p>
+  <p class="mt-4 text-sm">Precios con impuestos. Sujeta a existencias.</p>
+  <p class="mt-4 flex gap-3 print:hidden">
+    <button type="button" id="print" class="min-h-11 rounded-lg border px-4 font-semibold">Imprimir o guardar PDF</button>
+    <a href="{% url 'sales:pos' %}" class="min-h-11 rounded-lg border px-4 py-2 font-semibold">Volver a la caja</a>
+  </p>
+  <script src="{% static 'js/quote.js' %}"></script>
+</body>
+</html>

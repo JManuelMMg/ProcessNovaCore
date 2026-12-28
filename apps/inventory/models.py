@@ -1,3 +1,4 @@
+from django.utils import timezone
 import random
 import string
 from decimal import ROUND_HALF_UP, Decimal
@@ -73,6 +74,9 @@ class Product(TenantAwareModel):
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, related_name='products')
     base_unit = models.CharField(max_length=10, choices=UNIT_CHOICES, default='pza')
     price = models.DecimalField(max_digits=12, decimal_places=2)
+    promo_percent = models.DecimalField('descuento de promoción (%)', max_digits=4, decimal_places=1,
+                                        null=True, blank=True)
+    promo_until = models.DateField('promoción hasta', null=True, blank=True)
     cost = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     weight = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True, help_text='Peso en kg')
     dimensions = models.CharField(max_length=100, blank=True, help_text='Alto x Ancho x Profundo (cm)')
@@ -97,6 +101,14 @@ class Product(TenantAwareModel):
     @property
     def unit(self) -> Unit:
         return UNITS[self.base_unit]
+
+    @property
+    def sale_price(self):
+        """El precio de hoy: el de lista, o con el descuento de la promoción vigente."""
+        if not self.promo_percent or not self.promo_until or self.promo_until < timezone.localdate():
+            return self.price
+        price = self.price * (Decimal('100') - self.promo_percent) / Decimal('100')
+        return price.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
     @property
     def effective_tax_rate(self):

@@ -16,6 +16,7 @@
         <div class="border-b border-slate-200 px-4 py-2">
             <div class="flex items-center justify-between gap-3">
                 <h2 class="text-lg font-bold">Venta actual</h2>
+                <a href="{% url 'sales:quote' %}" class="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100">Cotizar</a>
                 <button type="button" onclick="clearCart()" class="min-h-11 rounded-lg px-3 text-sm font-semibold text-red-700 hover:bg-red-50">Limpiar</button>
             </div>
             <p id="local-sale-notice" class="hidden mb-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">Venta capturada sin conexion: al cobrarla se envia al servidor. El cliente seleccionado no se incluye.</p>
@@ -154,7 +155,7 @@
                         <span class="block truncate font-semibold">{{ product.name }}</span>
                         <span class="block truncate text-xs text-slate-500">{{ product.sku }}{% if product.barcode %} · {{ product.barcode }}{% endif %}</span>
                     </span>
-                    <span class="shrink-0 text-right text-lg font-bold tabular-nums">${{ product.price }}{% if product.base_unit != 'pza' %} <span class="text-sm font-semibold text-slate-500">/ {% if product.base_unit == 'm3' %}m³{% else %}{{ product.base_unit }}{% endif %}</span>{% endif %}</span>
+                    <span class="shrink-0 text-right text-lg font-bold tabular-nums">${{ product.sale_price }}{% if product.base_unit != 'pza' %} <span class="text-sm font-semibold text-slate-500">/ {% if product.base_unit == 'm3' %}m³{% else %}{{ product.base_unit }}{% endif %}</span>{% endif %}</span>
                 </button>
                 {% if not product.unit.decimals and product.active_presentations %}
                 <button type="button" onclick="openPresentations({{ product.id }})" class="min-h-11 w-full border-t border-slate-200 text-sm font-semibold text-brand-700 hover:bg-brand-50">Presentaciones</button>

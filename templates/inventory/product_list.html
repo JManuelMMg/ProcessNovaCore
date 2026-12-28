@@ -8,6 +8,9 @@
     </div>
     {% if can.inventory_create %}
     <div class="flex flex-wrap gap-2">
+        {% if can.inventory_edit %}<a href="{% url 'inventory:transfer' %}" class="btn btn-secondary">Traspasos</a>
+        <a href="{% url 'inventory:expiry' %}" class="btn btn-secondary">Caducidades</a>
+        <a href="{% url 'inventory:promotions' %}" class="btn btn-secondary">Promociones</a>{% endif %}
         {% if can.inventory_edit %}<a href="{% url 'inventory:product_import' %}" data-skeleton="formulario" class="btn btn-secondary">Importar Excel</a>{% endif %}
         <a href="{% url 'inventory:stock_intake' %}" data-skeleton="formulario" class="btn btn-secondary">Reabastecer</a>
         <a href="{% url 'inventory:product_create' %}" data-skeleton="formulario" class="btn btn-primary"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Nuevo producto</a>

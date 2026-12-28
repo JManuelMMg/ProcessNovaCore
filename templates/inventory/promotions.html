@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% load money quantities %}
+{% block title %}Promociones{% endblock %}
+{% block content %}
+<a href="{% url 'inventory:product_list' %}" class="back-link" data-skeleton="tabla"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Inventario</a>
+<div class="page-head"><div><h1 class="page-title">Promociones</h1><p class="page-sub">Un porcentaje de descuento sobre un producto, hasta la fecha que elijas.</p></div></div>
+
+<form method="post" class="card mb-4 max-w-xl space-y-4 p-5" data-single>
+    {% csrf_token %}
+    <div><label class="label" for="product">Producto</label>
+        <select id="product" name="product" class="field" required><option value="">Elige…</option>
+        {% for item in products %}<option value="{{ item.pk }}">{{ item.name }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="percent">Descuento (%)</label><input id="percent" type="number" min="1" max="90" name="percent" class="field" required></div>
+    <div><label class="label" for="until">Hasta</label><input id="until" type="date" name="until" class="field" min="{{ today|date:'Y-m-d' }}" required></div>
+    <button type="submit" class="btn btn-primary w-full">Guardar</button>
+</form>
+<div class="card overflow-x-auto"><table class="tabla">
+<thead><tr><th>Producto</th><th>Normal</th><th>En promoción</th><th>Hasta</th><th></th></tr></thead><tbody>
+{% for item in active %}<tr><td data-th="Producto">{{ item.name }}</td><td data-th="Normal">{{ item.price|money }}</td><td data-th="En promoción">{{ item.sale_price|money }}</td><td data-th="Hasta">{{ item.promo_until|date:"d/m/Y" }}</td>
+<td><form method="post">{% csrf_token %}<input type="hidden" name="product" value="{{ item.pk }}"><button type="submit" name="remove" value="1" class="btn btn-ghost">Quitar</button></form></td></tr>
+{% empty %}<tr><td colspan="5">No hay promociones activas.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}Puntos{% endblock %}
+{% block content %}
+<a href="{% url 'crm:customer_list' %}" class="back-link" data-skeleton="tabla"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Clientes</a>
+<div class="page-head"><div><h1 class="page-title">Puntos</h1><p class="page-sub">Se suman solos en las ventas con cliente. El premio lo decides tú y aquí descuentas los puntos.</p></div></div>
+<form method="post" class="card mb-4 max-w-xl space-y-4 p-5" data-single>
+    {% csrf_token %}
+    <div><label class="label" for="points">Puntos por cada $100 de compra</label><input id="points" type="number" min="1" max="1000" name="points" class="field" value="{{ per_hundred }}" required></div>
+    <label class="flex min-h-11 items-center gap-2"><input type="checkbox" name="active" value="1"{% if program.is_active %} checked{% endif %}> Dar puntos</label>
+    <button type="submit" class="btn btn-primary">Guardar</button>
+</form>
+<div class="card overflow-x-auto"><table class="tabla">
+<thead><tr><th>Cliente</th><th class="num">Puntos</th><th>Canjear</th></tr></thead><tbody>
+{% for row in rows %}<tr><td data-th="Cliente">{{ row.customer.name }}</td><td data-th="Puntos" class="num">{{ row.points_balance }}</td>
+<td><form method="post" action="{% url 'crm:redeem' row.customer.pk %}" class="flex gap-2" data-single>{% csrf_token %}
+<input type="number" name="points" min="1" max="{{ row.points_balance }}" class="field w-28" aria-label="Puntos a canjear" required><button type="submit" class="btn btn-secondary">Canjear</button></form></td></tr>
+{% empty %}<tr><td colspan="3">Nadie tiene puntos todavía.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}
