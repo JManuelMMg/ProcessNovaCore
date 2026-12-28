@@ -61,6 +61,9 @@
 
 {% if can.users_manage or can.ai or can.email or user.is_superuser %}<p class="{{ heading }}">Configuración</p>{% endif %}
 {% if can.users_manage %}
+<a href="{% url 'billing:plan' %}" data-skeleton="generico" class="{{ link }}"{% if namespace == 'billing' %} aria-current="page"{% endif %}>
+  <svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg>Mi plan
+</a>
 <a href="{% url 'users:branch_list' %}" data-skeleton="tabla" class="{{ link }}"{% if view_name == 'users:branch_list' %} aria-current="page"{% endif %}>
   <svg class="ic" aria-hidden="true"><use href="#i-building"/></svg>Sucursales
 </a>

@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 from django_ratelimit.decorators import ratelimit
+from apps.billing.services import use_ai_question
 from core.permissions import ROLE_LABELS, tenant_required
 from django.conf import settings
 import openai
@@ -96,7 +97,12 @@ def api_ai_chat(request):
         if not user_message:
             logger.warning("No se proporcionó mensaje en el chat")
             return JsonResponse({'error': 'No se proporcionó mensaje'}, status=400)
-        
+
+        if not request.user.is_superuser and not use_ai_question(request.organization):
+            return JsonResponse({
+                'error': 'Ya se usaron las preguntas de IA de este mes. Se renuevan el día 1.'
+            }, status=429)
+
         result = chat_with_ai(
             user_message,
             conversation_history,

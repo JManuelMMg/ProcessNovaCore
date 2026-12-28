@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
 
@@ -8,8 +9,8 @@ from django.utils import timezone
 from apps.users.models import Organization
 from apps.users.testing import TenantTestCase
 
-from . import pey
-from .models import PlanPayment, add_month
+from . import pey, services
+from .models import PlanPayment, Subscription
 
 URL = 'https://pay.pey.mx/L1'
 
@@ -22,7 +23,7 @@ class PlanScreenTests(TenantTestCase):
         self.create_link = patcher.start()
         self.addCleanup(patcher.stop)
 
-    def pay(self, plan='basico'):
+    def pay(self, plan='negocio'):
         return self.client.post(reverse('billing:pay'), {'plan': plan}, follow=True)
 
     def test_only_central_admin_sees_the_screen(self):
@@ -34,7 +35,7 @@ class PlanScreenTests(TenantTestCase):
 
     def test_shows_prices_with_iva_and_contact(self):
         response = self.client.get(reverse('billing:plan'))
-        for text in ('$949', '$1,499', 'IVA incluido', 'contactoisfaj@gmail.com', 'Sin periodo pagado',
+        for text in ('$199', '$399', '$699', '$6,990', 'IVA incluido', 'contactoisfaj@gmail.com',
                      reverse('users:subscription')):
             self.assertContains(response, text)
 
@@ -48,7 +49,7 @@ class PlanScreenTests(TenantTestCase):
         self.assertContains(response, f'href="{URL}"')
         self.assertContains(response, 'Ir a pagar')
         self.create_link.assert_called_once_with(
-            Decimal('949'), f'https://x.test/plan/?pago={payment.pk}', 'https://x.test/plan/', str(payment.pk))
+            Decimal('399'), f'https://x.test/plan/?pago={payment.pk}', 'https://x.test/plan/', str(payment.pk))
         self.assertEqual((payment.link_id, payment.created_by), ('L1', self.admin))
 
     def test_double_submit_reuses_the_pending_link(self):
@@ -84,11 +85,11 @@ class PlanScreenTests(TenantTestCase):
         payment = PlanPayment.objects.get()
         other = Organization.objects.create(name='Otra', rfc='XBXX010101000', razon_social='O',
                                             regimen_fiscal='601', codigo_postal='01000')
-        foreign = PlanPayment.objects.create(organization=other, plan='basico', amount=1, link_id='F')
-        with mock.patch.object(pey, 'get_link', return_value={'status': 'PAID', 'amount': 949}):
+        foreign = PlanPayment.objects.create(organization=other, plan='negocio', amount=1, link_id='F')
+        with mock.patch.object(pey, 'get_link', return_value={'status': 'PAID', 'amount': 399}):
             self.assertEqual(self.client.post(reverse('billing:check', args=[foreign.pk])).status_code, 404)
             response = self.client.post(reverse('billing:check', args=[payment.pk]), follow=True)
-        self.assertContains(response, 'Pagado hasta')
+        self.assertContains(response, 'cubierto hasta')
         foreign.refresh_from_db()
         self.assertEqual(foreign.status, 'pending')
 
@@ -98,16 +99,54 @@ class PlanScreenTests(TenantTestCase):
             self.pay()
         self.assertFalse(PlanPayment.objects.exists())
 
-    def test_shows_current_and_next_plan(self):
-        today = timezone.localdate()
-        month = add_month(today)
-        for plan, start in (('profesional', today), ('basico', month)):
-            PlanPayment.objects.create(organization=self.org, plan=plan, amount=1, status='paid',
-                                       period_start=start, period_end=add_month(start))
-        response = self.client.get(reverse('billing:plan'))
-        self.assertContains(response, 'Plan Profesional')
-        self.assertContains(response, f'Desde el {month:%d/%m/%Y}: Básico')
-        self.assertContains(response, f'El mes que pagues empieza el {add_month(month):%d/%m/%Y}')
+    def test_first_payment_charges_the_founder_price(self):
+        self.assertContains(self.client.get(reverse('billing:plan')), 'Precio de fundador')
+        self.pay()
+        self.assertEqual(PlanPayment.objects.get().amount, Decimal('399'))
+
+    def test_without_founder_spots_charges_list_price_monthly_or_yearly(self):
+        self.create_link.side_effect = [('L1', URL), ('L2', URL)]
+        with mock.patch.object(services, 'founder_spots_left', return_value=0):
+            self.pay()
+            self.client.post(reverse('billing:pay'), {'plan': 'sucursales', 'period': 'yearly'})
+        self.assertEqual(sorted(PlanPayment.objects.values_list('amount', 'period')),
+                         [(Decimal('499'), 'monthly'), (Decimal('8990'), 'yearly')])
+
+    def test_extra_branches_are_charged_only_on_sucursales(self):
+        self.create_link.side_effect = [('L1', URL), ('L2', URL)]
+        Subscription.objects.create(organization=self.org, plan='sucursales', extra_branches=2,
+                                    paid_until=timezone.localdate() - timedelta(days=60))
+        self.pay('sucursales')
+        self.pay('tiendita')
+        self.assertEqual(dict(PlanPayment.objects.values_list('plan', 'amount')),
+                         {'sucursales': Decimal('1297'), 'tiendita': Decimal('299')})
+
+    def test_cannot_change_plan_while_a_period_is_paid(self):
+        Subscription.objects.create(organization=self.org, plan='negocio',
+                                    paid_until=timezone.localdate() + timedelta(days=10))
+        response = self.pay('tiendita')
+        self.assertContains(response, 'Para cambiar de plan antes de que termine lo pagado')
+        self.assertFalse(PlanPayment.objects.exists())
+        self.pay('negocio')
+        self.assertEqual(PlanPayment.objects.get().amount, Decimal('499'))
+
+    def test_expired_account_can_still_pay_and_check(self):
+        Subscription.objects.create(organization=self.org, plan='negocio',
+                                    paid_until=timezone.localdate() - timedelta(days=30))
+        self.pay()
+        payment = PlanPayment.objects.get()
+        with mock.patch.object(pey, 'get_link', return_value={'status': 'PAID', 'amount': float(payment.amount)}):
+            self.client.post(reverse('billing:check', args=[payment.pk]))
+        self.assertEqual(Subscription.objects.get().status(), 'active')
+
+    def test_cancelling_removes_grace_and_founder_price(self):
+        sub = Subscription.objects.create(organization=self.org, plan='negocio',
+                                          founder_since=timezone.localdate(),
+                                          paid_until=timezone.localdate() - timedelta(days=1))
+        self.assertEqual(sub.status(), 'grace')
+        self.client.post(reverse('users:subscription'), {'confirmar': '1'})
+        sub.refresh_from_db()
+        self.assertEqual((sub.status(), sub.monthly_price()), ('readonly', 499))
 
     def test_only_the_superuser_can_make_the_one_peso_test_charge(self):
         self.assertNotContains(self.client.get(reverse('billing:plan')), 'Cobro de prueba de $1')

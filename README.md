@@ -314,7 +314,9 @@ La conversión de precios no se puede deshacer, por diseño. Revertir las migrac
 
 ## Cobro de planes con pey
 
-El administrador central paga un mes en `/plan/` con un link de [pey.mx](https://docs.pey.mx). pey avisa a `/api/webhooks/pey` y el sistema registra el periodo. No hay cargos automáticos ni se bloquea a nadie por falta de pago.
+El administrador central paga un mes o un año en `/plan/` con un link de [pey.mx](https://docs.pey.mx). pey avisa a `/api/webhooks/pey` y el sistema extiende la suscripción. No hay cargos automáticos.
+
+Los planes y precios viven en `apps/billing/plans.py`. La prueba dura 14 días; una cuenta vencida (7 días después de lo pagado) queda en solo lectura, pero puede pagar. El primer pago en línea toma precio de fundador mientras queden lugares. Con un periodo pagado corriendo solo se renueva el mismo plan: los cambios se hacen en la consola de soporte, en «Suscripciones», donde también se registran pagos por fuera de pey.
 
 | Variable | Para qué |
 |---|---|
@@ -325,7 +327,7 @@ El administrador central paga un mes en `/plan/` con un link de [pey.mx](https:/
 Para publicarlo:
 
 1. En portal.pey.mx: cuenta bancaria en «Finanzas» (CoDi tarda 5 días hábiles) y API key en «Desarrollador».
-2. Respaldo de la base en Neon: hay una migración nueva.
+2. Respaldo de la base en Neon: hay migraciones nuevas. La última da a cada negocio sin pago vigente 30 días de prueba con el plan Sucursales.
 3. Define las variables en Render, sube el código y confirma en el log que `migrate` terminó.
 4. En pey, registra el webhook `https://<dominio>/api/webhooks/pey`, copia su secreto a `PEY_WEBHOOK_SECRET` y vuelve a desplegar.
 5. pey no tiene ambiente de pruebas. Con un negocio tuyo: `python manage.py cobro_de_prueba <id> --monto 0.01`. Es dinero real y, al pagarse, cuenta como un mes.
@@ -334,7 +336,7 @@ Sin Shell en Render: en `/plan/`, el superusuario tiene el botón «Cobro de pru
 
 Si cambias la API key, pey ya no deja consultar los links pendientes creados con la anterior: bórralos en la consola de soporte.
 
-Si un pago no aparece, «Comprobar pago» en `/plan/` lo consulta. Un pago «Por revisar» llegó con un monto distinto.
+Si un pago no aparece, «Comprobar pago» en `/plan/` lo consulta. Un pago «Por revisar» llegó con un monto distinto, o es de otro plan cuando ya había uno pagado: se resuelve a mano en «Suscripciones».
 
 ## Contribuciones
 

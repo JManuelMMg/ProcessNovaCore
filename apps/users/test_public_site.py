@@ -13,7 +13,7 @@ class PublicSiteTests(SimpleTestCase):
     def test_legal_pages_are_final_and_complete(self):
         for url, required in (
             ('/privacidad/', ('AxtarGet S.A.S.', 'Derechos ARCO', '20 días hábiles', 'Fundamento: artículos 7 y 21 a 34', 'Secretaría Anticorrupción y Buen Gobierno')),
-            ('/terminos/', ('AxtarGet S.A.S.', '$949', '$1,499', '$2,500', 'PROFECO', 'CFDI', 'Fundamento: artículos 85 y 90')),
+            ('/terminos/', ('AxtarGet S.A.S.', '$299', '$499', '$899', '$199', '$2,500', 'solo lectura', 'PROFECO', 'CFDI', 'Fundamento: artículos 85 y 90')),
         ):
             page = self.client.get(url).content.decode()
             for text in (*required, 'Marco legal y autoridades', 'PROFECO', '800 468 8722'):

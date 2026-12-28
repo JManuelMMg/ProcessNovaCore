@@ -6,6 +6,7 @@ from auditlog.admin import LogEntryAdmin as BaseLogEntryAdmin
 from auditlog.models import LogEntry as ChangeLog
 from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
 from django.db import transaction
+from apps.billing.services import start_trial
 from .models import (
     Organization, Branch, Role, User, Membership, UserInvitation,
     AuditLog, Session
@@ -16,6 +17,11 @@ from .models import (
 class OrganizationAdmin(ModelAdmin):
     list_display = ('name', 'rfc', 'razon_social', 'city', 'state', 'is_active', 'created_at')
     search_fields = ('name', 'rfc', 'razon_social', 'email')
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if not change:
+            start_trial(obj)
 
     def delete_queryset(self, request, queryset):
         """Optimizamos la eliminación de organizaciones para evitar timeouts"""

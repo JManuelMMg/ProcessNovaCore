@@ -14,7 +14,7 @@ from . import pey
 from .models import PlanPayment
 
 SECRET = 'whsec_' + base64.b64encode(b'0' * 32).decode()
-PAID = {'status': 'PAID', 'amount': 949.0}
+PAID = {'status': 'PAID', 'amount': 499.0}
 
 
 @override_settings(PEY_WEBHOOK_SECRET=SECRET)
@@ -24,7 +24,7 @@ class PeyWebhookTests(TenantTestCase):
         # Como llega pey: sin sesión y sin token CSRF.
         self.client = Client(enforce_csrf_checks=True)
         self.payment = PlanPayment.objects.create(
-            organization=self.org, plan='basico', amount=Decimal('949'), link_id='L1')
+            organization=self.org, plan='negocio', amount=Decimal('499'), link_id='L1')
         patcher = mock.patch.object(pey, 'get_link', return_value=PAID)
         self.get_link = patcher.start()
         self.addCleanup(patcher.stop)
@@ -89,7 +89,7 @@ class PeyWebhookTests(TenantTestCase):
         self.assertEqual(self.status(), 'pending')
 
     def test_pey_says_not_paid_is_500(self):
-        self.get_link.return_value = {'status': 'PROCESSING', 'amount': 949.0}
+        self.get_link.return_value = {'status': 'PROCESSING', 'amount': 499.0}
         with self.assertLogs('apps.billing.webhook', 'WARNING'):
             self.assertEqual(self.send().status_code, 500)
 

@@ -96,32 +96,29 @@
   </section>
 
   <section id="precios">
-    <div class="wrap">
-      <h2>Precios por mes, sin contratos largos</h2>
-      <p class="intro">Cancela cuando quieras y cambia de plan en cualquier momento.</p>
-      <div class="plans">
-        <div class="plan">
-          <h3>Básico</h3>
-          <div class="price">$949<small>MXN al mes</small></div>
-          <p>Hasta 5 usuarios</p>
-          <ul><li>Caja e inventario</li><li>Finanzas y facturas</li><li>Clientes</li><li>Resumen de ventas</li><li>Soporte por chat y tutoriales</li><li>Implementación en menos de 48 h</li></ul>
-          <a class="btn btn-line" href="{% url 'register' %}">Comenzar</a>
+    <div class="wrap pricing">
+      <h2>Precios claros, sin contratos largos</h2>
+      <p class="intro">Prueba {{ trial_days }} días sin tarjeta. Cancela cuando quieras. Precios en pesos, con IVA incluido.</p>
+      <fieldset class="period">
+        <legend>Forma de pago</legend>
+        <label><input type="radio" name="periodo" id="mensual" checked><span>Mensual</span></label>
+        <label><input type="radio" name="periodo" id="anual"><span>Anual: pagas 10 meses</span></label>
+      </fieldset>
+      <div class="plans" id="planes">
+        {% for plan in plans %}<div class="plan{% if plan.recommended %} pick{% endif %}" id="plan-{{ plan.key }}">
+          <h3>{{ plan.name }}{% if plan.recommended %} <span class="tag">Recomendado</span>{% endif %}</h3>
+          <div class="price by-month">${{ plan.monthly }}<small>MXN al mes</small></div>
+          <div class="price by-year">${{ plan.yearly|floatformat:"0g" }}<small>MXN al año</small></div>
+          {% if founder_left %}<p class="founder"><b>Precio de fundador:</b> <span class="by-month">${{ plan.founder }} al mes</span><span class="by-year">${{ plan.founder_yearly|floatformat:"0g" }} al año</span></p>{% endif %}
+          <p>{{ plan.summary }}</p>
+          <ul>{% for bullet in plan.bullets %}<li>{{ bullet }}</li>{% endfor %}<li>Soporte por {{ plan.support }}</li></ul>
+          <a class="btn {% if plan.recommended %}btn-main{% else %}btn-line{% endif %}" href="{% url 'register' %}">Probar {{ trial_days }} días</a>
         </div>
-        <div class="plan pick">
-          <h3>Profesional</h3>
-          <div class="price">$1,499<small>MXN al mes</small></div>
-          <p>Usuarios ilimitados. Pensado para varias sucursales.</p>
-          <ul><li>Todo lo del plan Básico</li><li>Logística</li><li>Recursos humanos</li><li>Asistente IA</li><li>Soporte prioritario por llamada</li></ul>
-          <a class="btn btn-main" href="{% url 'register' %}">Comenzar</a>
-        </div>
-        <div class="plan">
-          <h3>A la medida</h3>
-          <div class="price">$2,500<small>MXN, desde</small></div>
-          <p>Por proyecto, para necesidades especiales</p>
-          <ul><li>Implementación presencial o asistida</li><li>Capacitación de tu equipo</li><li>Módulos a medida</li><li>Integración con lo que ya usas</li></ul>
-          <a class="btn btn-line" href="#contacto">Contactar ventas</a>
-        </div>
+        {% endfor %}
       </div>
+      <div class="dots" id="dots">{% for plan in plans %}<button type="button" aria-label="Ver plan {{ plan.name }}"></button>{% endfor %}</div>
+      {% if founder_left %}<p class="note">Precio de fundador para las primeras {{ founder_spots }} empresas que paguen (quedan {{ founder_left }}): fijo 12 meses y después precio de lista, con aviso 30 días antes. Se pierde al cancelar.</p>{% endif %}
+      <p class="note">¿Quieres que lo instalemos y capacitemos a tu equipo en persona? Desde ${{ installation_from|floatformat:"0g" }}, pago único y opcional. <a href="#contacto">Pregúntanos</a>.</p>
     </div>
   </section>
 
@@ -195,6 +192,23 @@
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') menu.open = false;
   });
+
+  // En el teléfono los planes se deslizan; sin JavaScript se ven uno debajo de otro.
+  const plans = document.getElementById('planes');
+  const cards = [...plans.querySelectorAll('.plan')];
+  const dots = [...document.querySelectorAll('#dots button')];
+  plans.classList.add('carousel');
+  const offset = card => card.offsetLeft - cards[0].offsetLeft;
+  function mark() {
+    const near = cards.map(card => Math.abs(offset(card) - plans.scrollLeft));
+    const current = near.indexOf(Math.min(...near));
+    dots.forEach((dot, i) => dot.setAttribute('aria-current', i === current));
+  }
+  dots.forEach((dot, i) => dot.addEventListener('click', () => plans.scrollTo({ left: offset(cards[i]) })));
+  plans.addEventListener('scroll', mark, { passive: true });
+  // Empieza en el plan recomendado.
+  plans.scrollLeft = offset(plans.querySelector('.pick'));
+  mark();
 </script>
 <script src="{% static 'js/pn-portada.js' %}" defer></script>
 </body>

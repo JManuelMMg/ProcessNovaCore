@@ -6,6 +6,7 @@ from django.views.decorators.http import require_POST, require_GET
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.db import transaction
 from django.db.models import Prefetch, Q, Sum, Count, Avg
+from django.utils.dateparse import parse_datetime
 from django.utils import timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from datetime import timedelta, date
@@ -13,6 +14,7 @@ from functools import wraps
 import json
 import logging
 
+from apps.billing.models import READONLY
 from apps.users.ticket import offline_ticket_header, ticket_config
 from core.permissions import has_permission, permission_required, tenant_required
 from .cart import build_line, change_quantity, check_available, resolve_code, unit_price_for
@@ -723,6 +725,20 @@ def _check_offline_branch(request, branch_id):
         )
 
 
+def _check_offline_date(request, created_at):
+    """En solo lectura se reciben las ventas hechas antes del corte, no las posteriores."""
+    subscription = request.subscription
+    if request.user.is_superuser or not subscription or subscription.status() != READONLY:
+        return
+    try:
+        sold = parse_datetime(str(created_at))
+    except ValueError:
+        sold = None
+    if not sold or not subscription.cutoff() or timezone.localdate(sold) > subscription.cutoff():
+        raise CartError('Esta venta se hizo cuando la cuenta ya estaba en solo lectura. '
+                        'Renueva tu plan para registrarla.')
+
+
 def _sync_offline_sale(request, sale_data):
     """Registra una venta hecha sin conexión. Debe llamarse dentro de una transacción."""
     marker = f'{OFFLINE_PREFIX}{_read_offline_id(sale_data.get("offline_id"))}'
@@ -734,6 +750,7 @@ def _sync_offline_sale(request, sale_data):
     if existing:
         return existing
 
+    _check_offline_date(request, sale_data.get('created_at'))
     if not request.branch:
         raise CartError('No hay una sucursal activa seleccionada')
     _check_offline_branch(request, sale_data.get('branch_id'))

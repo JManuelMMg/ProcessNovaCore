@@ -91,6 +91,22 @@
   .plan li::before { content:""; position:absolute; left:2px; top:13px; width:11px; height:6px; border-left:2px solid var(--action); border-bottom:2px solid var(--action); transform:rotate(-45deg); }
   .plan .btn { margin-top:auto; }
 
+  .period { border:0; margin-top:24px; display:flex; flex-wrap:wrap; gap:8px; }
+  .period legend { font-size:.9rem; color:var(--mute); margin-bottom:6px; }
+  .period label { position:relative; cursor:pointer; }
+  .period input { position:absolute; opacity:0; }
+  .period span { display:flex; align-items:center; min-height:44px; padding:0 18px; border:1px solid var(--line); border-radius:999px; background:var(--surface); font-weight:600; }
+  .period input:checked + span { border-color:var(--action); background:var(--soft); }
+  .period input:focus-visible + span { outline:3px solid var(--action); outline-offset:2px; }
+  .by-year { display:none; }
+  .pricing:has(#anual:checked) .by-month { display:none; }
+  .pricing:has(#anual:checked) div.by-year { display:block; }
+  .pricing:has(#anual:checked) span.by-year { display:inline; }
+  .tag { font-size:.72rem; font-weight:600; background:var(--surface); border-radius:6px; padding:2px 8px; vertical-align:middle; }
+  .plan > p.founder { margin-top:8px; color:var(--ink); }
+  .dots { display:none; }
+  .pricing .note { margin-top:16px; }
+
   .contact { display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:start; }
   .contact > * { min-width:0; }
   .contact .actions { margin-top:28px; }
@@ -120,6 +136,13 @@
     .plans { grid-template-columns:1fr; }
     .plan { border-left:0; border-top:1px solid var(--line); }
     .plan:first-child { border-top:0; }
+    .plans.carousel { display:flex; position:relative; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory; background:none; box-shadow:none; border-radius:0; padding-bottom:4px; }
+    .plans.carousel .plan { flex:0 0 86%; scroll-snap-align:start; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+    .plans.carousel .plan.pick { background:var(--soft); }
+    .plans.carousel + .dots { display:flex; justify-content:center; }
+    .dots button { width:44px; height:44px; border:0; background:none; cursor:pointer; }
+    .dots button::before { content:""; display:block; width:10px; height:10px; margin:auto; border-radius:50%; background:var(--line); }
+    .dots button[aria-current="true"]::before { background:var(--action); }
   }
   @media (max-width:360px) {
     .money { display:grid; grid-template-columns:repeat(2,1fr); }

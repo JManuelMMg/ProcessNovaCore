@@ -13,6 +13,8 @@ from datetime import timedelta
 
 logger = logging.getLogger(__name__)
 
+from apps.billing import services as billing
+from apps.billing.models import Subscription
 from apps.inventory.profiles import apply_profiles
 from core.antispam import client_ip
 from core.permissions import permission_required, tenant_required
@@ -43,6 +45,9 @@ def user_list(request):
 @tenant_required
 @permission_required('users_manage')
 def user_create(request):
+    if not billing.can_add_user(request.organization):
+        messages.error(request, billing.limit_message(request.organization, 'usuarios'))
+        return redirect('users:user_list')
     if request.method == 'POST':
         form = UserInviteForm(request.POST, organization=request.organization)
         if form.is_valid():
@@ -64,6 +69,9 @@ def user_create(request):
 @tenant_required
 @permission_required('users_manage')
 def user_invite(request):
+    if not billing.can_add_user(request.organization):
+        messages.error(request, billing.limit_message(request.organization, 'usuarios'))
+        return redirect('users:user_list')
     if request.method == 'POST':
         form = EmailInviteForm(request.POST, organization=request.organization)
         if form.is_valid():
@@ -91,6 +99,10 @@ def accept_invite(request, token):
     invitation = get_object_or_404(UserInvitation, token=token)
     if not invitation.is_valid:
         return render(request, 'users/invite_expired.html', {'invitation': invitation})
+    # La invitación ya ocupaba su lugar; aquí se cuentan solo los miembros.
+    if not billing.can_add_user(invitation.organization, invitations=False):
+        messages.error(request, 'El equipo de este negocio ya está completo. Pide a quien te invitó que revise su plan.')
+        return redirect('login')
 
     if request.method == 'POST':
         form = AcceptInviteForm(request.POST)
@@ -183,6 +195,9 @@ def branch_list(request):
 @tenant_required
 @permission_required('branches_manage')
 def branch_create(request):
+    if not billing.can_add_branch(request.organization):
+        messages.error(request, billing.limit_message(request.organization, 'sucursales'))
+        return redirect('users:branch_list')
     if request.method == 'POST':
         form = BranchForm(request.POST)
         if form.is_valid():
@@ -267,6 +282,9 @@ def user_deactivate(request, user_id):
     )
     if membership.user == request.user:
         messages.error(request, 'No puedes desactivarte a ti mismo.')
+        return redirect('users:user_list')
+    if not membership.is_active and not billing.can_add_user(request.organization):
+        messages.error(request, billing.limit_message(request.organization, 'usuarios'))
         return redirect('users:user_list')
     membership.is_active = not membership.is_active
     membership.save()
@@ -354,6 +372,9 @@ def _record_cancellation(request):
     with transaction.atomic():
         # El candado sobre la organización evita dos registros por un doble clic.
         organization = Organization.objects.select_for_update().get(pk=request.organization.pk)
+        # La cuenta cancelada no tiene días de gracia y pierde el precio de fundador.
+        Subscription.objects.filter(organization=organization, cancelled_at__isnull=True).update(
+            cancelled_at=timezone.localdate())
         if _recent_cancellation(organization):
             return None
         return AuditLog.objects.create(
