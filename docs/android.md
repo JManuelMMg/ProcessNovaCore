@@ -20,8 +20,8 @@ La app de Android es el mismo sitio web dentro de una envoltura. Lo que cambies 
 
 Son reglas de Google que pueden hacer que rechace la app. Confírmalas en la ayuda de Play Console, porque cambian.
 
-1. **Cobro de la mensualidad.** Google exige su propio sistema de cobro para suscripciones de programas usados dentro de la app, con algunas excepciones. Hoy ProcessNova cobra con pey.mx en la pantalla del plan. Revisa esta regla antes de publicar y, si hace falta, pide que se oculte el cobro dentro de la app de Android.
-2. **Borrar la cuenta.** Como el sitio permite crear cuentas, Google pide ofrecer cómo borrarlas, desde la app y desde una página web.
+1. **Cobro de la mensualidad.** Google exige su propio sistema de cobro para suscripciones de programas usados dentro de la app, con algunas excepciones. Hoy ProcessNova cobra con pey.mx en la pantalla del plan. Revisa esta regla antes de publicar y, si hace falta, pide que dentro de la app de Android se oculte el cobro y cualquier enlace o invitación a pagar por fuera.
+2. **Borrar la cuenta.** Como el sitio permite crear cuentas, Google pide ofrecer cómo borrarlas, desde la app y desde una página web. **ProcessNova hoy no lo ofrece:** solo existe la solicitud por correo del aviso de privacidad. Hay que agregarlo antes de mandar la app a revisión.
 3. **Cuenta para el revisor.** La app pide entrar: dale a Google un usuario y contraseña de prueba, de una empresa de ejemplo, sin datos reales.
 4. **Datos y privacidad.** Te pedirán la dirección de tu aviso de privacidad (`/privacidad/` en tu sitio) y declarar qué datos recoge la app.
 
@@ -29,8 +29,14 @@ Son reglas de Google que pueden hacer que rechace la app. Confírmalas en la ayu
 
 ### 1. Preparar el sitio
 
-1. Pon tu dominio propio, si vas a usar uno, y comprueba que el sitio abre ahí. En el servicio, agrégalo a `ALLOWED_HOSTS` y a `CSRF_TRUSTED_ORIGINS` (este con `https://` delante), y cambia `SITE_URL` y `PUBLIC_BASE_URL`.
-2. Publica en el sitio la versión que trae este documento.
+Si vas a usar dominio propio (en los ejemplos, `midominio.mx`), haz primero los puntos 1 a 5:
+
+1. En el panel de Render, entra al servicio y agrega el dominio personalizado.
+2. Render te muestra los registros DNS que debes crear. Créalos donde compraste el dominio y espera a que Render lo marque como verificado.
+3. En las variables de entorno del servicio, agrega al final de `ALLOWED_HOSTS` una coma y el dominio, **sin espacios y sin `https://`**: `processnovacore.onrender.com,midominio.mx`.
+4. Agrega al final de `CSRF_TRUSTED_ORIGINS`, separado por coma, `https://midominio.mx`. Si la variable no existe, créala con ese valor.
+5. Pon `SITE_URL` y `PUBLIC_BASE_URL` en `https://midominio.mx`, sin diagonal al final. Guarda, espera a que reinicie y comprueba que puedes iniciar sesión en `https://midominio.mx`.
+6. Publica en el sitio la versión que trae este documento.
 
 ### 2. Generar el paquete
 
@@ -38,13 +44,14 @@ Son reglas de Google que pueden hacer que rechace la app. Confírmalas en la ayu
 2. Elige generar el paquete para Android (Google Play).
 3. En las opciones, pon como identificador del paquete `com.axtarget.processnova`. Revisa que la dirección sea la definitiva.
 4. Deja que PWABuilder cree una llave de firma nueva.
-5. Descarga el archivo comprimido.
+5. Descarga el archivo comprimido. **No lo descomprimas ni lo guardes dentro de la carpeta del proyecto.**
 
 ### 3. Guardar la llave
 
 1. Del archivo descargado, guarda `signing.keystore` y `signing-key-info.txt` (tiene las contraseñas).
 2. Haz dos copias en lugares seguros, por ejemplo tu administrador de contraseñas y una memoria.
 3. **Nunca los copies a la carpeta del proyecto, ni los subas a GitHub, ni los mandes por chat.** Sin ellos te costará mucho publicar actualizaciones.
+4. Cuando las dos copias existan y se puedan abrir, borra de Descargas el archivo comprimido y lo que hayas descomprimido, menos lo que todavía vayas a usar (`.aab` y `assetlinks.json`, que no llevan la llave).
 
 ### 4. Subir la app a Play Console
 
@@ -77,4 +84,5 @@ Si pide la contraseña cada vez, no publiques todavía: repórtalo para corregir
 
 1. Invita a 12 personas o más (con su correo de Google). Deben aceptar la invitación, instalar la app y usarla.
 2. Deben seguir inscritas 14 días seguidos. Invita a algunas de más por si alguien se sale.
-3. Al cumplirse, pide en Play Console el acceso a producción y publica.
+3. Completa todo lo que Play Console marque como pendiente: ficha de la tienda, capturas de pantalla, clasificación de contenido y seguridad de los datos.
+4. Al cumplirse los 14 días, pide en Play Console el acceso a producción y publica. La revisión de Google puede tardar varios días.
