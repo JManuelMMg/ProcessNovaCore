@@ -1881,5 +1881,44 @@ function setSaleType(type) {
     // Con o sin conexión, lo que ya está en la venta conserva su precio.
     showScanFeedback(`Modo ${name} activo: se aplica al agregar`);
 }
+
+// ---- Actualización sola (pn-update.js) ----
+
+// La venta sin conexión, el cliente y lo que se captura viven solo en memoria: recargar los pierde.
+const IDLE_AFTER_INPUT = 30000;
+// Lo que se escribe fuera de una ventana, con su valor de reposo.
+const FREE_FIELDS = { 'barcode-scan': '', 'customer-input': '', 'scan-quantity': '1', 'amount-paid': '0', 'chat-input': '' };
+let lastInputAt = 0;
+for (const type of ['keydown', 'pointerdown', 'input']) {
+    document.addEventListener(type, () => { lastInputAt = Date.now(); }, true);
+}
+
+// Por qué «Actualizar» no debe recargar todavía ('' si no hay nada que perder).
+window.PNReloadBlocked = function () {
+    if (checkoutBusy) return 'Se está cobrando la venta. Espera a que termine.';
+    if (checkoutUnanswered) return 'El último cobro quedó sin respuesta: revisa el historial y limpia la venta antes de actualizar.';
+    if (pendingChanges.length || typedChanges) return 'La venta todavía está cambiando. Espera un momento.';
+    if (unconfirmedChange) return 'No se confirmó el último cambio de la venta. Revisa la conexión.';
+    if (currentLines().length) return 'Hay una venta en curso: cóbrala o límpiala antes de actualizar.';
+    if (posCustomer?.label()) return 'Hay un cliente seleccionado: quítalo antes de actualizar.';
+    if (!byId('customer-new').classList.contains('hidden')) return 'Termina o cancela el cliente nuevo antes de actualizar.';
+    if (lineWindow || windowOpen()) return 'Cierra la ventana abierta antes de actualizar.';
+    return '';
+};
+
+// Recargar sola: además, nadie está usando la caja ni se perdería un ajuste de la pantalla.
+window.PNIsIdle = function () {
+    const typed = Object.entries(FREE_FIELDS).some(([id, rest]) => {
+        const value = String(byId(id)?.value ?? '');
+        return value !== '' && value !== rest;
+    });
+    return !window.PNReloadBlocked()
+        && !typed
+        && currentSaleType === 'pos'  // Al recargar volvería a menudeo.
+        && !document.querySelector('dialog[open]')
+        && byId('nova-panel')?.hidden !== false
+        && byId('camera-reader').classList.contains('hidden')
+        && Date.now() - lastInputAt >= IDLE_AFTER_INPUT;
+};
 </script>
 {% endblock %}

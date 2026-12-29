@@ -165,6 +165,7 @@ function createDocument(elements) {
         listeners: {},
         createElement: (tag) => new FakeElement(document, tag),
         getElementById: (id) => document.byId.get(id) || null,
+        querySelector: () => null,
         querySelectorAll: () => [],
         addEventListener: (type, listener) => {
             (document.listeners[type] = document.listeners[type] || []).push(listener);

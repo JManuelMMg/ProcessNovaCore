@@ -2029,13 +2029,24 @@ class PosKeypadTests(PageTestCase):
         self.assertEqual(out['bar'], out['total'])
 
 
+@needs_node
+class PosUpdateNodeTests(SimpleTestCase):
+    def test_node_suite_passes(self):
+        result = subprocess.run(
+            ['node', '--test', 'tests/js/pos_update.test.js'],
+            cwd=settings.BASE_DIR, capture_output=True, text=True, encoding='utf-8', timeout=120,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
 class ServiceWorkerTests(SimpleTestCase):
-    CACHE = 'processnova-pos-v10'
+    CACHE = 'processnova-pos-v11'
     LOCAL = (
         '/sales/pos/', '/static/js/barcode-scanner.js',
         '/static/vendor/barcode-detector/ponyfill.js', '/static/vendor/barcode-detector/zxing_reader.wasm',
         '/static/js/pos-math.js', '/static/js/pos-cart.js', '/static/js/pos-offline.js',
         '/static/js/pn-ui.js', '/static/js/pos-keypad.js',
+        '/static/js/pn-app.js', '/static/js/pn-update.js',
     )
 
     def run_worker(self, body, routes=None):
@@ -2126,7 +2137,7 @@ class ServiceWorkerTests(SimpleTestCase):
             await sw.request('/sales/api/get-cart/', {mode: 'cors'});
             await sw.request('/sales/pos/', {mode: 'navigate'});
             return {
-                stored: [...sw.stores.get('processnova-pos-v10').keys()],
+                stored: [...sw.stores.get('processnova-pos-v11').keys()],
                 fonts: await sw.request('https://fonts.googleapis.com/css2', {}),
                 post: await sw.request('/sales/api/checkout/', {method: 'POST'}),
             };
