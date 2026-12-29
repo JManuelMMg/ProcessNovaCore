@@ -21,6 +21,8 @@ READONLY_ALLOWED = {
     'username_recovery', 'users:branch_switch', 'sales:api_switch_branch', 'sales:api_sync_offline',
     # Una cuenta vencida tiene que poder pagar y cancelar.
     'billing:pay', 'billing:check', 'billing:free', 'users:subscription',
+    # Alargar la sesión de la app instalada no registra ningún cambio del negocio.
+    'app_session',
 }
 SAFE_METHODS = ('GET', 'HEAD', 'OPTIONS')
 
