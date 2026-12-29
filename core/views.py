@@ -8,7 +8,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_ipv46_address
 from django.db import transaction
-from django.http import FileResponse, Http404, HttpResponse, HttpResponseServerError
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseServerError, JsonResponse
 from django.urls import reverse
 from django.conf import settings
 
@@ -98,6 +98,12 @@ def serve_sw(request):
     except Exception as e:
         logger.exception('Error al servir sw.js: %s', e)
         raise Http404
+
+
+def version(request):
+    response = JsonResponse({'version': settings.APP_VERSION})
+    response['Cache-Control'] = 'no-store'
+    return response
 
 
 def serve_manifest(request):

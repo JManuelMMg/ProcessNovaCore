@@ -10,6 +10,7 @@
     <link rel="manifest" href="/manifest.json">
     <link rel="apple-touch-icon" href="{% static 'img/icon-192.png' %}">
     <meta name="theme-color" content="#4F46E5">
+    <meta name="pn-version" content="{{ app_version }}">
     <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
     {% if user.is_authenticated %}
     <script>
@@ -60,6 +61,7 @@
     </dialog>
     <script src="{% static 'js/pn-install.js' %}"></script>
     <script src="{% static 'js/pn-app.js' %}"></script>
+    <script src="{% static 'js/pn-update.js' %}"></script>
     {% endif %}
 </body>
 </html>

@@ -1,4 +1,18 @@
+from django.conf import settings
+
 from apps.users.models import Membership, Branch
+
+
+class VersionWithoutSessionMiddleware:
+    """/version.json no usa la sesión: aunque llegue la cookie, no la renueva. Va antes de SessionMiddleware."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if request.path_info == '/version.json':
+            request.COOKIES.pop(settings.SESSION_COOKIE_NAME, None)
+        return self.get_response(request)
 
 
 class TenantMiddleware:

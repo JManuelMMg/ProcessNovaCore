@@ -20,3 +20,7 @@ def tenant_context(request):
 
 def google_login(request):
     return {'google_enabled': bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET)}
+
+
+def app_version(request):
+    return {'app_version': settings.APP_VERSION}

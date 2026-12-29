@@ -118,6 +118,9 @@ SESSION_COOKIE_AGE = 1800  # 30 minutos
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
+# Versión desplegada: las páginas la comparan con /version.json para actualizarse solas.
+APP_VERSION = os.environ.get('RENDER_GIT_COMMIT') or 'dev'
+
 # Seguridad de passwords: más fuerte
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -201,6 +204,7 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'csp.middleware.CSPMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
+    'core.middleware.VersionWithoutSessionMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -225,6 +229,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'core.context_processors.tenant_context',
                 'core.context_processors.google_login',
+                'core.context_processors.app_version',
                 'apps.billing.context_processors.plan_notice',
             ],
         },

@@ -40,6 +40,7 @@ urlpatterns = [
     path('privacidad/', TemplateView.as_view(template_name='legal/privacy.html'), name='privacy'),
     path('terminos/', TemplateView.as_view(template_name='legal/terms.html'), name='terms'),
     path('sw.js', views.serve_sw, name='sw'),
+    path('version.json', views.version, name='version'),
     path('manifest.json', views.serve_manifest, name='manifest'),
     path('', views.landing_page, name='landing'),
     path('landing.html', RedirectView.as_view(pattern_name='landing', permanent=True)),
