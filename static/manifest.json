@@ -2,6 +2,7 @@
   "name": "ProcessNova POS",
   "short_name": "ProcessNova",
   "description": "Punto de venta e inventario para PYMES",
+  "id": "/sales/pos/",
   "start_url": "/sales/pos/",
   "display": "standalone",
   "background_color": "#4F46E5",

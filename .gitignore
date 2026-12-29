@@ -26,3 +26,8 @@ node_modules/
 
 # Exportación de precios de la actualización a la etapa 1: datos del negocio, no se sube
 precios*.csv
+
+# Llave de firma de la app de Android (docs/android.md): nunca se sube
+*.keystore
+*.jks
+signing-key-info.txt

@@ -42,6 +42,7 @@ urlpatterns = [
     path('sw.js', views.serve_sw, name='sw'),
     path('version.json', views.version, name='version'),
     path('manifest.json', views.serve_manifest, name='manifest'),
+    path('.well-known/assetlinks.json', views.assetlinks, name='assetlinks'),
     path('', views.landing_page, name='landing'),
     path('landing.html', RedirectView.as_view(pattern_name='landing', permanent=True)),
     path('empresa/', views.empresa_page, name='empresa'),

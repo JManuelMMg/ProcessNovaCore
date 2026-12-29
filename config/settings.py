@@ -121,6 +121,15 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 # Versión desplegada: las páginas la comparan con /version.json para actualizarse solas.
 APP_VERSION = os.environ.get('RENDER_GIT_COMMIT') or 'dev'
 
+# App de Android en Google Play (docs/android.md). Las huellas SHA-256 van separadas por comas:
+# la de la llave propia y la que Google Play usa al firmar. Sin huellas no hay assetlinks.json.
+ANDROID_PACKAGE = os.environ.get('ANDROID_PACKAGE', '').strip() or 'com.axtarget.processnova'
+ANDROID_CERT_SHA256 = [
+    huella.strip().upper()
+    for huella in os.environ.get('ANDROID_CERT_SHA256', '').split(',')
+    if huella.strip()
+]
+
 # Seguridad de passwords: más fuerte
 AUTH_PASSWORD_VALIDATORS = [
     {

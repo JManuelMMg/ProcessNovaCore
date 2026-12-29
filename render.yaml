@@ -38,6 +38,12 @@ services:
         value: "ProcessNova <noreply@processnova.mx>"
       - key: SITE_URL
         value: https://processnovacore.onrender.com
+      # App de Android (docs/android.md): huellas SHA-256 separadas por comas.
+      - key: ANDROID_CERT_SHA256
+        sync: false
+      # Déjala vacía para usar com.axtarget.processnova.
+      - key: ANDROID_PACKAGE
+        sync: false
       # Configura REDIS_URL en el panel de Render; nunca en este archivo.
       - key: REDIS_URL
         sync: false

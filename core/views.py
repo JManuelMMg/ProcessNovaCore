@@ -8,7 +8,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_ipv46_address
 from django.db import transaction
-from django.http import FileResponse, Http404, HttpResponse, HttpResponseServerError, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseNotFound, HttpResponseServerError, JsonResponse
 from django.urls import reverse
 from django.conf import settings
 
@@ -104,6 +104,20 @@ def version(request):
     response = JsonResponse({'version': settings.APP_VERSION})
     response['Cache-Control'] = 'no-store'
     return response
+
+
+def assetlinks(request):
+    """Con esto Android comprueba que la app es de este sitio y la abre sin barra del navegador."""
+    if not settings.ANDROID_CERT_SHA256:
+        return HttpResponseNotFound()
+    return JsonResponse([{
+        'relation': ['delegate_permission/common.handle_all_urls'],
+        'target': {
+            'namespace': 'android_app',
+            'package_name': settings.ANDROID_PACKAGE,
+            'sha256_cert_fingerprints': settings.ANDROID_CERT_SHA256,
+        },
+    }], safe=False)
 
 
 def serve_manifest(request):
