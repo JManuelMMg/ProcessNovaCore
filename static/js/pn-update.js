@@ -17,32 +17,52 @@
         const current = meta.content;
         let notice = null;
         let reason = null;
+        let pending = null; // versión nueva detectada y todavía sin aplicar
+        let snoozed = null; // versión pospuesta con «Luego»
 
         const blocked = () => (win.PNReloadBlocked && win.PNReloadBlocked()) || '';
+
+        function say(text) {
+            reason.textContent = text;
+            reason.hidden = !text;
+        }
 
         function showNotice() {
             if (notice) return;
             const doc = win.document;
             notice = doc.createElement('div');
             notice.setAttribute('role', 'status');
-            notice.className = 'card fixed inset-x-2 top-2 z-50 mx-auto max-w-sm p-3 shadow-lg';
+            // z-20: por debajo de Nova, del ticket y de sus botones (z-30 o más).
+            notice.className = 'card fixed inset-x-2 top-2 z-20 mx-auto max-w-sm p-3 shadow-lg';
             const row = doc.createElement('div');
-            row.className = 'flex items-center justify-between gap-3';
+            row.className = 'flex flex-wrap items-center justify-between gap-3';
             const title = doc.createElement('p');
             title.className = 'font-semibold';
             title.textContent = 'Hay una versión nueva';
-            const button = doc.createElement('button');
-            button.setAttribute('type', 'button');
-            button.className = 'btn btn-primary';
-            button.textContent = 'Actualizar';
-            reason = doc.createElement('p');
-            reason.className = 'mt-2 text-sm';
-            button.addEventListener('click', () => {
-                const why = blocked();
-                reason.textContent = why;
+            const addButton = (label, style, onClick) => {
+                const button = doc.createElement('button');
+                button.setAttribute('type', 'button');
+                button.className = style;
+                button.textContent = label;
+                button.addEventListener('click', onClick);
+                actions.append(button);
+            };
+            const actions = doc.createElement('div');
+            actions.className = 'flex gap-2';
+            addButton('Luego', 'btn btn-ghost', () => {
+                snoozed = pending;
+                hideNotice();
+            });
+            addButton('Actualizar', 'btn btn-primary', () => {
+                const why = blocked()
+                    || (win.navigator.onLine === false ? 'Sin conexión. Inténtalo cuando vuelva.' : '');
+                say(why);
                 if (!why) win.location.reload();
             });
-            row.append(title, button);
+            reason = doc.createElement('p');
+            reason.className = 'mt-2 text-sm';
+            say('');
+            row.append(title, actions);
             notice.append(row, reason);
             doc.body.append(notice);
         }
@@ -75,19 +95,29 @@
                 return; // Sin red: ni aviso ni recarga.
             }
             if (!version) return;
-            if (version === current) return hideNotice();
+            if (version === current) {
+                pending = null;
+                return hideNotice();
+            }
+            pending = version;
             if (win.PNIsIdle && win.PNIsIdle() === true && !blocked() && reloadOnce(version)) return;
-            showNotice();
+            if (version !== snoozed) showNotice();
         }
 
-        win.setInterval(check, POLL_MS);
-        // Con el aviso puesto, se vuelve a consultar en cuanto la página queda libre: así
-        // tampoco se recarga si mientras tanto se cayó la conexión.
+        // «Luego» vale hasta la siguiente consulta periódica o el regreso a la pestaña.
+        function checkAgain() {
+            snoozed = null;
+            return check();
+        }
+
+        win.setInterval(checkAgain, POLL_MS);
+        // Con una versión pendiente, se vuelve a consultar en cuanto la página queda libre:
+        // así tampoco se recarga si mientras tanto se cayó la conexión.
         win.setInterval(() => {
-            if (notice && win.PNIsIdle && win.PNIsIdle() === true) return check();
+            if (pending && win.PNIsIdle && win.PNIsIdle() === true) return check();
         }, IDLE_MS);
         win.document.addEventListener('visibilitychange', () => {
-            if (win.document.visibilityState === 'visible') return check();
+            if (win.document.visibilityState === 'visible') return checkAgain();
         });
     }
 

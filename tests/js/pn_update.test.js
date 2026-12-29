@@ -75,10 +75,11 @@ function page({ version = 'nueva', idle, blocked, store = storage(), meta = 'vie
         },
         notices,
         text: () => notices().flatMap(texts),
-        async press() {
-            await find(notices()[0], node => node.tag === 'button').click();
+        async press(label = 'Actualizar') {
+            await find(notices()[0], node => node.textContent === label).click();
             await settle();
         },
+        find: match => find(notices()[0], match),
         reloads: () => reloads,
     };
 }
@@ -113,7 +114,7 @@ test('versión distinta sin PNIsIdle: un solo aviso con botón, sin recargar', a
     await view.poll();
     await view.tick();
     assert.equal(view.notices().length, 1);
-    assert.deepEqual(view.text(), ['Hay una versión nueva', 'Actualizar']);
+    assert.deepEqual(view.text(), ['Hay una versión nueva', 'Luego', 'Actualizar']);
     assert.equal(view.reloads(), 0);
 });
 
@@ -222,5 +223,69 @@ test('R3: sin sessionStorage no recarga sola, solo avisa', async () => {
     const view = page({ idle: true, store: broken });
     await view.poll();
     assert.equal(view.reloads(), 0);
+    assert.equal(view.notices().length, 1);
+});
+
+const reason = view => view.find(node => node.tag === 'p' && node.className.includes('text-sm'));
+
+test('el aviso flota por debajo de Nova y del ticket (z-30 o más)', async () => {
+    const view = page();
+    await view.poll();
+    const classes = view.notices()[0].className.split(' ');
+    assert.ok(classes.includes('z-20'), classes.join(' '));
+});
+
+test('el párrafo del motivo no ocupa lugar hasta que tiene texto', async () => {
+    const view = page({ blocked: 'Termina la venta.' });
+    await view.poll();
+    assert.equal(reason(view).hidden, true);
+    await view.press();
+    assert.equal(reason(view).hidden, false);
+    assert.equal(reason(view).textContent, 'Termina la venta.');
+});
+
+test('sin conexión el botón no recarga y lo dice', async () => {
+    const view = page();
+    await view.poll();
+    view.win.navigator.onLine = false;
+    await view.press();
+    assert.equal(view.reloads(), 0);
+    assert.equal(reason(view).hidden, false);
+    assert.equal(reason(view).textContent, 'Sin conexión. Inténtalo cuando vuelva.');
+
+    view.win.navigator.onLine = true;
+    await view.press();
+    assert.equal(view.reloads(), 1);
+});
+
+test('Luego quita el aviso hasta la siguiente consulta', async () => {
+    for (const again of ['poll', 'visible']) {
+        const view = page({ idle: false });
+        await view.poll();
+        await view.press('Luego');
+        assert.equal(view.notices().length, 0);
+        await view.tick();
+        assert.equal(view.notices().length, 0, 'la revisión de 15 s no lo repone');
+        await view[again]();
+        assert.equal(view.notices().length, 1, again);
+        assert.equal(view.reloads(), 0);
+    }
+});
+
+test('después de Luego, la página libre todavía se actualiza sola', async () => {
+    const view = page({ idle: false });
+    await view.poll();
+    await view.press('Luego');
+    view.win.PNIsIdle = () => true;
+    await view.tick();
+    assert.equal(view.reloads(), 1);
+});
+
+test('después de Luego, otra versión más nueva vuelve a avisar', async () => {
+    const view = page({ idle: true, blocked: 'Hay una venta.' });
+    await view.poll();
+    await view.press('Luego');
+    view.server.version = 'otra';
+    await view.tick();
     assert.equal(view.notices().length, 1);
 });
