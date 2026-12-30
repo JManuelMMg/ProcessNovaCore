@@ -2,7 +2,7 @@
 {% block title %}Facturar Venta #{{ sale.id }}{% endblock %}
 {% block content %}
 <div class="mb-8">
-    <a href="{% url 'sales:sale_detail' sale.pk %}" class="back-link">← Volver a venta</a>
+    <a href="{% url 'sales:sale_detail' sale.pk %}" class="back-link"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Volver a la venta</a>
     <h1 class="page-title">Generar factura</h1>
     <p class="page-sub">Venta #{{ sale.id }} — Total: ${{ sale.total }}</p>
 </div>
