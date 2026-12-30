@@ -11,6 +11,7 @@ from django.db import transaction
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseNotFound, HttpResponseServerError, JsonResponse
 from django.urls import reverse
 from django.conf import settings
+from django.core.files.storage import default_storage
 
 from core import home
 from core.antispam import client_ip
@@ -153,7 +154,7 @@ def dashboard(request):
                 sales = Sale.objects.for_org(request.organization).filter(status='paid')
                 if request.user_role != 'admin_central' and request.branch:
                     sales = sales.filter(branch=request.branch)
-                extra = home.latest_and_branches(request, sales)
+                extra = {**home.latest_and_branches(request, sales), **home.team(request)}
                 if request.user_role == 'admin_central':
                     month = timezone.localdate().replace(day=1)
                     sold = sales.filter(created_at__date__gte=month).aggregate(total=Sum('total'))['total']
@@ -215,13 +216,15 @@ def dashboard(request):
                     SaleItem.objects
                     .filter(sale__in=sales_month_qs)
                     # Por producto, no por nombre: dos homónimos pueden tener otra unidad.
-                    .values('product_id', 'product__name', 'product__base_unit')
+                    .values('product_id', 'product__name', 'product__base_unit', 'product__image')
                     .annotate(total_qty=Sum('base_quantity'), total_revenue=Sum('total'))
                     # Por dinero: las barras comparan pesos, no kilos contra piezas.
                     .order_by('-total_revenue')[:5]
                 )
                 best = max((row['total_revenue'] for row in context['top_products']), default=0)
                 for row in context['top_products']:
+                    name = row.pop('product__image')
+                    row['image_url'] = default_storage.url(name) if name else ''
                     row['pct'] = int(round(row['total_revenue'] / best * 100)) if best > 0 else 0
             except Exception as e:
                 logger.warning('Error en top productos: %s', e)

@@ -1,12 +1,15 @@
 {% extends 'base.html' %}
-{% load money quantities %}
+{% load money quantities static %}
 {% block title %}Inicio - ProcessNova{% endblock %}
+{% block body_class %}nova-page{% endblock %}
 {% block content %}
 <div class="nova">
+{% include "partials/nova_top.html" %}
 <div class="page-head">
     <div>
-        <h1 class="page-title">Hola, {{ user.get_full_name|default:user.username }}</h1>
-        <p class="page-sub">{% if today %}{{ today|date:"l j \d\e F"|lower|capfirst }} · {% endif %}{{ current_organization.name }}{% if current_branch %} · {{ current_branch.name }}{% endif %}</p>
+        <p class="text-xs text-gray-500">{{ current_organization.name }} › Inicio</p>
+        <h1 class="nova-hello">Hola de nuevo, {{ user.get_full_name|default:user.username }} <span aria-hidden="true">👋</span></h1>
+        <p class="page-sub">{% if today %}{{ today|date:"l j \d\e F"|lower|capfirst }}{% endif %}{% if current_branch %} · {{ current_branch.name }}{% endif %}</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
         {% if can.inventory_create %}<a href="{% url 'inventory:product_create' %}" data-skeleton="formulario" class="btn btn-secondary">Nuevo producto</a>{% endif %}
@@ -15,11 +18,12 @@
 </div>
 
 {% if today %}
+<div class="nova-board">
 <div class="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
     <section class="card card-wash flex flex-col p-5 xl:col-span-2" aria-labelledby="semana">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
-                <h2 id="semana" class="card-title">Ventas de la semana</h2>
+                <h2 id="semana" class="card-title nova-title"><span class="nova-dot"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg></span>Ventas de la semana</h2>
                 <p class="mt-2 text-sm text-gray-500">Vendido hoy</p>
                 <p class="text-4xl font-bold tracking-tight">{{ revenue_today|default:0|money }}</p>
                 {% if today_vs.revenue_pct is None %}
@@ -36,7 +40,10 @@
         <svg class="mt-4 min-h-56 w-full flex-1" role="img" aria-label="Ventas por día en los últimos 7 días. Las cifras están en la tabla de abajo.">
             <defs>
                 <pattern id="rayas" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                    <rect width="8" height="8" fill="#f8fafc"/><rect width="3" height="8" fill="#eef2f6"/>
+                    <rect width="8" height="8" fill="#ffffff" fill-opacity=".55"/><rect width="3" height="8" fill="#e8edea"/>
+                </pattern>
+                <pattern id="rayas-hoy" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                    <rect width="7" height="7" fill="#17181c"/><rect width="2" height="7" fill="#34363d"/>
                 </pattern>
             </defs>
             {% for day in chart %}
@@ -77,9 +84,9 @@
     </section>
 
     <div class="flex flex-col gap-4">
-        {% if goal %}
         <section class="card p-5" aria-labelledby="meta">
-            <h2 id="meta" class="card-title">Meta del mes</h2>
+            <h2 id="meta" class="card-title nova-title"><span class="nova-dot"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg></span>{% if goal %}Meta del mes{% else %}Tu día{% endif %}</h2>
+            {% if goal %}
             {% if goal.target %}
             <svg class="mx-auto mt-2 w-full max-w-64" viewBox="0 0 200 112" role="img" aria-label="Llevas {{ goal.pct }}% de la meta del mes">
                 {% for angle, on in goal.segments %}<rect class="{% if on %}seg-on{% else %}seg{% endif %}" x="94" y="8" width="12" height="34" rx="5" transform="rotate({{ angle }} 100 100)"/>{% endfor %}
@@ -98,11 +105,9 @@
                     <button type="submit" class="btn btn-primary">Guardar</button>
                 </form>
             </details>
-        </section>
-        {% endif %}
-
-        <div class="grid grid-cols-2 gap-4">
-            <div class="card p-4">
+            {% endif %}
+        <div class="mt-4 grid grid-cols-2 gap-3">
+            <div class="tile">
                 <p class="text-sm text-gray-500">Ventas de hoy</p>
                 <p class="my-1 text-3xl font-bold">{{ sales_today|default:0 }}</p>
                 {% if today_vs.count_diff < 0 %}
@@ -113,7 +118,7 @@
                 <p class="text-xs text-gray-500">Igual que hace una semana</p>
                 {% endif %}
             </div>
-            <div class="card p-4">
+            <div class="tile">
                 <p class="text-sm text-gray-500">Ticket promedio · 7 días</p>
                 <p class="my-1 text-2xl font-bold break-words">{% if ticket.now is None %}—{% else %}{{ ticket.now|money }}{% endif %}</p>
                 {% if ticket.diff is None %}
@@ -127,6 +132,10 @@
                 {% endif %}
             </div>
         </div>
+            {% if today_vs.count_diff > 0 %}
+            <p class="nova-toast"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>Hoy llevas más ventas que hace una semana</p>
+            {% endif %}
+        </section>
 
         <div class="card p-4">
             {% if money %}
@@ -145,7 +154,7 @@
 <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
     <div class="flex min-w-0 flex-col gap-4 xl:col-span-2">
         <section class="card p-5" aria-labelledby="pendientes">
-    <h2 id="pendientes" class="card-title mb-1">Por atender</h2>
+    <h2 id="pendientes" class="card-title nova-title mb-1"><span class="nova-dot"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg></span>Por atender</h2>
     <ul class="divide-y divide-line">
         {% if low_stock %}
         <li class="flex flex-wrap items-center gap-3 py-3">
@@ -186,24 +195,37 @@
         {% if can.sales_history %}
         <section class="card overflow-hidden" aria-labelledby="ultimas">
             <div class="flex flex-wrap items-center justify-between gap-3 p-5 pb-3">
-                <h2 id="ultimas" class="card-title">Últimas ventas</h2>
-                <a href="{% url 'sales:sale_list' %}" data-skeleton="tabla" class="btn btn-primary">Ver todas</a>
+                <h2 id="ultimas" class="card-title nova-title"><span class="nova-dot"><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg></span>Últimas ventas</h2>
+                <div class="flex flex-wrap gap-2">
+                    <a href="{% url 'sales:sale_list' %}" data-skeleton="tabla" class="btn btn-secondary">Ver todas</a>
+                    <a href="{% url 'sales:sale_list' %}?export=csv" class="btn btn-primary"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>Exportar</a>
+                </div>
             </div>
             {% if latest_sales %}
+            <div class="overflow-x-auto">
             <table class="tabla">
-                <thead><tr><th>Folio</th><th>Fecha</th><th>Cliente</th><th class="num">Total</th><th>Estado</th></tr></thead>
+                <thead><tr><th>Folio</th><th>Producto</th><th>Fecha</th><th>Cliente</th><th class="num">Total</th><th>Estado</th></tr></thead>
                 <tbody>
                     {% for sale in latest_sales %}
                     <tr>
                         <td data-th="Folio"><a class="row-link" href="{% url 'sales:sale_detail' sale.pk %}">{{ sale.number|default:sale.id }}</a></td>
-                        <td data-th="Fecha">{{ sale.created_at|date:"j/m, H:i" }}</td>
-                        <td data-th="Cliente">{{ sale.customer.name|default:"Público general" }}</td>
+                        <td data-th="Producto">
+                            {% with items=sale.items.all %}{% with first=items.0 %}
+                            <span class="inline-flex items-center gap-2">
+                                {% if first.product.image %}<img class="thumb" src="{{ first.product.image.url }}" alt="" loading="lazy">{% else %}<span class="thumb" aria-hidden="true">{{ first.product.name|default:"—"|slice:":1"|upper }}</span>{% endif %}
+                                <span>{{ first.product.name|default:"—" }}{% if items|length > 1 %} <span class="text-gray-500">+{{ items|length|add:"-1" }}</span>{% endif %}</span>
+                            </span>
+                            {% endwith %}{% endwith %}
+                        </td>
+                        <td data-th="Fecha" class="whitespace-nowrap">{{ sale.created_at|date:"j/m, H:i" }}</td>
+                        <td data-th="Cliente"><span class="inline-flex items-center gap-2"><span class="face face-sm" aria-hidden="true">{{ sale.customer.name|default:"P"|slice:":1"|upper }}</span>{{ sale.customer.name|default:"Público general" }}</span></td>
                         <td data-th="Total" class="num">{{ sale.total|money }}</td>
                         <td data-th="Estado"><span class="pill {% if sale.status == 'paid' %}pill-ok{% elif sale.status == 'cancelled' %}pill-err{% else %}pill-warn{% endif %}">{{ sale.get_status_display }}</span></td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
+            </div>
             {% else %}
             <p class="px-5 pb-5 text-sm text-gray-600">Aún no hay ventas que mostrar.</p>
             {% endif %}
@@ -214,34 +236,37 @@
     <div class="flex flex-col gap-4">
         {% if by_branch %}
         <section class="card p-5" aria-labelledby="sucursales">
-            <h2 id="sucursales" class="card-title mb-3">Ventas del mes por sucursal</h2>
+            <h2 id="sucursales" class="card-title nova-title mb-3"><span class="nova-dot"><svg class="ic" aria-hidden="true"><use href="#i-building"/></svg></span>Ventas del mes por sucursal</h2>
             {% for row in by_branch %}
-            <div class="tile mb-2">
-                <div class="flex justify-between gap-3 text-sm"><span class="min-w-0 break-words">{{ row.name }}</span><span class="font-semibold">{{ row.total|money }}</span></div>
-                <svg class="mt-2 h-1.5 w-full" aria-hidden="true"><rect class="seg" width="100%" height="100%" rx="3"/><rect class="bar-today" width="{{ row.pct }}%" height="100%" rx="3"/></svg>
+            <div class="market">
+                <div class="flex items-center justify-between gap-3 text-sm">
+                    <span class="flex min-w-0 items-center gap-2"><span class="face face-sm" aria-hidden="true">{{ row.name|slice:":1"|upper }}</span><span class="truncate">{{ row.name }}</span></span>
+                    <span class="flex items-center gap-2"><span class="font-semibold">{{ row.total|money }}</span><span class="delta delta-up">{{ row.pct }}%</span></span>
+                </div>
+                <svg class="market-line" aria-hidden="true"><rect class="bar-today" width="{{ row.pct }}%" height="100%"/></svg>
             </div>
             {% endfor %}
         </section>
         {% endif %}
 
-        <section class="card p-5" aria-labelledby="top">
-            <h2 id="top" class="card-title mb-3">Lo más vendido del mes</h2>
-            {% for p in top_products %}
-            <div class="mb-3">
-                <div class="flex justify-between gap-3 text-sm">
-                    <span class="min-w-0 break-words">{{ p.product__name }} <span class="text-gray-500">· {{ p.total_qty|qty }} {{ p.product__base_unit }}</span></span>
-                    <span class="whitespace-nowrap font-semibold">{{ p.total_revenue|money }}</span>
+        <section class="card card-wash p-5" aria-labelledby="top">
+            <h2 id="top" class="card-title nova-title mb-3"><span class="nova-dot"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg></span>Lo más vendido del mes</h2>
+            <div class="grid grid-cols-2 gap-3">
+            {% for p in top_products|slice:":2" %}
+                <div class="product-tile{% if forloop.first %} product-tile-dark{% endif %}">
+                    {% if p.image_url %}<img class="product-photo" src="{{ p.image_url }}" alt="" loading="lazy">{% else %}<span class="product-photo" aria-hidden="true">{{ p.product__name|slice:":1"|upper }}</span>{% endif %}
+                    <p class="mt-2 break-words text-sm font-semibold">{{ p.product__name }}</p>
+                    <p class="text-xs">{{ p.total_qty|qty }} {{ p.product__base_unit }} · {{ p.total_revenue|money }}</p>
                 </div>
-                <svg class="mt-1 h-2 w-full" aria-hidden="true">
-                    <rect class="seg" width="100%" height="100%" rx="4"/>
-                    <rect class="seg-on" width="{{ p.pct }}%" height="100%" rx="4"/>
-                </svg>
-            </div>
-            {% empty %}
-            <p class="text-sm text-gray-600">Todavía no hay ventas este mes.</p>
             {% endfor %}
+            </div>
+            {% for p in top_products|slice:"2:" %}
+            <div class="mt-2 flex justify-between gap-3 text-sm"><span class="min-w-0 break-words">{{ p.product__name }} <span class="text-gray-500">· {{ p.total_qty|qty }} {{ p.product__base_unit }}</span></span><span class="whitespace-nowrap font-semibold">{{ p.total_revenue|money }}</span></div>
+            {% endfor %}
+            {% if not top_products %}<p class="text-sm text-gray-600">Todavía no hay ventas este mes.</p>{% endif %}
         </section>
     </div>
+</div>
 </div>
 {% endif %}
 </div>

@@ -13,6 +13,7 @@ from django.utils import timezone
 from apps.finance.models import Expense, Income, Invoice
 from apps.finance.scope import Period, active, limit
 from apps.inventory.models import PurchaseOrder
+from apps.users.models import Membership
 from core.permissions import has_permission
 
 ZERO = Decimal('0')
@@ -109,6 +110,16 @@ def goal(organization, sold):
     }
 
 
+def team(request):
+    """Las caras de arriba: solo para quien administra usuarios."""
+    if not has_permission(request.user, 'users_manage'):
+        return {}
+    members = (Membership.objects.filter(organization=request.organization, is_active=True)
+               .select_related('user').order_by('joined_at', 'pk'))
+    faces = [(m.user.get_full_name() or m.user.username) for m in members[:3]]
+    return {'team_faces': faces, 'team_more': max(0, members.count() - 3)}
+
+
 def latest_and_branches(request, sales):
     """Las últimas ventas y, para quien ve toda la empresa, cuánto lleva cada sucursal en el mes."""
     everything = sales.model.objects.for_org(request.organization)
@@ -116,13 +127,14 @@ def latest_and_branches(request, sales):
         everything = everything.filter(branch=request.branch)
     found = {'latest_sales': [], 'by_branch': []}
     if has_permission(request.user, 'sales_history'):
-        found['latest_sales'] = list(everything.select_related('customer', 'branch').order_by('-created_at')[:6])
+        found['latest_sales'] = list(everything.select_related('customer', 'branch')
+                                     .prefetch_related('items__product').order_by('-created_at')[:6])
     if request.user_role == 'admin_central':
         month = timezone.localdate().replace(day=1)
         rows = list(sales.filter(created_at__date__gte=month, branch__isnull=False)
-                    .values('branch__name').annotate(total=Sum('total')).order_by('-total')[:5])
-        best = rows[0]['total'] if rows else 0
+                    .values('branch__name').annotate(total=Sum('total')).order_by('-total'))
+        everything_sold = sum((row['total'] for row in rows), ZERO)
         found['by_branch'] = [{'name': row['branch__name'], 'total': row['total'],
-                               'pct': int(round(row['total'] / best * 100)) if best else 0}
-                              for row in rows]
+                               'pct': int(round(row['total'] / everything_sold * 100)) if everything_sold else 0}
+                              for row in rows[:4]]
     return found

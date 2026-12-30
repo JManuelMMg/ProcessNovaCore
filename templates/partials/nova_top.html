@@ -1,0 +1,23 @@
+{# Barra de arriba del Inicio: cada botón lleva a algo que existe. #}
+<div class="nova-top">
+    {% if can.inventory_view %}
+    <form method="get" action="{% url 'inventory:product_list' %}" role="search" class="nova-search">
+        <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+        <label for="nova-q" class="sr-only">Buscar productos</label>
+        <input id="nova-q" type="search" name="q" placeholder="Buscar productos…" autocomplete="off">
+    </form>
+    {% endif %}
+    <div class="ml-auto flex items-center gap-3">
+        <a href="#pendientes" class="nova-round" aria-label="Ver lo pendiente">
+            <svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>
+            {% if low_stock or pending.orders_waiting or pending.purchases_unpaid or pending.invoices_unstamped %}<span class="nova-ping" aria-hidden="true"></span>{% endif %}
+        </a>
+        {% if team_faces %}
+        <a href="{% url 'users:user_list' %}" class="flex items-center" aria-label="Tu equipo">
+            {% for name in team_faces %}<span class="face" aria-hidden="true">{{ name|slice:":1"|upper }}</span>{% endfor %}
+            {% if team_more %}<span class="ml-2 text-sm font-semibold">+{{ team_more }}</span>{% endif %}
+        </a>
+        <a href="{% url 'users:user_invite' %}" class="btn btn-primary"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>Invitar</a>
+        {% endif %}
+    </div>
+</div>

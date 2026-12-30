@@ -20,7 +20,7 @@
     </script>
     {% endif %}
 </head>
-<body class="bg-page text-ink">
+<body class="bg-page text-ink {% block body_class %}{% endblock %}">
     {% include "partials/icons.html" %}
     <div id="pn-bar" aria-hidden="true"></div>
 
