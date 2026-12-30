@@ -24,7 +24,7 @@ class TokensTests(SimpleTestCase):
     def test_compiled_css_has_the_new_tokens(self):
         css = CSS.read_text(encoding='utf-8')
         for needle in (
-            '--color-brand-600:#4f46e5', '--color-page:#f1f5f9', '--color-gray-900:#0f172a',
+            '--color-brand-600:#17181c', '--color-page:#f1f5f9', '--color-gray-900:#0f172a',
             '--color-err:#a12622', '.btn-primary', '.alert-error', '.card',
         ):
             self.assertIn(needle, css)

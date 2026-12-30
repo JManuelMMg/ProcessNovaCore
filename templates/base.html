@@ -20,7 +20,7 @@
     </script>
     {% endif %}
 </head>
-<body class="bg-page text-ink {% block body_class %}{% endblock %}">
+<body class="bg-page text-ink {% block body_class %}{% if user.is_authenticated %}shell{% else %}guest{% endif %}{% endblock %}">
     {% include "partials/icons.html" %}
     <div id="pn-bar" aria-hidden="true"></div>
 
@@ -28,6 +28,8 @@
     {% if user.is_authenticated %}
     <div class="flex min-h-screen">
         {% include "partials/rail.html" %}
+        <div class="app-column">
+        {% if request.resolver_match.view_name != 'sales:pos' %}{% include "partials/nova_top.html" %}{% endif %}
         <main id="main" class="relative flex-1 min-w-0 p-4 pb-40 md:p-8 md:pb-24">
     {% else %}
     <main id="main" class="mx-auto min-h-screen w-full max-w-7xl p-4">
@@ -38,13 +40,14 @@
     {% if user.is_authenticated %}
             <div id="pn-skeleton" hidden aria-hidden="true"></div>
         </main>
+        </div>
     </div>
     {% else %}
     </main>
     {% endif %}
 
     {% include "partials/skeletons.html" %}
-    {% if not user.is_authenticated %}{% include "partials/cookies.html" %}{% endif %}
+    {% if not user.is_authenticated %}{% include "partials/cookies.html" with accent="#17181c" %}{% endif %}
     {% if user.is_authenticated %}{% include "partials/intro.html" %}{% endif %}
     {% if user.is_authenticated and can.ai and request.resolver_match.namespace != 'ai_engine' %}{% include "partials/assistant_widget.html" %}{% endif %}
     <script src="/static/js/pn-ui.js"></script>

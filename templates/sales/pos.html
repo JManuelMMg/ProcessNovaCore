@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}POS - ProcessNova{% endblock %}
+{% block body_class %}pos-nova{% endblock %}
 {% block content %}
 {% csrf_token %}
 {# Sucursal que muestra esta pantalla: las ventas sin conexión se anotan con ella. #}
@@ -101,7 +102,7 @@
                 <input id="barcode-scan" type="text" inputmode="text" autocomplete="off" placeholder="Escanea código de barras o SKU"
                     class="h-12 min-w-[9rem] flex-1 rounded-lg border-2 border-slate-300 px-4 text-lg outline-none focus:border-brand-500" autofocus>
                 <button type="button" onclick="scanBarcode()" class="h-12 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700">Agregar</button>
-                <button type="button" onclick="toggleCamera()" class="h-12 rounded-lg bg-slate-800 px-4 text-sm font-semibold text-white hover:bg-slate-900" title="Escanear con cámara">Cámara</button>
+                <button type="button" onclick="toggleCamera()" class="h-12 rounded-lg bg-night px-4 text-sm font-semibold text-white hover:bg-black" title="Escanear con cámara">Cámara</button>
             </div>
             <div class="mt-2 flex flex-wrap items-center gap-2">
                 <span id="offline-status" class="text-xs px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">En linea</span>
@@ -134,14 +135,14 @@
     </div>
 
     <div id="zone-tabs" class="grid grid-cols-2 gap-1 border-b border-slate-200 bg-white p-2 min-[720px]:col-start-2 min-[720px]:row-start-2 min-[1100px]:hidden">
-        <button id="tab-list" type="button" onclick="showZone('list')" class="min-h-11 rounded-lg text-sm font-semibold bg-slate-900 text-white">Productos</button>
+        <button id="tab-list" type="button" onclick="showZone('list')" class="min-h-11 rounded-lg text-sm font-semibold bg-night text-white">Productos</button>
         <button id="tab-keypad" type="button" onclick="showZone('keypad')" class="min-h-11 rounded-lg text-sm font-semibold text-slate-600">Teclado</button>
     </div>
 
     <section id="zone-list" aria-label="Productos" class="min-h-0 flex-1 overflow-y-auto p-3 min-[720px]:col-start-2 min-[720px]:row-start-3 min-[1100px]:row-start-2">
         {% if categories %}
         <div class="mb-3 flex gap-2 overflow-x-auto pb-1">
-            <button type="button" onclick="filterProducts(null, this)" class="category-chip min-h-11 shrink-0 rounded-full bg-slate-900 px-4 text-sm font-semibold text-white">Todos</button>
+            <button type="button" onclick="filterProducts(null, this)" class="category-chip min-h-11 shrink-0 rounded-full bg-night px-4 text-sm font-semibold text-white">Todos</button>
             {% for cat in categories %}
             <button type="button" onclick="filterProducts({{ cat.id }}, this)" class="category-chip min-h-11 shrink-0 rounded-full bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm hover:bg-brand-50">{{ cat.name }}</button>
             {% endfor %}
@@ -223,7 +224,7 @@
         </div>
     </section>
 
-    <button type="button" id="ticket-bar" onclick="toggleTicket()" aria-expanded="false" class="flex h-16 shrink-0 items-center justify-between bg-slate-900 px-4 text-white min-[720px]:hidden">
+    <button type="button" id="ticket-bar" onclick="toggleTicket()" aria-expanded="false" class="flex h-16 shrink-0 items-center justify-between bg-night px-4 text-white min-[720px]:hidden">
         <span id="ticket-bar-label" class="font-semibold">Ver venta</span>
         <span id="ticket-bar-total" class="text-xl font-bold tabular-nums">$0.00</span>
     </button>
@@ -1730,7 +1731,7 @@ function showZone(zone) {
     for (const name of ['list', 'keypad']) {
         const active = name === zone;
         byId(`zone-${name}`).classList.toggle('max-[1100px]:hidden', !active);
-        byId(`tab-${name}`).classList.toggle('bg-slate-900', active);
+        byId(`tab-${name}`).classList.toggle('bg-night', active);
         byId(`tab-${name}`).classList.toggle('text-white', active);
         byId(`tab-${name}`).classList.toggle('text-slate-600', !active);
     }
@@ -1835,7 +1836,7 @@ function filterProducts(categoryId, button) {
         chip.className = 'category-chip min-h-11 shrink-0 rounded-full bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm hover:bg-brand-50';
     });
     if (button) {
-        button.className = 'category-chip min-h-11 shrink-0 rounded-full bg-slate-900 px-4 text-sm font-semibold text-white';
+        button.className = 'category-chip min-h-11 shrink-0 rounded-full bg-night px-4 text-sm font-semibold text-white';
     }
     focusScanner();
 }

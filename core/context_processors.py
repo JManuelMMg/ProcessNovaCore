@@ -5,6 +5,7 @@ from django.utils.functional import SimpleLazyObject
 
 from apps.finance.scope import active, limit
 from apps.inventory.models import PurchaseOrder, Stock
+from apps.users.models import Membership
 from core.permissions import has_permission, ROLE_LABELS, get_user_role, MODULE_PERMISSIONS
 
 
@@ -22,6 +23,20 @@ def tenant_context(request):
         'user_role_label': ROLE_LABELS.get(role, role),
         'can': can,
         'menu_counts': SimpleLazyObject(lambda: _menu_counts(request, can)),
+        'top': SimpleLazyObject(lambda: _team(request, can)),
+    }
+
+
+def _team(request, can):
+    """Las caras de la barra de arriba: solo para quien administra usuarios."""
+    organization = getattr(request, 'organization', None)
+    if not organization or not can.get('users_manage'):
+        return {}
+    members = (Membership.objects.filter(organization=organization, is_active=True)
+               .select_related('user').order_by('joined_at', 'pk'))
+    return {
+        'faces': [m.user.get_full_name() or m.user.username for m in members[:3]],
+        'more': max(0, members.count() - 3),
     }
 
 

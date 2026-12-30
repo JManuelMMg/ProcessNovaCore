@@ -1,7 +1,7 @@
 // Gráficas en canvas, buscador y cambio lista/tablero de Logística y Recursos humanos.
 // Sin librerías. Cada gráfica tiene una sola serie y sus datos también van en una tabla.
 (function (win) {
-  const COLOR = { bar: '#4f46e5', hover: '#4338ca', ink: '#0f172a', mute: '#475569', grid: '#e2e8f0' };
+  const COLOR = { bar: '#17181c', hover: '#000000', ink: '#0f172a', mute: '#475569', grid: '#e2e8f0' };
   // Dos series (entró / salió): colores comprobados para daltonismo.
   const SERIES = ['#008a7c', '#d9730d'];
   const pesos = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 });

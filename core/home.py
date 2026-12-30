@@ -13,7 +13,6 @@ from django.utils import timezone
 from apps.finance.models import Expense, Income, Invoice
 from apps.finance.scope import Period, active, limit
 from apps.inventory.models import PurchaseOrder
-from apps.users.models import Membership
 from core.permissions import has_permission
 
 ZERO = Decimal('0')
@@ -108,16 +107,6 @@ def goal(organization, sold):
         'pct': pct,
         'segments': [(-90 + n * 180 // (SEGMENTS - 1), n < filled) for n in range(SEGMENTS)],
     }
-
-
-def team(request):
-    """Las caras de arriba: solo para quien administra usuarios."""
-    if not has_permission(request.user, 'users_manage'):
-        return {}
-    members = (Membership.objects.filter(organization=request.organization, is_active=True)
-               .select_related('user').order_by('joined_at', 'pk'))
-    faces = [(m.user.get_full_name() or m.user.username) for m in members[:3]]
-    return {'team_faces': faces, 'team_more': max(0, members.count() - 3)}
 
 
 def latest_and_branches(request, sales):

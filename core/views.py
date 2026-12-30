@@ -154,7 +154,7 @@ def dashboard(request):
                 sales = Sale.objects.for_org(request.organization).filter(status='paid')
                 if request.user_role != 'admin_central' and request.branch:
                     sales = sales.filter(branch=request.branch)
-                extra = {**home.latest_and_branches(request, sales), **home.team(request)}
+                extra = home.latest_and_branches(request, sales)
                 if request.user_role == 'admin_central':
                     month = timezone.localdate().replace(day=1)
                     sold = sales.filter(created_at__date__gte=month).aggregate(total=Sum('total'))['total']
