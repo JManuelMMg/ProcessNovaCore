@@ -150,7 +150,15 @@ def dashboard(request):
             cache_key = f'dashboard_{request.organization.id}_{scope}'
             def live(data):
                 # Fuera de la caché: depende del rol, y quien acaba de anotar algo quiere verlo.
-                return {**data, 'pending': home.pending(request), 'money': home.month_money(request)}
+                sales = Sale.objects.for_org(request.organization).filter(status='paid')
+                if request.user_role != 'admin_central' and request.branch:
+                    sales = sales.filter(branch=request.branch)
+                extra = home.latest_and_branches(request, sales)
+                if request.user_role == 'admin_central':
+                    month = timezone.localdate().replace(day=1)
+                    sold = sales.filter(created_at__date__gte=month).aggregate(total=Sum('total'))['total']
+                    extra['goal'] = home.goal(request.organization, sold or 0)
+                return {**data, **extra, 'pending': home.pending(request), 'money': home.month_money(request)}
 
             cached = cache.get(cache_key)
             if cached:

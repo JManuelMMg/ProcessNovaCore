@@ -68,19 +68,18 @@ class ChartTests(HomeCase):
         days = self.get().context['chart']
         self.assertEqual(len(days), 7)
         self.assertEqual((days[-1]['now'], days[-1]['before']), (D('200'), D('100')))
-        self.assertEqual((days[-1]['now_h'], days[-1]['before_h']), (100, 50))
-        self.assertEqual((days[0]['now_h'], days[0]['before_h']), (0, 0))
+        self.assertEqual((days[-1]['h'], days[-1]['pct']), (84, 100))
+        self.assertEqual((days[0]['h'], days[0]['pct']), (0, None))
 
     def test_the_chart_is_drawn_and_has_a_table_with_the_same_numbers(self):
         self.sale_on(0, '200')
         main = self.main()
-        self.assertEqual(main.count('<rect class="bar-now" x='), 7)
-        self.assertEqual(main.count('<rect class="bar-before" x='), 7)
+        self.assertEqual(main.count('<rect class="bar-slot" x='), 7)
         self.assertRegex(main, r'<details.*<table.*\$200\.00.*</details>')
 
     def test_without_any_sales_there_is_no_empty_chart(self):
         main = self.main()
-        self.assertNotIn('<rect class="bar-now" x=', main)
+        self.assertNotIn('<rect class="bar-slot" x=', main)
         self.assertIn('Todavía no hay ventas', main)
 
 

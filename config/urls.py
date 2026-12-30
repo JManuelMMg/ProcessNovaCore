@@ -23,6 +23,7 @@ from django.views.generic import TemplateView
 from core import views
 from apps.users import google, views as user_views
 from apps.users import deletion_views
+from core.sales_goal import set_sales_goal
 from apps.billing.webhook import pey_webhook
 from core.auth_views import SafePasswordResetView
 from core.antispam import limit_posts
@@ -51,6 +52,7 @@ urlpatterns = [
     path('empresa/', views.empresa_page, name='empresa'),
     path('empresa.html', RedirectView.as_view(pattern_name='empresa', permanent=True)),
     path('dashboard/', views.dashboard, name='dashboard'),
+    path('meta-del-mes/', set_sales_goal, name='sales_goal'),
     path('profile/', user_views.user_profile, name='user_profile'),
     path('profile/eliminar/', limit_posts('delete-account', '10/h')(deletion_views.delete_account),
          name='delete_account'),

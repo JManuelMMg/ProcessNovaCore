@@ -8,6 +8,7 @@ from decimal import Decimal
 
 from django.db.models import Count, Sum
 from django.db.models.functions import TruncDate
+from django.utils import timezone
 
 from apps.finance.models import Expense, Income, Invoice
 from apps.finance.scope import Period, active, limit
@@ -40,14 +41,16 @@ def week_numbers(sales, today):
 
     days = [{'date': today - timedelta(days=n), 'now': of(n)[0], 'before': of(n + 7)[0]}
             for n in range(6, -1, -1)]
-    top = max((max(day['now'], day['before']) for day in days), default=ZERO)
+    top = max((day['now'] for day in days), default=ZERO)
     for index, day in enumerate(days):
-        for key, offset in (('before', 2.0), ('now', 7.3)):
-            height = max(0, int(round(day[key] / top * 100))) if top else 0
-            day[f'{key}_h'] = height
-            day[f'{key}_y'] = 100 - height
-            # Texto y no número: en SVG el separador decimal siempre es el punto.
-            day[f'{key}_x'] = f'{index * 100 / 7 + offset:.2f}'
+        # La barra más alta llega a 84: arriba queda sitio para la etiqueta.
+        height = max(0, int(round(day['now'] / top * 84))) if top else 0
+        day['h'], day['y'] = height, 100 - height
+        # Texto y no número: en SVG el separador decimal siempre es el punto.
+        day['x'] = f'{index * 100 / 7 + 2:.2f}'
+        day['mid'] = f'{(index + 0.5) * 100 / 7:.2f}'
+        day['pct'] = (int(round((day['now'] - day['before']) / day['before'] * 100))
+                      if day['before'] > 0 else None)
 
     return {
         'today': today,
@@ -58,7 +61,7 @@ def week_numbers(sales, today):
             'count_diff': count - count_before,
         },
         'ticket': {'now': now, 'diff': now - before if now is not None and before is not None else None},
-        'chart': days if top > 0 else [],
+        'chart': days if any(day['now'] or day['before'] for day in days) else [],
     }
 
 
@@ -88,3 +91,38 @@ def month_money(request):
         for model in (Income, Expense)
     )
     return {'entered': entered, 'spent': spent, 'left': entered - spent}
+
+
+SEGMENTS = 13
+
+
+def goal(organization, sold):
+    """Cuánto va de la meta del mes; las rayas del medidor, de izquierda a derecha."""
+    target = organization.monthly_sales_goal
+    pct = int(sold / target * 100) if target else 0
+    filled = round(min(pct, 100) * SEGMENTS / 100)
+    return {
+        'target': target,
+        'sold': sold,
+        'pct': pct,
+        'segments': [(-90 + n * 180 // (SEGMENTS - 1), n < filled) for n in range(SEGMENTS)],
+    }
+
+
+def latest_and_branches(request, sales):
+    """Las últimas ventas y, para quien ve toda la empresa, cuánto lleva cada sucursal en el mes."""
+    everything = sales.model.objects.for_org(request.organization)
+    if request.user_role != 'admin_central' and request.branch:
+        everything = everything.filter(branch=request.branch)
+    found = {'latest_sales': [], 'by_branch': []}
+    if has_permission(request.user, 'sales_history'):
+        found['latest_sales'] = list(everything.select_related('customer', 'branch').order_by('-created_at')[:6])
+    if request.user_role == 'admin_central':
+        month = timezone.localdate().replace(day=1)
+        rows = list(sales.filter(created_at__date__gte=month, branch__isnull=False)
+                    .values('branch__name').annotate(total=Sum('total')).order_by('-total')[:5])
+        best = rows[0]['total'] if rows else 0
+        found['by_branch'] = [{'name': row['branch__name'], 'total': row['total'],
+                               'pct': int(round(row['total'] / best * 100)) if best else 0}
+                              for row in rows]
+    return found

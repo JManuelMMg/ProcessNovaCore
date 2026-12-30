@@ -5,25 +5,25 @@
   Cada destino se muestra solo si el rol lo permite (can.*), sin huecos vacíos.
 {% endcomment %}
 {% with view_name=request.resolver_match.view_name namespace=request.resolver_match.namespace %}
-<nav id="rail" aria-label="Principal" class="fixed inset-x-0 bottom-0 z-40 bg-rail md:sticky md:inset-x-auto md:top-0 md:bottom-auto md:flex md:h-screen md:w-20 md:shrink-0 md:flex-col md:overflow-y-auto md:p-1.5{% if view_name != 'sales:pos' %} rail-full lg:w-60 lg:p-3{% endif %}">
+<nav id="rail" aria-label="Principal" class="fixed inset-x-0 bottom-0 z-40 bg-white border-t border-line md:border-t-0 md:border-r md:sticky md:inset-x-auto md:top-0 md:bottom-auto md:flex md:h-screen md:w-20 md:shrink-0 md:flex-col md:overflow-y-auto md:p-1.5{% if view_name != 'sales:pos' %} rail-full lg:w-60 lg:p-3{% endif %}">
   <div class="hidden h-14 shrink-0 items-center justify-center gap-2 px-2 md:flex" style="--logo-fs:.5rem">
     {% if can.dashboard %}
     <a href="{% url 'dashboard' %}" data-skeleton="tablero" aria-label="Inicio">
-      {% include "partials/logo_mark.html" with variant="dark" compact=True %}
+      {% include "partials/logo_mark.html" with variant="light" compact=True %}
     </a>
     {% else %}
-    {% include "partials/logo_mark.html" with variant="dark" compact=True %}
+    {% include "partials/logo_mark.html" with variant="light" compact=True %}
     {% endif %}
-    <span class="rail-wide text-base font-bold text-white" aria-hidden="true">ProcessNova</span>
+    <span class="rail-wide text-base font-bold text-ink" aria-hidden="true">ProcessNova</span>
   </div>
 
   <div id="sidebar-links" class="hidden flex-1 flex-col md:flex">
     {% include "partials/rail_links.html" with link="side-link" heading="side-heading" %}
 
-    <div class="mt-auto border-t border-rail-on pt-3">
+    <div class="mt-auto border-t border-line pt-3">
       <div class="rail-wide space-y-1 px-3 pb-2 text-sm">
-        {% if current_organization %}<p class="truncate font-semibold text-white">{{ current_organization.name }}</p>{% endif %}
-        {% if current_branch %}<p class="truncate text-rail-ink">Sucursal: {{ current_branch.name }}</p>{% endif %}
+        {% if current_organization %}<p class="truncate font-semibold text-ink">{{ current_organization.name }}</p>{% endif %}
+        {% if current_branch %}<p class="truncate text-mute">Sucursal: {{ current_branch.name }}</p>{% endif %}
         {% if user_role_label %}<span class="pill">{{ user_role_label }}</span>{% endif %}
       </div>
       <a href="{% url 'download' %}" class="side-link"{% if view_name == 'download' %} aria-current="page"{% endif %}>

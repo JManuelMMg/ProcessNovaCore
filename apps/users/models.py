@@ -31,6 +31,8 @@ class Organization(models.Model):
     website = models.URLField(blank=True)
     logo = models.ImageField(upload_to='organizations/logos/', blank=True, null=True)
     currency = models.CharField(max_length=3, default='MXN', help_text='Moneda principal')
+    monthly_sales_goal = models.DecimalField('meta de venta del mes', max_digits=12, decimal_places=2,
+                                             null=True, blank=True)
     timezone = models.CharField(max_length=50, default='America/Mexico_City')
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)

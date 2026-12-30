@@ -14,6 +14,10 @@
   --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
 
   --color-page: #f1f5f9;
+  /* Estilo «nova»: casi negro para lo activo, verde y naranja para subidas y bajadas. */
+  --color-night: #17181c;
+  --color-up: #0f8a45;
+  --color-down: #d9480f;
   --color-ink: #0f172a;
   --color-mute: #475569;
   --color-line: #e2e8f0;
@@ -395,12 +399,12 @@
     font-size: 11px;
     font-weight: 600;
     line-height: 1.1;
-    color: var(--color-rail-ink);
+    color: var(--color-mute);
     transition: background-color 0.15s, color 0.15s;
   }
   .rail-link:hover {
-    color: #fff;
-    background-color: var(--color-rail-on);
+    color: var(--color-ink);
+    background-color: var(--color-gray-100);
   }
   .rail-link:focus-visible,
   .menu-link:focus-visible {
@@ -409,8 +413,7 @@
   }
   .rail-link[aria-current="page"] {
     color: #fff;
-    background-color: var(--color-rail-on);
-    box-shadow: inset 0 -3px 0 var(--color-vivid);
+    background-color: var(--color-night);
   }
   .menu-link {
     display: flex;
@@ -427,28 +430,28 @@
     background-color: var(--color-gray-100);
   }
   .menu-link[aria-current="page"] {
-    color: var(--color-brand-700);
-    background-color: var(--color-brand-soft);
+    color: #fff;
+    background-color: var(--color-night);
   }
   /* Barra lateral. De base es angosta (icono sobre nombre); `.rail-full` la ensancha desde 1024 px. */
   .side-link {
-    @apply flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[10px] px-0.5 text-center text-[0.625rem] leading-tight font-medium text-gray-300 transition-colors hover:bg-rail-on hover:text-white focus-visible:outline-2 focus-visible:outline-vivid;
+    @apply flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[18px] px-0.5 text-center text-[0.625rem] leading-tight font-medium text-gray-700 transition-colors hover:bg-gray-100 hover:text-ink focus-visible:outline-2 focus-visible:outline-vivid;
   }
   .side-link[aria-current="page"] {
-    @apply bg-brand-600 text-white;
+    @apply bg-night text-white;
   }
   .side-heading {
-    @apply mx-2 my-1.5 h-px shrink-0 overflow-hidden bg-rail-on text-transparent;
+    @apply mx-2 my-1.5 h-px shrink-0 overflow-hidden bg-line text-transparent;
   }
   .rail-wide {
     display: none;
   }
   @media (min-width: 1024px) {
     .rail-full .side-link {
-      @apply min-h-10 flex-row justify-start gap-3 px-3 text-left text-sm;
+      @apply min-h-10 flex-row justify-start gap-3 rounded-full px-4 text-left text-sm;
     }
     .rail-full .side-heading {
-      @apply m-0 h-auto bg-transparent px-3 pt-4 pb-1 text-xs font-semibold text-rail-ink;
+      @apply m-0 h-auto bg-transparent px-3 pt-4 pb-1 text-xs font-semibold text-gray-500;
     }
     .rail-full .rail-wide {
       display: block;
@@ -474,7 +477,7 @@
       margin: 0 4px;
     }
     .rail-link[aria-current="page"] {
-      box-shadow: inset 3px 0 0 var(--color-vivid);
+      box-shadow: none;
     }
   }
 }
@@ -613,4 +616,46 @@
   .no { color: var(--color-err); font-weight: 600; }
   .tabla .center { text-align: center; }
   .pad-head { padding: 1.25rem 1.25rem 0.5rem; }
+}
+
+@layer components {
+  .badge-count {
+    @apply ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-down px-1.5 text-[0.6875rem] font-bold text-white;
+  }
+
+  /* Estilo «nova» (muestra: solo el Inicio). Tarjetas muy redondas, píldoras negras. */
+  .nova .card {
+    @apply rounded-[1.75rem] border-0;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 12px 32px -18px rgb(15 23 42 / 0.22);
+  }
+  .nova .row-link {
+    @apply text-ink underline underline-offset-4;
+  }
+  .nova .card-wash {
+    background-image: linear-gradient(115deg, #fff1ea 0%, #fff 45%, #e8f7ee 100%);
+  }
+  .nova .btn {
+    @apply rounded-full px-5;
+  }
+  .nova .btn-primary {
+    @apply bg-night text-white hover:bg-black;
+  }
+  .nova .field {
+    @apply rounded-full px-4;
+  }
+  .nova .tile {
+    @apply rounded-[1.25rem] bg-gray-50 p-4;
+  }
+  .delta {
+    @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold text-white;
+  }
+  .delta-up { @apply bg-up; }
+  .delta-down { @apply bg-down; }
+  .bar-slot { fill: url(#rayas); }
+  .bar-day { fill: #cbd5e1; }
+  .bar-today { fill: var(--color-night); }
+  .seg { fill: #e2e8f0; }
+  .seg-on { fill: var(--color-up); }
+  .badge-up { fill: var(--color-up); }
+  .badge-down { fill: var(--color-down); }
 }

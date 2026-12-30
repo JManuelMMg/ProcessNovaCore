@@ -101,3 +101,68 @@ class LowStockTests(DashboardCase):
         self.assertEqual(self.client.get(reverse('dashboard')).context['low_stock'], 2)  # Queda en caché.
         self.client.force_login(self.make_user('cajero', 'employee'))
         self.assertEqual(self.client.get(reverse('dashboard')).context['low_stock'], 1)
+
+
+class SalesGoalTests(DashboardCase):
+    def post(self, value):
+        return self.client.post(reverse('sales_goal'), {'goal': value}, follow=True)
+
+    def test_the_central_admin_sets_it_and_sees_how_far_they_are(self):
+        self.paid_sale()  # 100 de 400
+        self.post('400')
+        self.org.refresh_from_db()
+        self.assertEqual(self.org.monthly_sales_goal, D('400'))
+        response = self.client.get(reverse('dashboard'))
+        self.assertEqual(response.context['goal']['pct'], 25)
+        self.assertEqual(sum(on for _, on in response.context['goal']['segments']), 3)
+
+    def test_empty_removes_it_and_rubbish_is_refused(self):
+        self.post('400')
+        for bad in ('-5', 'abc', '0'):
+            self.post(bad)
+            self.org.refresh_from_db()
+            self.assertEqual(self.org.monthly_sales_goal, D('400'), bad)
+        self.post('')
+        self.org.refresh_from_db()
+        self.assertIsNone(self.org.monthly_sales_goal)
+        self.assertIn('Meta del mes', self.main())
+
+    def test_past_the_goal_the_gauge_stays_full(self):
+        self.paid_sale()
+        self.post('50')
+        goal = self.client.get(reverse('dashboard')).context['goal']
+        self.assertEqual((goal['pct'], sum(on for _, on in goal['segments'])), (200, len(goal['segments'])))
+
+    def test_other_roles_neither_see_nor_change_it(self):
+        self.post('400')
+        self.client.force_login(self.make_user('cajero', 'employee'))
+        self.assertNotIn('Meta del mes', self.main())
+        self.post('1')
+        self.org.refresh_from_db()
+        self.assertEqual(self.org.monthly_sales_goal, D('400'))
+
+
+class LatestSalesTests(DashboardCase):
+    def test_lists_the_last_sales_and_the_month_by_branch(self):
+        sale = self.paid_sale()
+        response = self.client.get(reverse('dashboard'))
+        self.assertEqual(list(response.context['latest_sales']), [sale])
+        self.assertEqual(response.context['by_branch'], [{'name': 'Matriz', 'total': D('100'), 'pct': 100}])
+        self.assertIn(reverse('sales:sale_detail', args=[sale.pk]), self.main())
+        self.assertIn(f'>{sale.number}</a>', self.main())
+
+    def test_a_branch_user_does_not_see_other_branches(self):
+        sale = self.paid_sale()
+        other = Branch.objects.create(organization=self.org, name='Norte')
+        type(sale).objects.filter(pk=sale.pk).update(branch=other)
+        self.client.force_login(self.make_user('encargado', 'branch_manager'))
+        response = self.client.get(reverse('dashboard'))
+        self.assertEqual(list(response.context['latest_sales']), [])
+        self.assertEqual(response.context['by_branch'], [])
+
+
+class MenuBadgeTests(DashboardCase):
+    def test_the_menu_counts_what_is_running_out(self):
+        self.low('Jabón', '1', '5')
+        html = self.client.get(reverse('inventory:product_list')).content.decode()
+        self.assertRegex(html, r'Inventario\s*<span class="badge-count">1</span>')
