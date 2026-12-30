@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Accesos directos que abren ProcessNova en su propia ventana de Microsoft Edge.
-     Se arma con: wixl -o static/downloads/ProcessNova.msi installer/windows/processnova.wxs -->
+<!-- Instala el programa de installer/windows/app. Se arma con installer/windows/build.sh -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" Name="ProcessNova" Manufacturer="AxtarGet" Version="1.0.0" Language="3082"
+  <Product Id="*" Name="ProcessNova" Manufacturer="AxtarGet" Version="2.0.0" Language="3082"
            UpgradeCode="7B2C7E2A-4C5E-4F1B-9A53-9D1F4E6A2C10">
     <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine"/>
     <MajorUpgrade DowngradeErrorMessage="Ya hay una versión más nueva de ProcessNova."/>
@@ -11,18 +10,18 @@
     <Property Id="ARPPRODUCTICON" Value="processnova.ico"/>
 
     <Directory Id="TARGETDIR" Name="SourceDir">
-      <Directory Id="ProgramFilesFolder">
+      <Directory Id="ProgramFiles64Folder">
         <Directory Id="INSTALLDIR" Name="ProcessNova">
-          <Component Id="App" Guid="1F7D3B52-8C4A-4C39-8F0E-2B6E5A9D7C41">
-            <File Id="IconFile" Name="processnova.ico" Source="installer/windows/processnova.ico" KeyPath="yes"/>
+          <Component Id="Exe" Guid="A3C1E0B4-5D2F-4E8A-9B16-7C4D2E9F0A11" Win64="yes">
+            <File Id="Exe" Name="ProcessNova.exe" Source="installer/windows/app/bin/Release/net48/ProcessNova.exe" KeyPath="yes"/>
+            <File Id="Config" Name="ProcessNova.exe.config" Source="installer/windows/app/bin/Release/net48/ProcessNova.exe.config"/>
+            <File Id="Core" Name="Microsoft.Web.WebView2.Core.dll" Source="installer/windows/app/bin/Release/net48/Microsoft.Web.WebView2.Core.dll"/>
+            <File Id="WinForms" Name="Microsoft.Web.WebView2.WinForms.dll" Source="installer/windows/app/bin/Release/net48/Microsoft.Web.WebView2.WinForms.dll"/>
+            <File Id="Loader" Name="WebView2Loader.dll" Source="installer/windows/app/bin/Release/net48/runtimes/win-x64/native/WebView2Loader.dll"/>
             <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="ProcessNova"
-                      Target="[ProgramFilesFolder]Microsoft\Edge\Application\msedge.exe"
-                      Arguments="--app=https://processnovacore.onrender.com/sales/pos/?app=1"
-                      Icon="processnova.ico"/>
+                      Target="[INSTALLDIR]ProcessNova.exe" WorkingDirectory="INSTALLDIR" Icon="processnova.ico"/>
             <Shortcut Id="MenuShortcut" Directory="ProgramMenuFolder" Name="ProcessNova"
-                      Target="[ProgramFilesFolder]Microsoft\Edge\Application\msedge.exe"
-                      Arguments="--app=https://processnovacore.onrender.com/sales/pos/?app=1"
-                      Icon="processnova.ico"/>
+                      Target="[INSTALLDIR]ProcessNova.exe" WorkingDirectory="INSTALLDIR" Icon="processnova.ico"/>
           </Component>
         </Directory>
       </Directory>
@@ -31,7 +30,7 @@
     </Directory>
 
     <Feature Id="Main" Level="1">
-      <ComponentRef Id="App"/>
+      <ComponentRef Id="Exe"/>
     </Feature>
   </Product>
 </Wix>

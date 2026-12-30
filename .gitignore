@@ -37,3 +37,5 @@ android/.gradle/
 android/build/
 android/app/build/
 android/local.properties
+installer/windows/app/bin/
+installer/windows/app/obj/
