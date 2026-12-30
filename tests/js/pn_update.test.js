@@ -235,6 +235,13 @@ test('el aviso flota por debajo de Nova y del ticket (z-30 o más)', async () =>
     assert.ok(classes.includes('z-20'), classes.join(' '));
 });
 
+test('el aviso no sale en lo que se imprime', async () => {
+    const view = page();
+    await view.poll();
+    const classes = view.notices()[0].className.split(' ');
+    assert.ok(classes.includes('print:hidden'), classes.join(' '));
+});
+
 test('el párrafo del motivo no ocupa lugar hasta que tiene texto', async () => {
     const view = page({ blocked: 'Termina la venta.' });
     await view.poll();

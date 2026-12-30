@@ -49,6 +49,8 @@
     {% if user.is_authenticated and can.ai and request.resolver_match.namespace != 'ai_engine' %}{% include "partials/assistant_widget.html" %}{% endif %}
     <script src="/static/js/pn-ui.js"></script>
     <script>PN.init(window)</script>
+    {# También sin sesión: la marca de app instalada debe viajar con el formulario de entrada. #}
+    <script src="{% static 'js/pn-app.js' %}"></script>
     {% if user.is_authenticated %}
     <dialog id="install-help" class="card m-auto w-[calc(100vw-2rem)] max-w-sm p-4" aria-labelledby="install-help-title">
       <h2 id="install-help-title" class="font-semibold">Instalar ProcessNova</h2>
@@ -60,7 +62,6 @@
       <form method="dialog" class="mt-4"><button class="btn btn-primary w-full">Entendido</button></form>
     </dialog>
     <script src="{% static 'js/pn-install.js' %}"></script>
-    <script src="{% static 'js/pn-app.js' %}"></script>
     <script src="{% static 'js/pn-update.js' %}"></script>
     {% endif %}
 </body>

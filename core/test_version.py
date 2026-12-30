@@ -1,5 +1,7 @@
 """Versión desplegada: las páginas la comparan con /version.json para actualizarse solas."""
+import os
 import subprocess
+import sys
 
 from django.conf import settings
 from django.test import SimpleTestCase, override_settings
@@ -17,6 +19,22 @@ class UpdateNodeTests(SimpleTestCase):
             cwd=settings.BASE_DIR, capture_output=True, text=True, encoding='utf-8', timeout=120,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+class AppVersionSettingTests(SimpleTestCase):
+    def read(self, **env):
+        clean = {k: v for k, v in os.environ.items() if k not in ('APP_VERSION', 'RENDER_GIT_COMMIT')}
+        result = subprocess.run(
+            [sys.executable, '-c', 'from config import settings; print(settings.APP_VERSION)'],
+            cwd=settings.BASE_DIR, env={**clean, **env},
+            capture_output=True, text=True, timeout=120, check=True,
+        )
+        return result.stdout.strip()
+
+    def test_own_variable_first_then_render_then_dev(self):
+        self.assertEqual(self.read(APP_VERSION='v7', RENDER_GIT_COMMIT='abc'), 'v7')
+        self.assertEqual(self.read(RENDER_GIT_COMMIT='abc'), 'abc')
+        self.assertEqual(self.read(), 'dev')
 
 
 @override_settings(APP_VERSION='abc123')

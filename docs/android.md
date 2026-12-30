@@ -9,6 +9,8 @@ La app de Android es el mismo sitio web dentro de una envoltura. Lo que cambies 
 
 **Recomendación: compra y pon un dominio propio antes de publicar** (por ejemplo, uno de ProcessNova). La dirección `onrender.com` es de Render: si te mudas a AWS, la pierdes. Con un dominio tuyo te mudas y la app no se entera. Cambiar de dirección después obliga a publicar otra versión de la app, a mantener la dirección vieja mientras los teléfonos se actualizan y a reinstalar la app en las computadoras.
 
+Si te mudas a AWS, crea ahí la variable `APP_VERSION` con un valor que cambie en cada publicación (por ejemplo, el identificador del commit): sin ella, las cajas abiertas no se enteran de que hay versión nueva.
+
 ## Qué necesitas
 
 - Una cuenta de Google para desarrolladores: 25 USD, un solo pago.
@@ -29,14 +31,15 @@ Son reglas de Google que pueden hacer que rechace la app. Confírmalas en la ayu
 
 ### 1. Preparar el sitio
 
-Si vas a usar dominio propio (en los ejemplos, `midominio.mx`), haz primero los puntos 1 a 5:
+Si vas a usar dominio propio (en los ejemplos, `midominio.mx`), haz primero los puntos 1 a 6:
 
 1. En el panel de Render, entra al servicio y agrega el dominio personalizado.
 2. Render te muestra los registros DNS que debes crear. Créalos donde compraste el dominio y espera a que Render lo marque como verificado.
 3. En las variables de entorno del servicio, agrega al final de `ALLOWED_HOSTS` una coma y el dominio, **sin espacios y sin `https://`**: `processnovacore.onrender.com,midominio.mx`.
 4. Agrega al final de `CSRF_TRUSTED_ORIGINS`, separado por coma, `https://midominio.mx`. Si la variable no existe, créala con ese valor.
 5. Pon `SITE_URL` y `PUBLIC_BASE_URL` en `https://midominio.mx`, sin diagonal al final. Guarda, espera a que reinicie y comprueba que puedes iniciar sesión en `https://midominio.mx`.
-6. Publica en el sitio la versión que trae este documento.
+6. Si tienes activado «Entrar con Google», agrega `https://midominio.mx/google/callback/` a los URI de redireccionamiento autorizados de tu cliente en Google Cloud.
+7. Publica en el sitio la versión que trae este documento.
 
 ### 2. Generar el paquete
 

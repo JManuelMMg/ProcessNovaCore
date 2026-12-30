@@ -21,7 +21,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.views.generic import TemplateView
 from core import views
-from apps.users import app_session, google, views as user_views
+from apps.users import google, views as user_views
 from apps.billing.webhook import pey_webhook
 from core.auth_views import SafePasswordResetView
 from core.antispam import limit_posts
@@ -61,7 +61,6 @@ urlpatterns = [
     path('google/callback/', google.callback, name='google_callback'),
     path('google/perfil/', limit_posts('register', '10/h')(google.complete), name='google_complete'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
-    path('app/session/', app_session.extend, name='app_session'),
     path('register/', limit_posts('register', '10/h')(views.register), name='register'),
     # Recuperación de usuario
     path('username-recovery/', limit_posts('username', '10/h')(views.username_recovery), name='username_recovery'),

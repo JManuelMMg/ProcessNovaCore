@@ -33,7 +33,7 @@
             notice = doc.createElement('div');
             notice.setAttribute('role', 'status');
             // z-20: por debajo de Nova, del ticket y de sus botones (z-30 o más).
-            notice.className = 'card fixed inset-x-2 top-2 z-20 mx-auto max-w-sm p-3 shadow-lg';
+            notice.className = 'card print:hidden fixed inset-x-2 top-2 z-20 mx-auto max-w-sm p-3 shadow-lg';
             const row = doc.createElement('div');
             row.className = 'flex flex-wrap items-center justify-between gap-3';
             const title = doc.createElement('p');

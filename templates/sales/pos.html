@@ -429,7 +429,10 @@ function actionButton(label, className, action) {
     return button;
 }
 
+let lastFeedbackAt = 0;  // la caja no se recarga sola encima de un aviso reciente
+
 function showScanFeedback(message, type = 'info') {
+    lastFeedbackAt = Date.now();
     const el = byId('scan-feedback');
     el.textContent = message;
     el.className = FEEDBACK_CLASS + (
@@ -1886,6 +1889,8 @@ function setSaleType(type) {
 
 // La venta sin conexión, el cliente y lo que se captura viven solo en memoria: recargar los pierde.
 const IDLE_AFTER_INPUT = 30000;
+// El cambio, lo que se queda a deber o un cobro sin respuesta deben alcanzar a leerse.
+const IDLE_AFTER_FEEDBACK = 5 * 60 * 1000;
 // Lo que se escribe fuera de una ventana, con su valor de reposo.
 const FREE_FIELDS = { 'barcode-scan': '', 'customer-input': '', 'scan-quantity': '1', 'amount-paid': '0', 'chat-input': '' };
 let lastInputAt = 0;
@@ -1915,10 +1920,12 @@ window.PNIsIdle = function () {
     return !window.PNReloadBlocked()
         && !typed
         && currentSaleType === 'pos'  // Al recargar volvería a menudeo.
+        && byId('payment-method').value === 'cash'  // Y a efectivo.
         && !document.querySelector('dialog[open]')
         && byId('nova-panel')?.hidden !== false
         && byId('camera-reader').classList.contains('hidden')
-        && Date.now() - lastInputAt >= IDLE_AFTER_INPUT;
+        && Date.now() - lastInputAt >= IDLE_AFTER_INPUT
+        && Date.now() - lastFeedbackAt >= IDLE_AFTER_FEEDBACK;
 };
 </script>
 {% endblock %}

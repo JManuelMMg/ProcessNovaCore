@@ -3,6 +3,8 @@ import subprocess
 from datetime import timedelta
 
 from django.conf import settings
+from django.contrib.sessions.backends.db import SessionStore
+from django.contrib.sessions.models import Session
 from django.test import SimpleTestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -25,39 +27,89 @@ class AppNodeTests(SimpleTestCase):
 
 
 class AppSessionTests(TenantTestCase):
-    def post(self):
-        return self.client.post(reverse('app_session'))
+    def setUp(self):
+        super().setUp()
+        self.cashier = self.make_user('cajero', role='employee')
+        self.cashier.set_password('clave-de-prueba-123')
+        self.cashier.save()
 
-    def test_installed_app_keeps_the_session_30_days(self):
-        self.client.force_login(self.make_user('cajero', role='employee'))
-        response = self.post()
+    def installed(self):
+        self.client.cookies['pn_app'] = '1'
 
-        self.assertEqual(response.status_code, 204)
+    def page(self):
+        return self.client.get(reverse('user_profile'))
+
+    def log_in(self):
+        return self.client.post(
+            reverse('login'), {'username': 'cajero', 'password': 'clave-de-prueba-123'})
+
+    def assert_long(self):
         self.assertEqual(self.client.session.get_expiry_age(), DAYS_30)
         self.assertFalse(self.client.session.get_expire_at_browser_close())
-        # Las pantallas siguientes renuevan la cookie con el mismo plazo.
-        page = self.client.get(reverse('user_profile'))
-        self.assertEqual(page.cookies[settings.SESSION_COOKIE_NAME]['max-age'], DAYS_30)
 
-    def test_support_accounts_keep_the_short_session(self):
+    def assert_short(self):
+        self.assertEqual(self.client.session.get_expiry_age(), settings.SESSION_COOKIE_AGE)
+        self.assertTrue(self.client.session.get_expire_at_browser_close())
+
+    def test_logging_in_from_the_installed_app_lasts_30_days(self):
+        self.client.logout()
+        self.installed()
+        response = self.log_in()
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.cookies[settings.SESSION_COOKIE_NAME]['max-age'], DAYS_30)
+        self.assert_long()
+        # Las pantallas siguientes renuevan la cookie con el mismo plazo.
+        self.assertEqual(self.page().cookies[settings.SESSION_COOKIE_NAME]['max-age'], DAYS_30)
+
+    def test_without_the_mark_it_stays_as_in_the_browser(self):
+        self.client.logout()
+        response = self.log_in()
+
+        self.assertEqual(response.cookies[settings.SESSION_COOKIE_NAME]['max-age'], '')
+        self.page()
+        self.assert_short()
+
+    def test_a_session_already_open_is_extended(self):
+        self.client.force_login(self.cashier)
+        self.installed()
+        self.page()
+        self.assert_long()
+
+    def test_an_overlapping_stale_save_is_repaired_by_the_next_request(self):
+        self.client.force_login(self.cashier)
+        key = self.client.session.session_key
+        # Otra petición leyó la sesión antes de que se alargara y la guarda al final.
+        stale = SessionStore(session_key=key)
+        stale.get('_auth_user_id')
+        self.installed()
+        self.page()
+        stale.save()
+        self.assertEqual(SessionStore(session_key=key).get_expiry_age(), settings.SESSION_COOKIE_AGE)
+
+        response = self.page()
+
+        self.assertEqual(response.cookies[settings.SESSION_COOKIE_NAME]['max-age'], DAYS_30)
+        self.assert_long()
+        self.assertGreater(
+            Session.objects.get(session_key=key).expire_date, timezone.now() + timedelta(days=29))
+
+    def test_support_accounts_never_keep_a_long_session(self):
+        self.installed()
         for flag in ('is_staff', 'is_superuser'):
             with self.subTest(flag):
                 user = self.make_user(flag, role='admin_central')
+                self.client.force_login(user)
+                self.page()
+                self.assert_long()
+                # Si la cuenta pasa a ser de soporte, pierde el plazo largo.
                 setattr(user, flag, True)
                 user.save()
-                self.client.force_login(user)
+                self.page()
+                self.assert_short()
 
-                self.assertEqual(self.post().status_code, 204)
-                self.assertEqual(self.client.session.get_expiry_age(), settings.SESSION_COOKIE_AGE)
-                self.assertTrue(self.client.session.get_expire_at_browser_close())
-
-    def test_needs_login_and_post(self):
-        self.assertEqual(self.client.get(reverse('app_session')).status_code, 405)
-
-        self.client.logout()
-        response = self.post()
-        self.assertEqual(response.status_code, 302)
-        self.assertIn(reverse('login'), response.url)
+                self.page()
+                self.assert_short()
 
     def test_read_only_accounts_also_keep_it(self):
         subscription = Subscription.objects.create(
@@ -65,14 +117,14 @@ class AppSessionTests(TenantTestCase):
             paid_until=timezone.localdate() - timedelta(days=100))
         self.assertEqual(subscription.status(), READONLY)
 
-        self.assertEqual(self.post().status_code, 204)
-        self.assertEqual(self.client.session.get_expiry_age(), DAYS_30)
-
-    def test_only_signed_in_pages_load_the_script(self):
-        page = self.client.get(reverse('user_profile'))
-        self.assertIn('js/pn-app', page.content.decode())
-        # El script saca el token de esta cookie.
-        self.assertIn(settings.CSRF_COOKIE_NAME, page.cookies)
-
         self.client.logout()
-        self.assertNotIn('js/pn-app', self.client.get(reverse('login')).content.decode())
+        self.installed()
+        self.log_in()
+        self.page()
+        self.assert_long()
+
+    def test_signed_out_pages_also_load_the_script(self):
+        self.assertIn('js/pn-app', self.page().content.decode())
+        self.client.logout()
+        # Así la marca ya viaja con el formulario de entrada.
+        self.assertIn('js/pn-app', self.client.get(reverse('login')).content.decode())

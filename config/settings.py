@@ -119,7 +119,7 @@ SESSION_SAVE_EVERY_REQUEST = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
 # Versión desplegada: las páginas la comparan con /version.json para actualizarse solas.
-APP_VERSION = os.environ.get('RENDER_GIT_COMMIT') or 'dev'
+APP_VERSION = os.environ.get('APP_VERSION') or os.environ.get('RENDER_GIT_COMMIT') or 'dev'
 
 # App de Android en Google Play (docs/android.md). Las huellas SHA-256 van separadas por comas:
 # la de la llave propia y la que Google Play usa al firmar. Sin huellas no hay assetlinks.json.
@@ -218,6 +218,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'apps.users.app_session.AppSessionMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'core.middleware.TenantMiddleware',

@@ -1,33 +1,20 @@
 /*
- * App instalada: avisa al servidor para que la sesión dure más. En el navegador no hace nada.
+ * App instalada: deja la cookie pn_app para que el servidor dé 30 días a la sesión
+ * (apps/users/app_session.py). Se carga también sin sesión, para que viaje al entrar.
+ * El navegador normal comparte cookies con la app instalada: ahí se quita la marca.
  * Se prueba con node (tests/js/pn_app.test.js).
  */
 (function () {
     'use strict';
 
-    const MARK = 'pn-app-session';
+    const YEAR = 60 * 60 * 24 * 365;
 
-    async function init(win) {
+    function init(win) {
         const installed = win.navigator.standalone === true
             || win.matchMedia('(display-mode: standalone)').matches;
-        if (!installed) return;
-
-        // El token CSRF cambia en cada inicio de sesión: sirve de marca para avisar una vez por cada uno.
-        const found = win.document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
-        if (!found) return;
-        const token = found[1];
-
-        try {
-            if (win.sessionStorage.getItem(MARK) === token) return;
-            const response = await win.fetch('/app/session/', {
-                method: 'POST',
-                headers: { 'X-CSRFToken': token },
-            });
-            // Solo 204 cuenta: una redirección seguida por fetch termina en 200.
-            if (response.status === 204) win.sessionStorage.setItem(MARK, token);
-        } catch (error) {
-            // Sin red: se intenta en la siguiente pantalla.
-        }
+        const secure = win.location.protocol === 'https:' ? '; Secure' : '';
+        const mark = installed ? `1; Path=/; Max-Age=${YEAR}` : '; Path=/; Max-Age=0';
+        win.document.cookie = `pn_app=${mark}; SameSite=Strict${secure}`;
     }
 
     if (typeof module !== 'undefined') module.exports = { init };

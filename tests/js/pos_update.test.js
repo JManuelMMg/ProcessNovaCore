@@ -23,6 +23,7 @@ const VALUES = { 'branch-id': '1', 'branch-name': 'Centro', 'branch-choices': '1
 ELEMENTS.forEach((element) => {
     if (element.id in VALUES) element.value = VALUES[element.id];
 });
+ELEMENTS.find((element) => element.id === 'customer-box').dataset = { searchUrl: '/sales/api/customers/search/' };
 ELEMENTS.push({ tag: 'section', id: 'nova-panel' }, { tag: 'textarea', id: 'chat-input' });
 
 const SCRIPTS = [...HTML.matchAll(/<script(?:\s+src="\/static\/js\/(pos-[a-z]+\.js)")?>([\s\S]*?)<\/script>/g)]
@@ -41,8 +42,8 @@ async function open(options = {}) {
     pos.el('nova-panel').hidden = true;
     pos.idle = () => pos.window.PNIsIdle();
     pos.blocked = () => pos.window.PNReloadBlocked();
-    // La última tecla o toque quedó atrás.
-    pos.rest = () => pos.advance(31000);
+    // La última tecla, el último toque y el último aviso de la caja quedaron atrás.
+    pos.rest = () => pos.advance(301000);
     return pos;
 }
 
@@ -196,4 +197,55 @@ test('espera 30 s desde la última tecla o toque', async () => {
         pos.advance(1000);
         assert.equal(pos.idle(), true, type);
     }
+});
+
+test('con otro método de pago elegido no se recarga sola', async () => {
+    const pos = await open();
+    for (const method of ['card_debit', 'card_credit', 'transfer', 'fiado']) {
+        pos.run(`setPaymentMethod("${method}")`);
+        assertOnlyByHand(pos);
+        pos.run('setPaymentMethod("cash")');
+        assertFree(pos);
+    }
+});
+
+test('tras un aviso de la caja espera 5 minutos para recargarse sola', async () => {
+    const pos = await open();
+    await pos.scan('code-1');
+    await pos.run('checkout()');
+    await settle();
+    assert.match(pos.text('scan-feedback'), /Cambio/);
+    pos.advance(31000);
+    assert.equal(pos.idle(), false);
+    assert.equal(pos.blocked(), '');
+    pos.advance(268000);
+    assert.equal(pos.idle(), false);
+    pos.advance(1000);
+    assert.equal(pos.idle(), true);
+});
+
+test('con una cantidad escrita sin aplicar no se recarga', async () => {
+    const pos = await open();
+    await pos.scan('code-1');
+    const release = pos.server.hold('update-item-quantity');
+    pos.run('changeLine(currentLines()[0].key, { quantity: 3 })');
+    await settle();
+    assert.equal(pos.run('pendingChanges.length'), 0);
+    assert.equal(pos.run('typedChanges'), 1);
+    assertBlocked(pos, /cambiando/);
+    release();
+    await settle();
+    assertBlocked(pos, /venta en curso/);
+});
+
+test('con un cliente existente elegido no se recarga', async () => {
+    const pos = await open({ customers: [{ id: 7, name: 'Ana López' }] });
+    pos.type('customer-input', 'Ana');
+    await new Promise((resolve) => setTimeout(resolve, 260));  // la búsqueda espera a que se deje de escribir
+    await settle();
+    pos.el('customer-list').children[0].click();
+    assert.equal(pos.run('posCustomer.payload().customer_id'), '7');
+    assertBlocked(pos, /cliente seleccionado/);
+    pos.el('customer-remove').click();
+    assertFree(pos);
 });
