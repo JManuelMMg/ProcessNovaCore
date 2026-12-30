@@ -229,3 +229,45 @@ auditlog.register(Membership)
 auditlog.register(UserInvitation)
 auditlog.register(AuditLog)
 auditlog.register(Session)
+
+
+class AccountDeletion(models.Model):
+    """Una baja. No cuelga del negocio: tiene que sobrevivir a su borrado (`apps.users.deletion`)."""
+
+    KINDS = [('account', 'Solo su cuenta'), ('business', 'Todo el negocio')]
+    STATUSES = [('pending', 'Por borrar'), ('done', 'Borrada'), ('cancelled', 'Recuperada')]
+    RATINGS = [(n, f'{n} de 5') for n in range(1, 6)]
+    REASONS = [
+        ('price', 'El precio'),
+        ('hard', 'Es difícil de usar'),
+        ('missing', 'Le falta algo que necesito'),
+        ('errors', 'Fallas o errores'),
+        ('other_system', 'Me cambié a otro sistema'),
+        ('closed', 'Cerré el negocio o dejé el trabajo'),
+        ('other', 'Otro motivo'),
+    ]
+
+    kind = models.CharField('qué se borra', max_length=10, choices=KINDS)
+    status = models.CharField('estado', max_length=10, choices=STATUSES)
+    rating = models.PositiveSmallIntegerField('calificación', choices=RATINGS, null=True, blank=True)
+    reason = models.CharField('motivo', max_length=20, choices=REASONS, blank=True)
+    comment = models.TextField('comentario', blank=True)
+    organization = models.ForeignKey(Organization, verbose_name='negocio', on_delete=models.SET_NULL,
+                                     null=True, blank=True, related_name='+')
+    organization_name = models.CharField('nombre del negocio', max_length=255, blank=True)
+    plan = models.CharField('plan', max_length=20, blank=True)
+    days_as_customer = models.PositiveIntegerField('días como cliente', default=0)
+    contact_email = models.EmailField('correo de contacto', blank=True)
+    user_ids = models.JSONField(default=list, blank=True, editable=False)
+    # Lo que la ley pide conservar de los cobros del plan.
+    payments = models.JSONField('pagos conservados', default=list, blank=True)
+    requested_at = models.DateTimeField('pedida el', auto_now_add=True)
+    purge_at = models.DateTimeField('se borra el', null=True, blank=True)
+
+    class Meta:
+        ordering = ['-requested_at']
+        verbose_name = 'Cuenta eliminada'
+        verbose_name_plural = 'Cuentas eliminadas'
+
+    def __str__(self):
+        return f'{self.organization_name or "Sin negocio"} · {self.get_kind_display()}'

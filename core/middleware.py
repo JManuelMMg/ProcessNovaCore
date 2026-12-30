@@ -1,6 +1,12 @@
-from django.conf import settings
+import logging
 
+from django.conf import settings
+from django.core.cache import cache
+
+from apps.users.deletion import purge_due
 from apps.users.models import Membership, Branch
+
+logger = logging.getLogger(__name__)
 
 
 class VersionWithoutSessionMiddleware:
@@ -13,6 +19,23 @@ class VersionWithoutSessionMiddleware:
         if request.path_info == '/version.json':
             request.COOKIES.pop(settings.SESSION_COOKIE_NAME, None)
         return self.get_response(request)
+
+
+class PurgeDeletedAccountsMiddleware:
+    """Sin tarea programada en Render: las bajas vencidas se borran con las visitas, cada hora."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if request.path_info != '/version.json' and not request.path_info.startswith('/.well-known/') \
+                and cache.add('purge-deleted-accounts', 1, 3600):
+            try:
+                purge_due()
+            except Exception:
+                logger.exception('No se pudieron revisar las bajas pendientes')
+        return response
 
 
 class TenantMiddleware:

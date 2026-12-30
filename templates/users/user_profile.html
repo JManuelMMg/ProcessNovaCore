@@ -80,6 +80,9 @@
                     </button>
                 </div>
             </form>
+            {% if not user.is_staff and not user.is_superuser %}
+            <p class="mt-6 border-t pt-4 text-sm"><a class="font-semibold text-red-600 underline" href="{% url 'delete_account' %}">Eliminar mi cuenta</a></p>
+            {% endif %}
         </div>
     </div>
 </div>

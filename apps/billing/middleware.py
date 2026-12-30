@@ -21,6 +21,8 @@ READONLY_ALLOWED = {
     'username_recovery', 'users:branch_switch', 'sales:api_switch_branch', 'sales:api_sync_offline',
     # Una cuenta vencida tiene que poder pagar y cancelar.
     'billing:pay', 'billing:check', 'billing:free', 'users:subscription',
+    # Irse siempre se puede.
+    'delete_account', 'delete_account_confirm',
 }
 SAFE_METHODS = ('GET', 'HEAD', 'OPTIONS')
 

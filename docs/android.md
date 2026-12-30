@@ -23,7 +23,7 @@ Si te mudas a AWS, crea ahí la variable `APP_VERSION` con un valor que cambie e
 Son reglas de Google que pueden hacer que rechace la app. Confírmalas en la ayuda de Play Console, porque cambian.
 
 1. **Cobro de la mensualidad.** Google exige su propio sistema de cobro para suscripciones de programas usados dentro de la app, con algunas excepciones. Hoy ProcessNova cobra con pey.mx en la pantalla del plan. Revisa esta regla antes de publicar y, si hace falta, pide que dentro de la app de Android se oculte el cobro y cualquier enlace o invitación a pagar por fuera.
-2. **Borrar la cuenta.** Como el sitio permite crear cuentas, Google pide ofrecer cómo borrarlas, desde la app y desde una página web. **ProcessNova hoy no lo ofrece:** solo existe la solicitud por correo del aviso de privacidad. Hay que agregarlo antes de mandar la app a revisión.
+2. **Borrar la cuenta.** Como el sitio permite crear cuentas, Google pide ofrecer cómo borrarlas, desde la app y desde una página web. ProcessNova ya lo ofrece en **Mi perfil → Eliminar mi cuenta** y en la página https://processnovacore.onrender.com/eliminar-cuenta/ (es la dirección que se pone en Play Console).
 3. **Cuenta para el revisor.** La app pide entrar: dale a Google un usuario y contraseña de prueba, de una empresa de ejemplo, sin datos reales.
 4. **Datos y privacidad.** Te pedirán la dirección de tu aviso de privacidad (`/privacidad/` en tu sitio) y declarar qué datos recoge la app.
 

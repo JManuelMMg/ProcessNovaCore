@@ -22,6 +22,7 @@ from django.conf.urls.static import static
 from django.views.generic import TemplateView
 from core import views
 from apps.users import google, views as user_views
+from apps.users import deletion_views
 from apps.billing.webhook import pey_webhook
 from core.auth_views import SafePasswordResetView
 from core.antispam import limit_posts
@@ -51,6 +52,14 @@ urlpatterns = [
     path('empresa.html', RedirectView.as_view(pattern_name='empresa', permanent=True)),
     path('dashboard/', views.dashboard, name='dashboard'),
     path('profile/', user_views.user_profile, name='user_profile'),
+    path('profile/eliminar/', limit_posts('delete-account', '10/h')(deletion_views.delete_account),
+         name='delete_account'),
+    path('profile/eliminar/confirmar/<str:token>/', limit_posts('delete-confirm', '10/h')(deletion_views.confirm),
+         name='delete_account_confirm'),
+    path('cuenta-eliminada/', deletion_views.deleted, name='account_deleted'),
+    path('eliminar-cuenta/', TemplateView.as_view(
+        template_name='users/account_deletion_info.html', extra_context={'days': 7}),
+        name='account_deletion_info'),
     path('password-change/', 
          auth_views.PasswordChangeView.as_view(
              template_name='registration/password_change_form.html',

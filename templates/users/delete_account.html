@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block title %}Eliminar mi cuenta - ProcessNova{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-xl space-y-4">
+  <h1 class="text-2xl font-bold">Eliminar mi cuenta</h1>
+
+  {% if sent_to %}
+  <div class="alert alert-warning" role="status">Te enviamos un enlace a <strong>{{ sent_to }}</strong>. Ábrelo antes de 1 hora para terminar.</div>
+  {% elif mail_failed %}
+  <div class="alert alert-warning" role="alert">No pudimos enviarte el correo. Escribe a <a class="underline" href="mailto:contactoisfaj@gmail.com">contactoisfaj@gmail.com</a> para eliminar tu cuenta.</div>
+  {% endif %}
+
+  <div class="card p-4">
+    {% if organization %}
+    <p>Eres el único administrador: se elimina <strong>todo el negocio {{ organization.name }}</strong>, con sus sucursales, usuarios, productos, clientes y ventas.</p>
+    <p class="mt-2">Nadie podrá entrar desde ahora. Se borra definitivamente en <strong>{{ days }} días</strong>; antes puedes recuperarlo escribiendo a contactoisfaj@gmail.com.</p>
+    <p class="mt-2">Guarda primero lo que necesites: <a class="font-semibold underline" href="{% url 'sales:sale_list' %}">tus ventas se pueden descargar</a>.</p>
+    <p class="mt-2 text-sm text-mute">Los registros de pago de tu plan se conservan por obligación fiscal. No hay devolución automática.</p>
+    {% else %}
+    <p>Se borran tu acceso y tus datos personales, sin vuelta atrás. Las ventas de la tienda se conservan sin tu nombre.</p>
+    {% endif %}
+  </div>
+
+  <form method="post" class="card space-y-4 p-4">
+    {% csrf_token %}
+    <fieldset>
+      <legend class="font-semibold">¿Cómo calificas ProcessNova? <span class="text-sm text-mute">(opcional)</span></legend>
+      <div class="mt-2 flex flex-wrap gap-4">
+        {% for value, label in form.rating.field.choices %}
+        <label class="flex items-center gap-1"><input type="radio" name="rating" value="{{ value }}"{% if form.rating.value|stringformat:"s" == value|stringformat:"s" %} checked{% endif %}> {{ value }} ★</label>
+        {% endfor %}
+      </div>
+      <p class="text-sm text-mute">1 es muy mala, 5 es excelente.</p>
+    </fieldset>
+    <label class="block">¿Por qué te vas?
+      <select name="reason" class="field mt-1">
+        {% for value, label in form.reason.field.choices %}<option value="{{ value }}"{% if form.reason.value == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="block">¿Qué habrías cambiado?
+      <textarea name="comment" maxlength="500" rows="3" class="field mt-1">{{ form.comment.value|default:'' }}</textarea>
+    </label>
+    {% if organization %}
+    <label class="block">Para confirmar, escribe <strong>{{ organization.name }}</strong>
+      <input name="business_name" autocomplete="off" class="field mt-1">
+    </label>
+    {{ form.business_name.errors }}
+    {% endif %}
+    {% if has_password %}
+    <label class="block">Tu contraseña
+      <input type="password" name="password" autocomplete="current-password" class="field mt-1">
+    </label>
+    {{ form.password.errors }}
+    {% else %}
+    <p class="text-sm text-mute">Como entras con Google, confirmarás con un enlace que te mandamos por correo.</p>
+    {% endif %}
+    <div class="flex flex-wrap justify-between gap-3">
+      <a class="btn btn-secondary" href="{% url 'user_profile' %}">Cancelar</a>
+      <button type="submit" class="btn btn-primary">Eliminar</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -9,8 +9,35 @@ from django.db import transaction
 from apps.billing.services import start_trial
 from .models import (
     Organization, Branch, Role, User, Membership, UserInvitation,
-    AuditLog, Session
+    AccountDeletion, AuditLog, Session
 )
+from . import deletion
+
+
+@admin.register(AccountDeletion)
+class AccountDeletionAdmin(ModelAdmin):
+    list_display = ('organization_name', 'kind', 'status', 'rating', 'reason', 'comment',
+                    'plan', 'days_as_customer', 'requested_at', 'purge_at')
+    list_filter = ('status', 'kind', 'rating', 'reason', 'plan')
+    search_fields = ('organization_name', 'comment', 'contact_email')
+    actions = ['restore_businesses']
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.action(description='Recuperar el negocio (antes de que se borre)', permissions=['restore'])
+    def restore_businesses(self, request, queryset):
+        done = sum(deletion.restore(record) for record in queryset)
+        self.message_user(request, f'Negocios recuperados: {done}')
+
+    def has_restore_permission(self, request):
+        return request.user.is_superuser
 
 
 @admin.register(Organization)

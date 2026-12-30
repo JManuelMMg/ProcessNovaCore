@@ -44,6 +44,24 @@
         </table>
     </section>
 </div>
+
+<section class="pn-card">
+    <h2 class="pn-title"><a href="{% url 'admin:users_accountdeletion_changelist' %}">Cuentas eliminadas</a></h2>
+    <p class="pn-muted">{{ support.leaving.total }} en total · {{ support.leaving.businesses }} negocio{{ support.leaving.businesses|pluralize }} · {{ support.leaving.pending }} por borrar · calificación promedio: {{ support.leaving.average|default_if_none:"sin datos" }}</p>
+    <div class="pn-two">
+        <table class="pn-table">
+            {% for stars, count in support.leaving.ratings %}<tr><td>{{ stars }} ★</td><td class="pn-num">{{ count }}</td></tr>{% endfor %}
+        </table>
+        <table class="pn-table">
+            {% for reason, count in support.leaving.reasons %}<tr><td>{{ reason }}</td><td class="pn-num">{{ count }}</td></tr>
+            {% empty %}<tr><td class="pn-muted">Nadie ha dado un motivo.</td></tr>{% endfor %}
+        </table>
+    </div>
+    <table class="pn-table">
+        {% for record in support.leaving.comments %}<tr><td>{{ record.requested_at|date:"j/m/Y" }}</td><td>{{ record.comment }}</td><td class="pn-num">{% if record.rating %}{{ record.rating }} ★{% endif %}</td></tr>
+        {% empty %}<tr><td class="pn-muted">Todavía no hay comentarios.</td></tr>{% endfor %}
+    </table>
+</section>
 {% else %}
 {% include "unfold/helpers/app_list_default.html" %}
 {% endif %}

@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.sales.models import Sale
+from apps.users import deletion
 from apps.users.models import Organization, User
 
 ZERO = Decimal('0')
@@ -42,6 +43,7 @@ MENU = (
         ('Empleados', 'hr_employee', 'id_card'),
     )),
     ('Control', (
+        ('Cuentas eliminadas', 'users_accountdeletion', 'person_remove'),
         ('Cambios registrados', 'auditlog_logentry', 'history'),
     )),
 )
@@ -95,6 +97,7 @@ def dashboard(request, context):
         'organizations': businesses.count(),
         'users': User.objects.filter(is_active=True).count(),
         'days': days,
+        'leaving': deletion.analytics(),
         'quiet': businesses.exclude(pk__in=recent).order_by('name')[:5],
         'top': businesses.annotate(total=Sum('sale_set__total', filter=month), count=Count('sale_set', filter=month))
                          .filter(count__gt=0).order_by('-total')[:5],

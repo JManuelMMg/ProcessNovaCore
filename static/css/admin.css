@@ -12,6 +12,7 @@
 .pn-muted { color: #6b7280; font-size: .875rem; }
 .pn-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); margin: 1rem 0; }
 .pn-two { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); margin-top: 1rem; }
+.pn-two + .pn-card { margin-top: 1rem; }
 .pn-card { display: block; background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 1.25rem; }
 a.pn-card:hover { border-color: #4f46e5; }
 .pn-figure { font-size: 1.75rem; font-weight: 700; color: #111827; }

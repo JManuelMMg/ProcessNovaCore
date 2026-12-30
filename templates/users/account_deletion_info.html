@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Cómo eliminar tu cuenta - ProcessNova{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-xl space-y-4">
+  <h1 class="text-2xl font-bold">Cómo eliminar tu cuenta de ProcessNova</h1>
+  <ol class="list-decimal space-y-1 pl-5">
+    <li>Entra a tu cuenta.</li>
+    <li>Abre <strong>Mi perfil</strong> y toca <strong>Eliminar mi cuenta</strong>.</li>
+    <li>Confirma con tu contraseña, o con el enlace que te llega por correo si entras con Google.</li>
+  </ol>
+  <p><a class="btn btn-primary" href="{% url 'delete_account' %}">Entrar y eliminar mi cuenta</a></p>
+  <p>Si eres el único administrador se elimina el negocio completo y sus datos se borran a los {{ days }} días. En los demás casos tu acceso y tus datos personales se borran al momento. Los registros de pago se conservan por obligación fiscal.</p>
+  <p>Si no puedes entrar, escribe a <a class="underline" href="mailto:contactoisfaj@gmail.com">contactoisfaj@gmail.com</a>.</p>
+</div>
+{% endblock %}

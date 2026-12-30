@@ -226,6 +226,7 @@ MIDDLEWARE = [
     'apps.users.app_session.AppSessionMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'core.middleware.PurgeDeletedAccountsMiddleware',
     'core.middleware.TenantMiddleware',
     'apps.billing.middleware.PlanMiddleware',
 ]
