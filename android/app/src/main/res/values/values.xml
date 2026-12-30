@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ProcessNova</string>
+    <string name="launch_url">https://processnovacore.onrender.com/sales/pos/</string>
+    <string name="asset_statements">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://processnovacore.onrender.com\"}}]</string>
+    <color name="brand">#4F46E5</color>
+</resources>

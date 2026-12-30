@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Accesos directos que abren ProcessNova en su propia ventana de Microsoft Edge.
+     Se arma con: wixl -o static/downloads/ProcessNova.msi installer/windows/processnova.wxs -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="ProcessNova" Manufacturer="AxtarGet" Version="1.0.0" Language="3082"
+           UpgradeCode="7B2C7E2A-4C5E-4F1B-9A53-9D1F4E6A2C10">
+    <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine"/>
+    <MajorUpgrade DowngradeErrorMessage="Ya hay una versión más nueva de ProcessNova."/>
+    <Media Id="1" Cabinet="processnova.cab" EmbedCab="yes"/>
+    <Icon Id="processnova.ico" SourceFile="installer/windows/processnova.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="processnova.ico"/>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFilesFolder">
+        <Directory Id="INSTALLDIR" Name="ProcessNova">
+          <Component Id="App" Guid="1F7D3B52-8C4A-4C39-8F0E-2B6E5A9D7C41">
+            <File Id="IconFile" Name="processnova.ico" Source="installer/windows/processnova.ico" KeyPath="yes"/>
+            <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="ProcessNova"
+                      Target="[ProgramFilesFolder]Microsoft\Edge\Application\msedge.exe"
+                      Arguments="--app=https://processnovacore.onrender.com/sales/pos/?app=1"
+                      Icon="processnova.ico"/>
+            <Shortcut Id="MenuShortcut" Directory="ProgramMenuFolder" Name="ProcessNova"
+                      Target="[ProgramFilesFolder]Microsoft\Edge\Application\msedge.exe"
+                      Arguments="--app=https://processnovacore.onrender.com/sales/pos/?app=1"
+                      Icon="processnova.ico"/>
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="DesktopFolder"/>
+      <Directory Id="ProgramMenuFolder"/>
+    </Directory>
+
+    <Feature Id="Main" Level="1">
+      <ComponentRef Id="App"/>
+    </Feature>
+  </Product>
+</Wix>

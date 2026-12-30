@@ -33,6 +33,12 @@ class AssetLinksTests(SimpleTestCase):
         }])
 
 
+class ApkFingerprintTests(SimpleTestCase):
+    def test_the_downloadable_apk_is_linked_without_configuring_anything(self):
+        self.assertIn(settings.ANDROID_APK_SHA256, settings.ANDROID_CERT_SHA256)
+        self.assertEqual(self.client.get(URL).status_code, 200)
+
+
 class ManifestIdTests(SimpleTestCase):
     def test_the_installed_app_keeps_a_fixed_identity(self):
         manifest = json.loads((settings.BASE_DIR / 'static' / 'manifest.json').read_text('utf-8'))

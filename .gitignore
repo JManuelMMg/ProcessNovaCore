@@ -31,3 +31,9 @@ precios*.csv
 *.keystore
 *.jks
 signing-key-info.txt
+
+# Compilación de Android (docs/instaladores.md)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties

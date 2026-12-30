@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block title %}Descargar ProcessNova{% endblock %}
 {% block description %}Instala ProcessNova en tu computadora o en tu teléfono.{% endblock %}
 {% block content %}
@@ -7,7 +8,25 @@
   <p><a class="font-semibold underline" href="{% url 'landing' %}">← Volver al inicio</a></p>
   {% endif %}
   <h1 class="text-2xl font-bold">Descargar ProcessNova</h1>
-  <p>Se instala desde el navegador: queda con su icono, como cualquier programa, y se actualiza sola.</p>
+  <p>Queda con su icono, como cualquier programa, y se actualiza sola.</p>
+
+  <section class="card p-4">
+    <h2 class="font-semibold">Instalador para Windows</h2>
+    <a class="btn btn-primary mt-2 w-full" href="{% static 'downloads/ProcessNova.msi' %}" download="ProcessNova.msi">
+      <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Descargar para Windows (MSI)
+    </a>
+    <p class="mt-2 text-sm text-mute">Usa Microsoft Edge, que ya viene en Windows 10 y 11. Si Windows muestra una advertencia, toca <strong>Más información</strong> y <strong>Ejecutar de todas formas</strong>.</p>
+  </section>
+
+  <section class="card p-4">
+    <h2 class="font-semibold">App para Android (APK)</h2>
+    <a class="btn btn-primary mt-2 w-full" href="{% static 'downloads/ProcessNova.apk' %}" download="ProcessNova.apk">
+      <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Descargar APK
+    </a>
+    <p class="mt-2 text-sm text-mute">Al abrir el archivo, Android pide permiso para instalar apps desde el navegador: actívalo y toca <strong>Instalar</strong>.</p>
+  </section>
+
+  <h2 class="pt-2 font-semibold">O instálala desde el navegador</h2>
   <button type="button" data-install hidden class="btn btn-primary w-full">
     <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Instalar en este equipo
   </button>

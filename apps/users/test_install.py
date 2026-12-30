@@ -50,6 +50,14 @@ class DownloadPageTests(TenantTestCase):
         for text in ('Computadora', 'Android', 'iPhone', 'data-install hidden', 'js/pn-install', 'rel="manifest"'):
             self.assertIn(text, html)
 
+    def test_it_offers_the_windows_installer_and_the_apk(self):
+        html = self.client.get(reverse('download')).content.decode()
+
+        for name, start in (('ProcessNova.msi', b'\xd0\xcf\x11\xe0'), ('ProcessNova.apk', b'PK\x03\x04')):
+            self.assertIn(f'download="{name}"', html)
+            with open(settings.BASE_DIR / 'static' / 'downloads' / name, 'rb') as file:
+                self.assertEqual(file.read(4), start, name)
+
     def test_it_is_always_linked_from_the_system_and_the_public_site(self):
         link = f'href="{reverse("download")}"'
         self.assertIn(link, self.client.get(reverse('landing')).content.decode())

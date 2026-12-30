@@ -121,14 +121,19 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 # Versión desplegada: las páginas la comparan con /version.json para actualizarse solas.
 APP_VERSION = os.environ.get('APP_VERSION') or os.environ.get('RENDER_GIT_COMMIT') or 'dev'
 
-# App de Android en Google Play (docs/android.md). Las huellas SHA-256 van separadas por comas:
-# la de la llave propia y la que Google Play usa al firmar. Sin huellas no hay assetlinks.json.
+# App de Android (docs/instaladores.md y docs/android.md). La huella de la llave con que se firma
+# el APK descargable va siempre; en la variable se agregan otras (la de Google Play), con comas.
+# Una huella es pública: no permite firmar nada.
 ANDROID_PACKAGE = os.environ.get('ANDROID_PACKAGE', '').strip() or 'com.axtarget.processnova'
-ANDROID_CERT_SHA256 = [
+ANDROID_APK_SHA256 = (
+    '25:70:FB:5A:5B:00:C2:62:83:3C:2F:97:F1:98:7A:8D:'
+    '7E:24:E1:69:EA:DA:6E:06:E1:19:5B:F8:1B:3D:4D:71'
+)
+ANDROID_CERT_SHA256 = list(dict.fromkeys([ANDROID_APK_SHA256] + [
     huella.strip().upper()
     for huella in os.environ.get('ANDROID_CERT_SHA256', '').split(',')
     if huella.strip()
-]
+]))
 
 # Seguridad de passwords: más fuerte
 AUTH_PASSWORD_VALIDATORS = [
@@ -310,6 +315,8 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+# Para que el teléfono reconozca el APK al descargarlo (docs/instaladores.md).
+WHITENOISE_MIMETYPES = {'.apk': 'application/vnd.android.package-archive', '.msi': 'application/x-msi'}
 STORAGES = {
     'default': {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',

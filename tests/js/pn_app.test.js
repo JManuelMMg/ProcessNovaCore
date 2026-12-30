@@ -31,3 +31,29 @@ test('sin https (desarrollo) la marca no lleva Secure', () => {
 test('en el navegador normal quita la marca: comparte cookies con la app', () => {
     assert.deepEqual(page({ standalone: false }), ['pn_app=; Path=/; Max-Age=0; SameSite=Strict; Secure']);
 });
+
+function store() {
+    const kept = {};
+    return { getItem: key => kept[key] ?? null, setItem: (key, value) => { kept[key] = value; } };
+}
+
+function visit(search, sessionStorage) {
+    const written = [];
+    PNApp.init({
+        navigator: {}, sessionStorage,
+        matchMedia: () => ({ matches: false }),
+        location: { protocol: 'https:', search },
+        document: { set cookie(value) { written.push(value); } },
+    });
+    return written[0];
+}
+
+test('el programa de Windows abre con ?app=1 y la ventana lo recuerda', () => {
+    const session = store();
+    assert.match(visit('?app=1', session), /^pn_app=1;/);
+    assert.match(visit('', session), /^pn_app=1;/);
+});
+
+test('también si antes pasa por la pantalla de entrada', () => {
+    assert.match(visit('?next=/sales/pos/%3Fapp%3D1', store()), /^pn_app=1;/);
+});

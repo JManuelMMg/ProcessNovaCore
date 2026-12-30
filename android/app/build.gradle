@@ -1,0 +1,34 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.axtarget.processnova'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.axtarget.processnova'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    // La llave nunca está en el repositorio (docs/instaladores.md).
+    def keystore = System.getenv('PN_KEYSTORE')
+    signingConfigs {
+        release {
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword System.getenv('PN_KEYSTORE_PASSWORD')
+                keyAlias 'processnova'
+                keyPassword System.getenv('PN_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release { if (keystore) signingConfig signingConfigs.release }
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}
