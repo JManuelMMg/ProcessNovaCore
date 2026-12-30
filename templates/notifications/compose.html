@@ -1,20 +1,24 @@
 {% extends 'base.html' %}
 {% block title %}Redactar correo{% endblock %}
 {% block content %}
-<div class="mb-8">
-    <a href="{% url 'notifications:inbox' %}" class="text-brand-600">← Volver a bandeja</a>
-    <h1 class="text-3xl font-bold text-gray-800 mt-4">Redactar correo</h1>
-</div>
-<div class="bg-white rounded-xl shadow-md p-8 max-w-2xl">
-    <form method="post">
-        {% csrf_token %}
-        {% for field in form %}
-        <div class="mb-4">
-            <label class="block text-sm font-medium text-gray-700 mb-1">{{ field.label }}</label>
-            {{ field }}
+<div class="mx-auto max-w-2xl">
+    <a href="{% url 'notifications:inbox' %}" class="back-link"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>Bandeja</a>
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">Redactar correo</h1>
         </div>
+    </div>
+    <form method="post" class="card p-5">
+        {% csrf_token %}
+        {% for e in form.non_field_errors %}<p class="alert alert-error mb-4" role="alert">{{ e }}</p>{% endfor %}
+        {% for field in form %}
+            {% include 'partials/form_field.html' with wrapper_class='mb-4' %}
         {% endfor %}
-        <button type="submit" class="px-6 py-3 bg-brand-600 text-white rounded-xl hover:bg-brand-700 font-semibold">Enviar correo</button>
+        <div class="flex flex-wrap justify-end gap-2">
+            <a href="{% url 'notifications:inbox' %}" class="btn btn-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-primary">Enviar correo</button>
+        </div>
     </form>
 </div>
+
 {% endblock %}

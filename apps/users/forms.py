@@ -167,7 +167,8 @@ class FiscalDataForm(forms.ModelForm):
 class UserInviteForm(forms.ModelForm):
     password1 = forms.CharField(widget=forms.PasswordInput(attrs={'class': INPUT_CLASS}), label='Contraseña')
     password2 = forms.CharField(widget=forms.PasswordInput(attrs={'class': INPUT_CLASS}), label='Confirmar contraseña')
-    role = forms.ChoiceField(choices=Membership.ROLE_CHOICES, widget=forms.Select(attrs={'class': INPUT_CLASS}))
+    role = forms.ChoiceField(choices=Membership.ROLE_CHOICES, label='Rol',
+                             widget=forms.Select(attrs={'class': INPUT_CLASS}))
     branch = forms.ModelChoiceField(
         queryset=Branch.objects.none(), required=False,
         widget=forms.Select(attrs={'class': INPUT_CLASS}),
@@ -183,6 +184,7 @@ class UserInviteForm(forms.ModelForm):
             'first_name': forms.TextInput(attrs={'class': INPUT_CLASS}),
             'last_name': forms.TextInput(attrs={'class': INPUT_CLASS}),
         }
+        labels = {'first_name': 'Nombre', 'last_name': 'Apellidos'}
 
     def __init__(self, *args, organization=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -227,6 +229,8 @@ class EmailInviteForm(forms.ModelForm):
             'role': forms.Select(attrs={'class': INPUT_CLASS}),
             'branch': forms.Select(attrs={'class': INPUT_CLASS}),
         }
+        labels = {'email': 'Correo electrónico', 'first_name': 'Nombre', 'last_name': 'Apellidos',
+                  'role': 'Rol', 'branch': 'Sucursal asignada'}
 
     def __init__(self, *args, organization=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -263,5 +267,7 @@ class BranchForm(forms.ModelForm):
             'address': forms.Textarea(attrs={'class': INPUT_CLASS, 'rows': 2}),
             'codigo_postal': forms.TextInput(attrs={'class': INPUT_CLASS}),
             'phone': forms.TextInput(attrs={'class': INPUT_CLASS}),
-            'is_main': forms.CheckboxInput(attrs={'class': 'rounded'}),
+            'is_main': forms.CheckboxInput(attrs={'class': 'check block'}),
         }
+        labels = {'name': 'Nombre', 'address': 'Dirección', 'codigo_postal': 'Código postal',
+                  'phone': 'Teléfono', 'is_main': 'Es la sucursal principal'}

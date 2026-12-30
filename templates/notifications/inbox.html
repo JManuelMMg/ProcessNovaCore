@@ -1,38 +1,36 @@
 {% extends 'base.html' %}
 {% block title %}Correo{% endblock %}
 {% block content %}
-<div class="mb-8 flex justify-between items-center">
+<div class="page-head">
     <div>
-        <h1 class="text-3xl font-bold text-gray-800">Bandeja de entrada</h1>
-        {% if configured %}<p class="text-gray-500 text-sm">Conectado a {{ request.user.email|default:"tu cuenta Gmail" }}</p>{% endif %}
+        <h1 class="page-title">Bandeja de entrada</h1>
+        {% if configured %}<p class="page-sub">Conectado a {{ request.user.email|default:"tu cuenta Gmail" }}</p>{% endif %}
     </div>
-    <a href="{% url 'notifications:compose' %}" class="px-6 py-3 bg-brand-600 text-white rounded-xl hover:bg-brand-700 font-semibold">✉ Redactar</a>
+    <a href="{% url 'notifications:compose' %}" class="btn btn-primary" data-skeleton="formulario">Redactar</a>
 </div>
 
 {% if error %}
-<div class="mb-6 p-4 bg-yellow-50 border border-yellow-200 text-yellow-800 rounded-xl">
+<div class="alert alert-warning mb-4" role="status">
     <p class="font-semibold">Correo no disponible</p>
-    <p class="text-sm mt-1">{{ error }}</p>
-    <p class="text-sm mt-2">Agrega tu Gmail en <code class="bg-yellow-100 px-1 rounded">.env</code>: <code>EMAIL_HOST_USER=tu@gmail.com</code></p>
+    <p class="mt-1">{{ error }}</p>
+    <p class="mt-2 break-words">Agrega tu Gmail en <code>.env</code>: <code>EMAIL_HOST_USER=tu@gmail.com</code></p>
 </div>
 {% endif %}
 
-<div class="bg-white rounded-xl shadow-md overflow-hidden">
-    {% if emails %}
-    <div class="divide-y">
-        {% for mail in emails %}
-        <div class="p-4 hover:bg-gray-50">
-            <div class="flex justify-between items-start mb-1">
-                <p class="font-semibold text-gray-800 text-sm">{{ mail.from }}</p>
-                <p class="text-xs text-gray-400">{{ mail.date }}</p>
-            </div>
-            <p class="font-medium text-gray-700 mb-2">{{ mail.subject }}</p>
-            <p class="text-sm text-gray-500 line-clamp-2">{{ mail.body|truncatewords:40 }}</p>
+{% if emails %}
+<div class="card divide-y divide-line">
+    {% for mail in emails %}
+    <article class="p-4">
+        <div class="mb-1 flex flex-wrap items-start justify-between gap-2">
+            <p class="text-sm font-semibold break-all text-ink">{{ mail.from }}</p>
+            <p class="text-xs text-gray-500">{{ mail.date }}</p>
         </div>
-        {% endfor %}
-    </div>
-    {% elif configured and not error %}
-    <div class="px-6 py-16 text-center text-gray-500">No hay correos en la bandeja</div>
-    {% endif %}
+        <p class="mb-1 font-semibold text-gray-700">{{ mail.subject }}</p>
+        <p class="line-clamp-2 text-sm text-gray-500">{{ mail.body|truncatewords:40 }}</p>
+    </article>
+    {% endfor %}
 </div>
+{% elif configured and not error %}
+<div class="card"><p class="empty">No hay correos en la bandeja.</p></div>
+{% endif %}
 {% endblock %}
