@@ -51,7 +51,7 @@
     <script>PN.init(window)</script>
     {# También sin sesión: la marca de app instalada debe viajar con el formulario de entrada. #}
     <script src="{% static 'js/pn-app.js' %}"></script>
-    {% if user.is_authenticated %}
+    {% if user.is_authenticated or install_page %}
     <dialog id="install-help" class="card m-auto w-[calc(100vw-2rem)] max-w-sm p-4" aria-labelledby="install-help-title">
       <h2 id="install-help-title" class="font-semibold">Instalar ProcessNova</h2>
       <ol class="mt-2 list-decimal space-y-1 pl-5">

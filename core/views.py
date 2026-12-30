@@ -72,7 +72,7 @@ def favicon(request):
     return FileResponse(open(path, 'rb'), content_type='image/png')
 
 
-PUBLIC_PAGES = ('landing', 'empresa', 'register', 'login', 'privacy', 'terms')
+PUBLIC_PAGES = ('landing', 'empresa', 'download', 'register', 'login', 'privacy', 'terms')
 
 
 def robots_txt(request):

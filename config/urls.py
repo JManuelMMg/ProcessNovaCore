@@ -41,6 +41,8 @@ urlpatterns = [
     path('terminos/', TemplateView.as_view(template_name='legal/terms.html'), name='terms'),
     path('sw.js', views.serve_sw, name='sw'),
     path('version.json', views.version, name='version'),
+    path('descargar/', TemplateView.as_view(
+        template_name='download.html', extra_context={'install_page': True}), name='download'),
     path('manifest.json', views.serve_manifest, name='manifest'),
     path('.well-known/assetlinks.json', views.assetlinks, name='assetlinks'),
     path('', views.landing_page, name='landing'),

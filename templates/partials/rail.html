@@ -26,6 +26,9 @@
         {% if current_branch %}<p class="truncate text-rail-ink">Sucursal: {{ current_branch.name }}</p>{% endif %}
         {% if user_role_label %}<span class="pill">{{ user_role_label }}</span>{% endif %}
       </div>
+      <a href="{% url 'download' %}" class="side-link"{% if view_name == 'download' %} aria-current="page"{% endif %}>
+        <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Descargar app
+      </a>
       <button type="button" data-install hidden class="side-link w-full text-left">
         <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Instalar app
       </button>
@@ -82,6 +85,9 @@
     </div>
     <div class="my-2 border-t border-line"></div>
 
+    <a href="{% url 'download' %}" class="menu-link"{% if view_name == 'download' %} aria-current="page"{% endif %}>
+      <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Descargar app
+    </a>
     <button type="button" data-install hidden class="menu-link w-full text-left">
       <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Instalar app
     </button>

@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block title %}Descargar ProcessNova{% endblock %}
+{% block description %}Instala ProcessNova en tu computadora o en tu teléfono.{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-4">
+  {% if not user.is_authenticated %}
+  <p><a class="font-semibold underline" href="{% url 'landing' %}">← Volver al inicio</a></p>
+  {% endif %}
+  <h1 class="text-2xl font-bold">Descargar ProcessNova</h1>
+  <p>Se instala desde el navegador: queda con su icono, como cualquier programa, y se actualiza sola.</p>
+  <button type="button" data-install hidden class="btn btn-primary w-full">
+    <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Instalar en este equipo
+  </button>
+
+  <section class="card p-4">
+    <h2 class="font-semibold">Computadora (Windows, Mac o Linux)</h2>
+    <ol class="mt-2 list-decimal space-y-1 pl-5">
+      <li>Abre esta página en <strong>Chrome</strong> o <strong>Edge</strong>.</li>
+      <li>Haz clic en el icono de instalar de la barra de direcciones, o abre el menú del navegador y busca <strong>Instalar</strong>.</li>
+      <li>Confirma. ProcessNova aparece en tus programas.</li>
+    </ol>
+  </section>
+
+  <section class="card p-4">
+    <h2 class="font-semibold">Teléfono Android</h2>
+    <ol class="mt-2 list-decimal space-y-1 pl-5">
+      <li>Abre esta página en <strong>Chrome</strong>.</li>
+      <li>Abre el menú de los tres puntos.</li>
+      <li>Elige <strong>Instalar app</strong> o <strong>Agregar a pantalla principal</strong>.</li>
+    </ol>
+  </section>
+
+  <section class="card p-4">
+    <h2 class="font-semibold">iPhone y iPad</h2>
+    <ol class="mt-2 list-decimal space-y-1 pl-5">
+      <li>Abre esta página en <strong>Safari</strong>.</li>
+      <li>Toca <strong>Compartir</strong>.</li>
+      <li>Elige <strong>Agregar a inicio</strong>.</li>
+    </ol>
+  </section>
+
+  <p class="text-sm text-mute">¿No ves la opción? Puede que ya esté instalada: búscala entre tus programas o aplicaciones.</p>
+</div>
+{% endblock %}

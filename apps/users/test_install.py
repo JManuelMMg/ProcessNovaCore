@@ -38,3 +38,22 @@ class InstallButtonTests(TenantTestCase):
 
         self.assertNotIn('data-install', html)
         self.assertNotIn('js/pn-install', html)
+
+
+class DownloadPageTests(TenantTestCase):
+    def test_anyone_sees_the_steps_and_the_install_button(self):
+        self.client.logout()
+        response = self.client.get(reverse('download'))
+        html = response.content.decode()
+
+        self.assertEqual(response.status_code, 200)
+        for text in ('Computadora', 'Android', 'iPhone', 'data-install hidden', 'js/pn-install', 'rel="manifest"'):
+            self.assertIn(text, html)
+
+    def test_it_is_always_linked_from_the_system_and_the_public_site(self):
+        link = f'href="{reverse("download")}"'
+        self.assertIn(link, self.client.get(reverse('landing')).content.decode())
+
+        self.client.force_login(self.make_user('cajero', role='employee'))
+        html = self.client.get(reverse('user_profile')).content.decode()
+        self.assertGreaterEqual(html.count(link), 2)  # barra lateral y menú del celular
