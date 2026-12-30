@@ -306,6 +306,8 @@ LANGUAGE_CODE = 'es-mx'
 TIME_ZONE = 'America/Mexico_City'
 
 USE_I18N = True
+# Traducciones de lo que unfold y auditlog no traen en español.
+LOCALE_PATHS = [BASE_DIR / 'locale']
 
 USE_TZ = True
 

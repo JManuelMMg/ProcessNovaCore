@@ -5,9 +5,9 @@
 #nav-sidebar-inner h2 { color: #8a8c94 !important; font-size: .75rem; font-weight: 500; }
 #nav-sidebar-inner a { border-radius: 8px; }
 #nav-sidebar-inner a:hover { background: #f4f4f5; }
-#nav-sidebar-inner a.active { background: #ececef !important; }
-#nav-sidebar-inner a.active span { color: #111215 !important; font-weight: 600; }
-#nav-sidebar-inner a[href$="/users/organization/add/"] { background: #17181c !important; }
+#nav-sidebar-inner a.active { background: #eaf1fe !important; }
+#nav-sidebar-inner a.active span { color: #2563eb !important; font-weight: 600; }
+#nav-sidebar-inner a[href$="/users/organization/add/"] { background: linear-gradient(90deg, #2563eb, #7c3aed) !important; }
 #nav-sidebar-inner a[href$="/users/organization/add/"] span { color: #fff !important; font-weight: 600; }
 
 .pn-muted { color: #71737b; font-size: .8125rem; }
@@ -17,6 +17,7 @@
 .pn-wide { grid-column: span 2; }
 @media (max-width: 40rem) { .pn-wide { grid-column: auto; } }
 .pn-title { font-weight: 600; font-size: .875rem; color: #111215; }
+.pn-title::before { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-right: .5rem; border-radius: 999px; background: var(--tone, #2563eb); }
 .pn-figure { font-size: 1.625rem; font-weight: 700; color: #111215; font-variant-numeric: tabular-nums; margin-top: auto; padding-top: .5rem; }
 .pn-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem; margin-top: auto; }
 .pn-foot .pn-figure { margin-top: 0; }
@@ -25,8 +26,15 @@
 .pn-down { color: #c2320a; background: #fdece6; }
 .pn-none { color: #5b5d65; background: #f1f1f3; }
 .pn-spark { width: 100%; height: 4.5rem; margin: .5rem 0; }
-.pn-spark polyline { fill: none; stroke: #17181c; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.pn-spark rect { fill: #5d5f67; }
+.pn-spark polyline { fill: none; stroke: var(--tone, #2563eb); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.pn-spark rect { fill: var(--tone, #2563eb); }
+.pn-blue { --tone: #2563eb; --soft: #eaf1fe; }
+.pn-teal { --tone: #0d9488; --soft: #e4f6f4; }
+.pn-violet { --tone: #7c3aed; --soft: #f1eafd; }
+.pn-amber { --tone: #d97706; --soft: #fdf1df; }
+.pn-rose { --tone: #e11d48; --soft: #fde9ee; }
+.pn-tint { border-top: 3px solid var(--tone); background: linear-gradient(180deg, var(--soft), #fff 55%); }
+.pn-tint .pn-figure { color: var(--tone); }
 .pn-donut-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1.5rem; margin: auto 0; }
 .pn-donut { width: 11rem; height: 11rem; }
 .pn-donut circle { fill: none; stroke-width: 6; }
@@ -37,19 +45,21 @@
 .pn-goal { margin-top: .875rem; font-size: .8125rem; }
 .pn-goal > div { display: flex; justify-content: space-between; gap: .75rem; }
 .pn-track { display: block; width: 100%; height: .875rem; margin-top: .3rem; }
-.pn-track .back { fill: #e3e4e7; }
-.pn-track .done { fill: #4b4d55; }
+.pn-track .back { fill: #e9edf5; }
+.pn-track .done { fill: #2563eb; }
+.pn-track .full { fill: #16a34a; }
 .pn-under { display: block; width: 100%; height: 3px; margin-top: .35rem; }
-.pn-under rect { fill: #17181c; }
+.pn-under rect { fill: var(--tone, #7c3aed); }
 .pn-funnel { width: 100%; height: 11rem; margin: .75rem 0; }
-.pn-funnel rect { fill: #17181c; }
-.pn-funnel rect:nth-of-type(1) { fill: #d9d9de; }
-.pn-funnel rect:nth-of-type(2) { fill: #9a9ca4; }
-.pn-funnel rect:nth-of-type(3) { fill: #5d5f67; }
+.pn-funnel rect:nth-of-type(1) { fill: #2563eb; }
+.pn-funnel rect:nth-of-type(2) { fill: #0d9488; }
+.pn-funnel rect:nth-of-type(3) { fill: #d97706; }
+.pn-funnel rect:nth-of-type(4) { fill: #7c3aed; }
 .pn-todo { display: flex; align-items: center; gap: .75rem; padding: .75rem 0; border-bottom: 1px solid #f1f1f3; font-size: .875rem; }
 .pn-todo b { margin-left: auto; font-size: 1.125rem; }
 .pn-chart { width: 100%; height: 12rem; margin-top: .75rem; }
-.pn-bar { fill: #17181c; }
+.pn-bar { fill: #2563eb; }
+.pn-bar:nth-of-type(even) { fill: #7c3aed; }
 .pn-axis { display: flex; font-size: .75rem; color: #71737b; }
 .pn-axis span { flex: 1 1 0; text-align: center; }
 .pn-card summary { cursor: pointer; margin-top: .75rem; color: #111215; font-weight: 600; font-size: .8125rem; }

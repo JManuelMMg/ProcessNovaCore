@@ -81,7 +81,7 @@ def by_plan(businesses):
                   .values_list('plan').annotate(n=Count('pk')).order_by())
     rows = [(plan.name, counts.get(plan.key, 0)) for plan in plans.PLANS.values()]
     rows.append(('Sin suscripción', businesses - sum(n for _, n in rows)))
-    tones = ('#17181c', '#4b4d55', '#85878f', '#bbbdc3', '#e3e4e7')
+    tones = ('#0d9488', '#2563eb', '#7c3aed', '#d97706', '#d6dae3')
     total, used, slices = sum(n for _, n in rows), 0.0, []
     for (name, n), tone in zip(rows, tones):
         share = n / total * 100 if total else 0

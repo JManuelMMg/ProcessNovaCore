@@ -1,0 +1,443 @@
+# Textos del tema del panel (unfold) y del registro de cambios, que no traen español.
+msgid ""
+msgstr ""
+"Language: es\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "(no comment exists)"
+msgstr "(sin comentario)"
+
+msgid "Add new item"
+msgstr "Agregar elemento"
+
+msgid "Add row"
+msgstr "Agregar fila"
+
+msgid "All applications"
+msgstr "Todos los apartados"
+
+msgid "Apply Filters"
+msgstr "Aplicar filtros"
+
+msgid "Available shortcuts"
+msgstr "Atajos disponibles"
+
+msgid "Bold"
+msgstr "Negrita"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Change History"
+msgstr "Historial de cambios"
+
+msgid "Change reason"
+msgstr "Motivo del cambio"
+
+msgid "Changed by"
+msgstr "Cambiado por"
+
+msgid "Changelist shortcuts"
+msgstr "Atajos de la lista"
+
+msgid "Changes"
+msgstr "Cambios"
+
+msgid "Choose file to upload"
+msgstr "Elegir archivo"
+
+msgid "Click to cancel"
+msgstr "Clic para cancelar"
+
+msgid "Click to download"
+msgstr "Clic para descargar"
+
+msgid "Code"
+msgstr "Código"
+
+msgid "Collapse"
+msgstr "Contraer"
+
+msgid "Command tool shortcuts"
+msgstr "Atajos del buscador"
+
+msgid "Comment"
+msgstr "Comentario"
+
+msgid "Confirm import"
+msgstr "Confirmar importación"
+
+msgid "Create new record"
+msgstr "Crear registro"
+
+msgid "Current file"
+msgstr "Archivo actual"
+
+msgid "Dark"
+msgstr "Oscuro"
+
+msgid "Date"
+msgstr "Fecha"
+
+msgid "Date from"
+msgstr "Desde"
+
+msgid "Date to"
+msgstr "Hasta"
+
+msgid "Default"
+msgstr "Predeterminado"
+
+msgid "Edit"
+msgstr "Editar"
+
+msgid "Enter an URL"
+msgstr "Escribe una dirección web"
+
+msgid "Export"
+msgstr "Exportar"
+
+msgid "False"
+msgstr "No"
+
+msgid "Field"
+msgstr "Campo"
+
+msgid "Filters"
+msgstr "Filtros"
+
+msgid "From"
+msgstr "De"
+
+msgid "General"
+msgstr "General"
+
+msgid "Global shortcuts"
+msgstr "Atajos generales"
+
+msgid "Go back"
+msgstr "Regresar"
+
+msgid "Go back to history list"
+msgstr "Regresar al historial"
+
+msgid "Group"
+msgstr "Grupo"
+
+msgid "Group permissions"
+msgstr "Permisos del grupo"
+
+msgid "Heading"
+msgstr "Encabezado"
+
+msgid "Image preview"
+msgstr "Vista previa"
+
+msgid "Import"
+msgstr "Importar"
+
+msgid "Indent decrease"
+msgstr "Quitar sangría"
+
+msgid "Indent increase"
+msgstr "Aumentar sangría"
+
+msgid "Invalid filter has been entered."
+msgstr "El filtro no es válido."
+
+msgid "Italic"
+msgstr "Cursiva"
+
+msgid "Light"
+msgstr "Claro"
+
+msgid "Line number"
+msgstr "Número de línea"
+
+msgid "Link"
+msgstr "Enlace"
+
+msgid "Manage group"
+msgstr "Administrar grupo"
+
+msgid "Manage user"
+msgstr "Administrar usuario"
+
+msgid "Name"
+msgstr "Nombre"
+
+msgid "Navigate"
+msgstr "Moverse"
+
+msgid "New"
+msgstr "Nuevo"
+
+msgid "New value"
+msgstr "Valor nuevo"
+
+msgid "Next"
+msgstr "Siguiente"
+
+msgid "No"
+msgstr "No"
+
+msgid "No data"
+msgstr "Sin datos"
+
+msgid "No results found"
+msgstr "No hay resultados"
+
+msgid "Non field specific"
+msgstr "Generales"
+
+msgid "Not enough data."
+msgstr "No hay datos suficientes."
+
+msgid "Nothing matched your search"
+msgstr "Nada coincide con tu búsqueda"
+
+msgid "Object"
+msgstr "Registro"
+
+msgid "Object permissions"
+msgstr "Permisos del registro"
+
+msgid "Old value"
+msgstr "Valor anterior"
+
+msgid "Open command tool"
+msgstr "Abrir buscador"
+
+msgid "Open selection"
+msgstr "Abrir selección"
+
+msgid "Open selection in new tab"
+msgstr "Abrir en otra pestaña"
+
+msgid "Open shortcuts list"
+msgstr "Ver atajos"
+
+msgid "Ordered list"
+msgstr "Lista numerada"
+
+msgid "Paragraph"
+msgstr "Párrafo"
+
+msgid "Previous"
+msgstr "Anterior"
+
+msgid "Quote"
+msgstr "Cita"
+
+msgid "Recent searches"
+msgstr "Búsquedas recientes"
+
+msgid "Record picture"
+msgstr "Imagen"
+
+msgid "Redo"
+msgstr "Rehacer"
+
+msgid "Reset filters"
+msgstr "Quitar filtros"
+
+msgid "Reset to default"
+msgstr "Restablecer"
+
+msgid "Return to site"
+msgstr "Ir a la aplicación"
+
+msgid "Revert"
+msgstr "Revertir"
+
+msgid "Row"
+msgstr "Fila"
+
+msgid "Run"
+msgstr "Ejecutar"
+
+msgid "Search apps and models..."
+msgstr "Buscar apartados…"
+
+msgid "Select"
+msgstr "Elegir"
+
+msgid "Select action to run"
+msgstr "Elige una acción"
+
+msgid "Select currency"
+msgstr "Elige la moneda"
+
+msgid "Select format"
+msgstr "Elige el formato"
+
+msgid "Select record"
+msgstr "Elige un registro"
+
+msgid "Select value"
+msgstr "Elige un valor"
+
+msgid "Strike"
+msgstr "Tachado"
+
+msgid "Submit"
+msgstr "Enviar"
+
+msgid "System"
+msgstr "Sistema"
+
+msgid "There are no differences."
+msgstr "No hay diferencias."
+
+msgid "This item will be deleted."
+msgstr "Este elemento se eliminará."
+
+msgid "This page yielded into no results."
+msgstr "Esta página no tiene resultados."
+
+msgid "To"
+msgstr "A"
+
+msgid "Toggle dark/light mode"
+msgstr "Cambiar claro u oscuro"
+
+msgid "Toggle filter"
+msgstr "Mostrar filtros"
+
+msgid "Toggle password visibility"
+msgstr "Mostrar u ocultar contraseña"
+
+msgid "Toggle sidebar"
+msgstr "Mostrar u ocultar menú"
+
+msgid "True"
+msgstr "Sí"
+
+msgid "Type to search"
+msgstr "Escribe para buscar"
+
+msgid "Underlined"
+msgstr "Subrayado"
+
+msgid "Undo"
+msgstr "Deshacer"
+
+msgid "Unlink"
+msgstr "Quitar enlace"
+
+msgid "Unordered list"
+msgstr "Lista"
+
+msgid "Update"
+msgstr "Actualizar"
+
+msgid "User permissions"
+msgstr "Permisos del usuario"
+
+msgid "Value"
+msgstr "Valor"
+
+msgid "View traceback"
+msgstr "Ver detalle del error"
+
+msgid "Welcome"
+msgstr "Bienvenido"
+
+msgid "Welcome back to"
+msgstr "Bienvenido de nuevo a"
+
+msgid "You have been successfully logged out from the administration"
+msgstr "Cerraste sesión en la consola"
+
+msgid "compare"
+msgstr "comparar"
+
+msgid "hide warning"
+msgstr "ocultar aviso"
+
+msgid "next"
+msgstr "siguiente"
+
+msgid "previous"
+msgstr "anterior"
+
+msgid "Audit log"
+msgstr "Registro de cambios"
+
+msgid "Click to filter by records with this correlation id"
+msgstr "Clic para ver los cambios de la misma operación"
+
+msgid "Correlation ID"
+msgstr "Folio de operación"
+
+msgid "Created"
+msgstr "Fecha"
+
+msgid "Created {repr:s}"
+msgstr "Se creó {repr:s}"
+
+msgid "Deleted {repr:s}"
+msgstr "Se eliminó {repr:s}"
+
+msgid "Logged {repr:s}"
+msgstr "Se registró {repr:s}"
+
+msgid "Updated {repr:s}"
+msgstr "Se actualizó {repr:s}"
+
+msgid "Relationship"
+msgstr "Relación"
+
+msgid "Resource"
+msgstr "Registro"
+
+msgid "Resource Type"
+msgstr "Tipo de registro"
+
+msgid "access"
+msgstr "consulta"
+
+msgid "action"
+msgstr "acción"
+
+msgid "actor"
+msgstr "quién"
+
+msgid "actor email"
+msgstr "correo de quién"
+
+msgid "additional data"
+msgstr "datos adicionales"
+
+msgid "create"
+msgstr "creación"
+
+msgid "delete"
+msgstr "eliminación"
+
+msgid "update"
+msgstr "cambio"
+
+msgid "object pk"
+msgstr "registro"
+
+msgid "object representation"
+msgstr "descripción del registro"
+
+msgid "remote address"
+msgstr "dirección IP"
+
+msgid "remote port"
+msgstr "puerto"
+
+msgid "timestamp"
+msgstr "fecha y hora"
+
+msgid "Found <strong>%(counter)s</strong> result in <strong>%(time)s</strong> seconds"
+msgid_plural "Found <strong>%(counter)s</strong> results in <strong>%(time)s</strong> seconds"
+msgstr[0] "Se encontró <strong>%(counter)s</strong> resultado en <strong>%(time)s</strong> segundos"
+msgstr[1] "Se encontraron <strong>%(counter)s</strong> resultados en <strong>%(time)s</strong> segundos"
+
+msgid "History"
+msgstr "Historial"

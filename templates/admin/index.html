@@ -10,29 +10,29 @@
 <p class="pn-muted">{{ support.today|date:"l j \d\e F"|lower|capfirst }} · todos los negocios</p>
 
 <div class="pn-row">
-    <section class="pn-card">
+    <section class="pn-card pn-tint pn-blue">
         <h2 class="pn-title">Negocios nuevos</h2><p class="pn-muted">Últimos 30 días</p>
         <svg class="pn-spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">{% for bar in support.cards.joined.bars %}<rect x="{{ bar.x }}" y="{{ bar.y }}" width="3" height="{{ bar.h }}" rx="1.5"/>{% endfor %}</svg>
         <div class="pn-foot"><p class="pn-figure">{{ support.cards.joined.total }}</p><a class="pn-link pn-muted" href="{% url 'admin:users_organization_changelist' %}">{{ support.organizations }} activos</a></div>
     </section>
-    <section class="pn-card">
+    <section class="pn-card pn-tint pn-teal">
         <h2 class="pn-title">Ventas cobradas</h2><p class="pn-muted">Últimos 30 días</p>
         <svg class="pn-spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ support.cards.tickets.line }}"/></svg>
         <div class="pn-foot"><p class="pn-figure">{{ support.cards.tickets.total }}</p>{% include "admin/_change.html" with value=support.cards.tickets.change %}</div>
     </section>
-    <section class="pn-card">
+    <section class="pn-card pn-tint pn-violet">
         <h2 class="pn-title">Vendido por los negocios</h2><p class="pn-muted">Últimos 6 meses</p>
         <p class="pn-figure">${{ support.cards.sold.total|floatformat:"2g" }}</p>
         <p>{% include "admin/_change.html" with value=support.cards.sold.change %}</p>
         <p class="pn-muted">Hoy: ${{ support.sales_today|floatformat:"2g" }} · mes: ${{ support.sales_month|floatformat:"2g" }}</p>
     </section>
-    <section class="pn-card">
+    <section class="pn-card pn-tint pn-amber">
         <h2 class="pn-title">Pagos de planes</h2><p class="pn-muted">Últimos 6 meses</p>
         <p class="pn-figure">${{ support.cards.income.total|floatformat:"2g" }}</p>
         <p>{% include "admin/_change.html" with value=support.cards.income.change %}</p>
         <p class="pn-muted"><a class="pn-link" href="{% url 'admin:users_user_changelist' %}">{{ support.users }} usuario{{ support.users|pluralize }} activo{{ support.users|pluralize }}</a></p>
     </section>
-    <section class="pn-card pn-wide">
+    <section class="pn-card pn-wide pn-tint pn-rose">
         <h2 class="pn-title">Crecimiento</h2><p class="pn-muted">Negocios registrados en el año</p>
         <svg class="pn-spark" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="De {{ support.growth.first }} a {{ support.growth.last }} se sumaron {{ support.growth.new }} negocios; van {{ support.growth.total }}."><polyline points="{{ support.growth.line }}"/></svg>
         <div class="pn-foot"><p class="pn-muted">{{ support.growth.first }} – {{ support.growth.last }}</p><p class="pn-muted">+{{ support.growth.new }} este año · {{ support.growth.total }} en total</p></div>
@@ -40,7 +40,7 @@
 </div>
 
 <div class="pn-split">
-    <section class="pn-card">
+    <section class="pn-card pn-teal">
         <h2 class="pn-title">Negocios por plan</h2>
         <div class="pn-donut-wrap">
             <svg class="pn-donut" viewBox="0 0 42 42" aria-hidden="true">
@@ -59,7 +59,7 @@
         {% for row in support.month.targets %}
         <div class="pn-goal">
             <div><a class="pn-link" href="{% url 'admin:users_organization_change' row.pk %}">{{ row.name }}</a><span>${{ row.done|floatformat:"0g" }} de ${{ row.goal|floatformat:"0g" }} · {{ row.pct }}%</span></div>
-            <svg class="pn-track" aria-hidden="true"><rect class="back" width="100%" height="100%" rx="3"/><rect class="done" width="{{ row.width }}%" height="100%" rx="3"/></svg>
+            <svg class="pn-track" aria-hidden="true"><rect class="back" width="100%" height="100%" rx="3"/><rect class="{% if row.pct >= 100 %}full{% else %}done{% endif %}" width="{{ row.width }}%" height="100%" rx="3"/></svg>
         </div>
         {% empty %}<p class="pn-muted">Ningún negocio ha puesto su meta del mes.</p>{% endfor %}
         {% if support.month.targets %}<p class="pn-muted pn-goal">{{ support.month.reached }} ya llegaron a su meta.</p>{% endif %}
@@ -67,12 +67,12 @@
 </div>
 
 <div class="pn-split">
-    <section class="pn-card">
+    <section class="pn-card pn-amber">
         <h2 class="pn-title">Del registro al pago</h2>
         <svg class="pn-funnel" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{% for step in support.funnel %}<rect x="{{ step.x }}" y="{{ step.y }}" width="{{ step.width }}" height="22"/>{% endfor %}</svg>
         <table class="pn-table">{% for step in support.funnel %}<tr><td>{{ step.name }}</td><td class="pn-num">{{ step.n }} · {{ step.pct }}%</td></tr>{% endfor %}</table>
     </section>
-    <section class="pn-card">
+    <section class="pn-card pn-violet">
         <h2 class="pn-title">Ventas del mes por negocio</h2><p class="pn-muted">${{ support.month.total|floatformat:"2g" }}</p>
         {% for row in support.month.top %}
         <div class="pn-goal">
@@ -82,7 +82,7 @@
         </div>
         {% empty %}<p class="pn-muted">Todavía no hay ventas este mes.</p>{% endfor %}
     </section>
-    <section class="pn-card">
+    <section class="pn-card pn-rose">
         <h2 class="pn-title">Por atender</h2>
         {% for item in support.todo %}
         <a class="pn-todo" href="{% url 'admin:'|add:item.url|add:'_changelist' %}{{ item.query }}">

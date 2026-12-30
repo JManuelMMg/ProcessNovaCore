@@ -7,6 +7,8 @@ from auditlog.models import LogEntry as ChangeLog
 from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
 from django.db import transaction
 from apps.billing.services import start_trial
+from core import admin_spanish
+
 from .models import (
     Organization, Branch, Role, User, Membership, UserInvitation,
     AccountDeletion, AuditLog, Session
@@ -147,3 +149,25 @@ class GroupAdmin(BaseGroupAdmin, ModelAdmin):
 @admin.register(ChangeLog)
 class ChangeLogAdmin(BaseLogEntryAdmin, ModelAdmin):
     pass
+
+    # auditlog escribe estas columnas en inglés sin pasar por las traducciones.
+    @admin.display(description='Cambios')
+    def msg_short(self, obj):
+        if obj.action in (ChangeLog.Action.DELETE, ChangeLog.Action.ACCESS):
+            return ''
+        # Solo campos propios: las relaciones inversas salen como «sales_set» y no dicen nada.
+        model = obj.content_type.model_class()
+        own = [*model._meta.fields, *model._meta.many_to_many] if model else []
+        names = [str(f.verbose_name) for f in own if f.name in obj.changes_dict and not f.primary_key]
+        fields = ', '.join(names)
+        if len(fields) > 75:
+            fields = fields[:fields.rfind(' ', 0, 75)] + ' …'
+        return f'{len(names)} cambio{"" if len(names) == 1 else "s"}: {fields}'
+
+    @admin.display(description='Usuario')
+    def user_url(self, obj):
+        return super().user_url(obj) if obj.actor else 'Sistema'
+
+    @admin.display(description='Folio de operación')
+    def cid_url(self, obj):
+        return super().cid_url(obj)

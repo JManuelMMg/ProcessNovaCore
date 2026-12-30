@@ -8,6 +8,7 @@ from django.urls import reverse
 from unfold.admin import ModelAdmin
 
 from apps.sales.models import Sale
+from core import admin_spanish
 
 from .models import Branch, Organization, User
 from .testing import TenantTestCase
@@ -57,6 +58,16 @@ class AdminPanelTests(TenantTestCase):
         self.assertEqual([(row['label'], row['n']) for row in support['todo']],
                          [('Negocios sin ventas en 7 días', 1)])
         self.assertEqual(support['plans']['total'], 2)
+
+    def test_the_console_reads_in_spanish(self):
+        admin_spanish.apply()
+        self.client.force_login(self.root)
+        html = self.client.get(reverse('admin:users_organization_changelist')).content.decode()
+        for text in ('Buscar apartados', 'negocio'):
+            self.assertIn(text, html)
+        for text in ('Search apps and models', 'All applications'):
+            self.assertNotIn(text, html)
+        self.assertEqual(str(Organization._meta.get_field('name').verbose_name), 'nombre')
 
     def test_staff_who_are_not_superusers_see_no_figures(self):
         self.admin.is_staff = True
