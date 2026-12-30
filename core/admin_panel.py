@@ -10,6 +10,7 @@ from django.utils import timezone
 from apps.sales.models import Sale
 from apps.users import deletion
 from apps.users.models import Organization, User
+from core import admin_stats
 
 ZERO = Decimal('0')
 
@@ -51,7 +52,9 @@ MENU = (
 
 def navigation(request):
     home = {'title': 'Inicio', 'icon': 'home', 'link': reverse('admin:index')}
-    groups = [{'items': [home]}]
+    create = {'title': 'Crear negocio', 'icon': 'add_circle', 'link': reverse('admin:users_organization_add'),
+              'permission': lambda request: request.user.has_perm('users.add_organization')}
+    groups = [{'items': [create, home]}]
     for title, items in MENU:
         groups.append({'title': title, 'items': [
             {
@@ -102,4 +105,5 @@ def dashboard(request, context):
         'top': businesses.annotate(total=Sum('sale_set__total', filter=month), count=Count('sale_set', filter=month))
                          .filter(count__gt=0).order_by('-total')[:5],
     }
+    context['support'].update(admin_stats.panel())
     return context

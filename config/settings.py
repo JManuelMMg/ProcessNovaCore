@@ -177,9 +177,9 @@ UNFOLD = {
     'STYLES': [lambda request: static('css/admin.css')],
     'DASHBOARD_CALLBACK': 'core.admin_panel.dashboard',
     'COLORS': {'primary': {
-        '50': '#eef2ff', '100': '#e0e7ff', '200': '#c7d2fe', '300': '#a5b4fc', '400': '#818cf8',
-        '500': '#6366f1', '600': '#4f46e5', '700': '#4338ca', '800': '#3730a3', '900': '#312e81',
-        '950': '#1e1b4b',
+        '50': '#f6f6f7', '100': '#ececef', '200': '#d9d9de', '300': '#b9bac1', '400': '#6b6d76',
+        '500': '#2c2e35', '600': '#17181c', '700': '#111215', '800': '#0b0c0e', '900': '#070708',
+        '950': '#000000',
     }},
     'SIDEBAR': {
         'show_search': True,

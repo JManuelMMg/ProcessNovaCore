@@ -44,6 +44,20 @@ class AdminPanelTests(TenantTestCase):
         self.assertContains(response, 'Otro negocio')
         self.assertContains(response, '<rect class="pn-bar" x=', count=14)
 
+    def test_funnel_goal_and_pending_work_come_from_the_data(self):
+        self.org.monthly_sales_goal = Decimal('200')
+        self.org.save()
+        Sale.objects.create(organization=self.org, branch=self.branch, total=Decimal('100'), status='paid')
+        Organization.objects.create(name='Sin movimiento', rfc='XBXX010101000', razon_social='Otro',
+                                    regimen_fiscal='601', codigo_postal='01000')
+        support = self.index(self.root).context['support']
+        self.assertEqual([step['n'] for step in support['funnel']][:1], [2])
+        self.assertEqual(support['funnel'][2]['n'], 1)
+        self.assertEqual(support['month']['targets'][0]['pct'], 50)
+        self.assertEqual([(row['label'], row['n']) for row in support['todo']],
+                         [('Negocios sin ventas en 7 días', 1)])
+        self.assertEqual(support['plans']['total'], 2)
+
     def test_staff_who_are_not_superusers_see_no_figures(self):
         self.admin.is_staff = True
         self.admin.save()
